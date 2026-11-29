@@ -327,7 +327,27 @@ class BadgeIntegrationTest {
 		assertThat(old.coin()).isZero();
 	}
 
-	// --- Distinct words (§6.2, AC §12.2) ---------------------------------------------------------
+	@Test
+	void aGrantDeletedByHandComesBackWithoutPayingItsCoinTwice() {
+		User user = newUser();
+		Topic topic = topicWithWords(user, 5);
+		completeQuiz(user, topic, 5, 4);
+		badgeService.sync(user.getId());
+		// An operator deletes the QUIZ_1 grant; its BADGE_REWARD ledger row stays.
+		jdbc().update("DELETE FROM user_badges WHERE user_id = ?", user.getId());
+		completeQuiz(user, topic, 5, 5);
+
+		BadgesDTO synced = badgeService.sync(user.getId());
+
+		// QUIZ_1 is granted again unpaid, and PERFECT_1 is not stuck behind it.
+		assertThat(item(synced, "QUIZ_1").earned()).isTrue();
+		assertThat(item(synced, "PERFECT_1").earned()).isTrue();
+		assertThat(synced.coin()).isEqualTo(40);
+		assertThat(count("SELECT COUNT(*) FROM coin_transactions WHERE user_id = ? AND source_type = 'BADGE_REWARD'",
+				user.getId())).isEqualTo(2);
+	}
+
+	// --- Distinct words (§6.2, AC §12.2)---------------------------------------------------------
 
 	@Test
 	void wordCreditsCountEachNormalizedQuizReadyWordOnce() {
