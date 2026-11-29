@@ -61,4 +61,25 @@ public interface UserNotificationRepository extends JpaRepository<UserNotificati
 			nativeQuery = true)
 	int deleteOfNotificationsCreatedBefore(@Param("types") Collection<String> types, @Param("cutoff") Instant cutoff,
 			@Param("batch") int batch);
+
+	/**
+	 * Recall/revoke: delete all inbox rows associated with the given notification, removing it from learners' view.
+	 */
+	@Modifying(flushAutomatically = true, clearAutomatically = true)
+	@Query("DELETE FROM UserNotification un WHERE un.notification.id = :notificationId")
+	int deleteByNotificationId(@Param("notificationId") Long notificationId);
+
+	long countByNotificationIdAndIsReadTrue(Long notificationId);
+
+	long countByNotificationId(Long notificationId);
+
+	@Query("SELECT un.notification.id AS notificationId, COUNT(un.id) AS readCount "
+			+ "FROM UserNotification un WHERE un.notification.id IN (:notificationIds) AND un.isRead = true "
+			+ "GROUP BY un.notification.id")
+	List<NotificationReadCount> countReadByNotificationIds(@Param("notificationIds") Collection<Long> notificationIds);
+
+	interface NotificationReadCount {
+		Long getNotificationId();
+		Long getReadCount();
+	}
 }
