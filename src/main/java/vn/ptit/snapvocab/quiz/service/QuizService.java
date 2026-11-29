@@ -70,7 +70,7 @@ public class QuizService {
 	private static final Logger LOG = LoggerFactory.getLogger(QuizService.class);
 	private static final int MAX_KEY_LENGTH = 128;
 	private static final int MAX_PAGE_SIZE = 100;
-	private static final Duration SESSION_TTL = Duration.ofHours(24);
+	public static final Duration SESSION_TTL = Duration.ofHours(24);
 	// ponytail: flat XP per correct unit; move to admin-configurable gamification rules when FR-09 defines amounts
 	static final int XP_PER_CORRECT = 10;
 
@@ -96,6 +96,7 @@ public class QuizService {
 			QuizContentResolver contentResolver, QuizGenerator generator, ApplicationEventPublisher eventPublisher,
 			XpService xpService, ExperienceLogRepository experienceLogRepository, MissionTracker missionTracker,
 			PlatformTransactionManager transactionManager) {
+		this.topicItemRepository = topicItemRepository;
 		this.missionTracker = missionTracker;
 		this.xpService = xpService;
 		this.experienceLogRepository = experienceLogRepository;
@@ -104,7 +105,6 @@ public class QuizService {
 		this.attemptRepository = attemptRepository;
 		this.topicRepository = topicRepository;
 		this.topicService = topicService;
-		this.topicItemRepository = topicItemRepository;
 		this.userRepository = userRepository;
 		this.contentResolver = contentResolver;
 		this.generator = generator;
@@ -377,9 +377,10 @@ public class QuizService {
 		quiz.setStatus(QuizStatus.COMPLETED);
 		quiz.setCompletedAt(actionInstant);
 		quizRepository.saveAndFlush(quiz);
-		if (correct > 0) {
+		int creditedWords = newCorrectWords(quiz, userId, missionDate);
+		if (creditedWords > 0) {
 			// Booster is evaluated here, at write time (shop.md §5.4); eventKey makes a replay add nothing.
-			xpService.award(userId, XpSourceType.QUIZ, correct * XP_PER_CORRECT, xpEventKey(quiz.getId()));
+			xpService.award(userId, XpSourceType.QUIZ, creditedWords * XP_PER_CORRECT, xpEventKey(quiz.getId()));
 		}
 
 		eventPublisher.publishEvent(new QuizCompletedEvent(quiz.getId(), userId, quiz.getTopicId(), quiz.getMode(),
@@ -411,6 +412,24 @@ public class QuizService {
 			throw new QuizException(QuizErrorCode.QUIZ_NOT_IN_PROGRESS,
 					"Quiz " + quiz.getId() + " is " + quiz.getStatus(), Map.of("status", quiz.getStatus()));
 		}
+	}
+
+	/**
+	 * Quiz XP counts a word once per day, like review XP: words answered correctly in this quiz minus those already
+	 * correct in another quiz completed today. Caller holds the users lock under READ_COMMITTED, so a concurrent
+	 * completion of the same user has committed before this read.
+	 */
+	private int newCorrectWords(Quiz quiz, Long userId, LocalDate day) {
+		Set<Long> words = new HashSet<>();
+		quiz.getQuestions().stream().filter(q -> q.getOutcome() == QuizOutcome.CORRECT && q.getTopicItemId() != null)
+				.forEach(q -> words.add(q.getTopicItemId()));
+		if (words.isEmpty()) {
+			return 0;
+		}
+		words.removeAll(questionRepository.findWordsCorrectInOtherQuizzes(userId, quiz.getId(), words,
+				day.atStartOfDay(MissionTracker.ZONE).toInstant(),
+				day.plusDays(1).atStartOfDay(MissionTracker.ZONE).toInstant()));
+		return words.size();
 	}
 
 	private void expireIfStale(Long quizId, Long userId) {
