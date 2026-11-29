@@ -47,7 +47,10 @@ import vn.ptit.snapvocab.adminstats.dto.AdminAnalyticsDTO.Cards;
 import vn.ptit.snapvocab.adminstats.dto.AdminAnalyticsDTO.Funnel;
 import vn.ptit.snapvocab.adminstats.dto.AdminAnalyticsDTO.HardWord;
 import vn.ptit.snapvocab.adminstats.dto.AdminAnalyticsDTO.ItemSales;
+import vn.ptit.snapvocab.adminstats.dto.AdminAnalyticsDTO.LearningDay;
 import vn.ptit.snapvocab.adminstats.dto.AdminAnalyticsDTO.MissionCoin;
+import vn.ptit.snapvocab.adminstats.dto.AdminAnalyticsDTO.QuizSessions;
+import vn.ptit.snapvocab.adminstats.dto.AdminAnalyticsDTO.Ratings;
 import vn.ptit.snapvocab.adminstats.dto.AdminAnalyticsDTO.Reliability;
 import vn.ptit.snapvocab.adminstats.dto.AdminAnalyticsDTO.Segment;
 import vn.ptit.snapvocab.adminstats.dto.AdminAnalyticsDTO.TopicStat;
@@ -138,6 +141,8 @@ class AdminAnalyticsHttpTest {
 						+ " user_daily_missions WHERE user_id IN (" + users + "))",
 				"DELETE FROM user_daily_missions WHERE user_id IN (" + users + ")",
 				"DELETE FROM user_badge_word_credits WHERE user_id IN (" + users + ")",
+				"DELETE FROM streak_freeze_days WHERE user_id IN (" + users + ")",
+				"DELETE FROM user_items WHERE user_id IN (" + users + ")",
 				"DELETE FROM experience_logs WHERE user_id IN (" + users + ")",
 				"DELETE FROM user_authorities WHERE user_id IN (" + users + ")",
 				"DELETE FROM users WHERE email LIKE '" + EMAIL + "%'",
@@ -250,6 +255,75 @@ class AdminAnalyticsHttpTest {
 		assertThat(l.hardWords()).extracting(HardWord::topicId).doesNotContain(own);
 	}
 
+	@Test
+	void hardWordsRankByConfidentWrongRateNotByWrongCount() throws Exception { // DDR-ANL-03
+		String token = bearer(admin, "ROLE_USER ROLE_ADMIN");
+		long collection = call(token, "POST", "/api/collections",
+				Map.of("name", "IT AN " + UUID.randomUUID(), "type", "SYSTEM"), 200).path("data").path("id").asLong();
+		long topic = call(token, "POST", "/api/collections/" + collection + "/topics", Map.of("name", "Rank"), 200)
+				.path("data").path("id").asLong();
+		List<Object[]> answers = new ArrayList<>();
+		answers.addAll(outcomes(word(token, topic, "it-an-rank-common", "phổ biến"), 90, 10, 0)); // 10%
+		answers.addAll(outcomes(word(token, topic, "it-an-rank-hard", "khó"), 2, 18, 0)); // 90%
+		answers.addAll(outcomes(word(token, topic, "it-an-rank-few", "ít"), 0, 3, 0)); // 100% of only 3
+		quiz(a, topic, "COMPLETED", answers);
+
+		// By wrong count the order would be hard, common, few.
+		assertThat(service.analytics(7).learning().hardWords()).extracting(HardWord::word)
+				.filteredOn(word -> word.startsWith("it-an-rank-"))
+				.containsExactly("it-an-rank-hard", "it-an-rank-few", "it-an-rank-common");
+	}
+
+	@Test
+	void quizSessionsCountAbandonedQuizzesByStart() { // DDR-ANL-02
+		QuizSessions before = service.analytics(7).learning().quizSessions();
+		long topic = topic(null, "SYSTEM");
+		for (User u : List.of(a, admin)) {
+			quiz(u, topic, "COMPLETED", List.of());
+			quiz(u, topic, "CANCELLED", List.of());
+			quiz(u, topic, "EXPIRED", List.of());
+			quiz(u, topic, "IN_PROGRESS", List.of()); // still open
+			// Abandoned past the TTL but never marked EXPIRED: its owner has not come back.
+			quizStartedAt(quiz(u, topic, "IN_PROGRESS", List.of()), Instant.now().minus(Duration.ofHours(25)));
+			quizStartedAt(quiz(u, topic, "CANCELLED", List.of()), todayStart.minus(Duration.ofDays(8))); // before
+		}
+
+		QuizSessions after = service.analytics(7).learning().quizSessions();
+		assertThat(new QuizSessions(after.completed() - before.completed(), after.cancelled() - before.cancelled(),
+				after.expired() - before.expired(), after.inProgress() - before.inProgress()))
+				.isEqualTo(new QuizSessions(1, 1, 2, 1));
+	}
+
+	@Test
+	void ratingsCountLaterReviewsAndLearnersCountEachDay() { // A-RATINGS, Q-DAILY in learning
+		AdminAnalyticsDTO.Learning before = service.analytics(7).learning();
+		LocalDate today = w.today();
+		for (User u : List.of(a, admin)) {
+			review(u, today, "AGAIN", 2);
+			review(u, today, "HARD", 2);
+			review(u, today, "GOOD", 3);
+			review(u, today, "EASY", 9);
+			review(u, today, "GOOD", 1); // the card's first review: learning, not recall
+			event(u, today); // an older event without metadata
+			review(u, today.minusDays(7), "AGAIN", 2); // outside the 7-day window
+		}
+		event(b, today.minusDays(1)); // also a review without metadata
+
+		AdminAnalyticsDTO.Learning after = service.analytics(7).learning();
+		Ratings r0 = before.ratings();
+		Ratings r1 = after.ratings();
+		assertThat(new Ratings(r1.again() - r0.again(), r1.hard() - r0.hard(), r1.good() - r0.good(),
+				r1.easy() - r0.easy(), r1.firstReviews() - r0.firstReviews(), r1.unrated() - r0.unrated()))
+				.isEqualTo(new Ratings(1, 1, 1, 1, 1, 2));
+		LearningDay t0 = before.daily().get(6);
+		LearningDay t1 = after.daily().get(6);
+		assertThat(t1.rated() - t0.rated()).isEqualTo(4);
+		assertThat(t1.recalled() - t0.recalled()).isEqualTo(3);
+		assertThat(t1.learners() - t0.learners()).isEqualTo(1); // a; the admin is not a learner
+		assertThat(after.daily().get(5).learners() - before.daily().get(5).learners()).isEqualTo(1); // b
+		assertThat(after.learners() - before.learners()).isEqualTo(2);
+	}
+
 	// ---- Retention ----
 
 	@Test
@@ -290,8 +364,11 @@ class AdminAnalyticsHttpTest {
 		studied(saveUser(true), 5, 5, yesterday); // at risk
 		studied(saveUser(true), 5, 5, yesterday.minus(Duration.ofDays(1))); // already broken
 		studied(saveUser(true), 2, 2, yesterday); // too short to flag
-		studied(saveUser(true), 1, 0, now.minus(Duration.ofDays(8))); // idle 8–30
-		studied(saveUser(true), 1, 0, now.minus(Duration.ofDays(31))); // gone
+		// F7: idle = last study day is day 8–30 counting today as day 1, the days the 7-day count leaves out.
+		studied(saveUser(true), 1, 0, w.start(w.from(7)).minusSeconds(1)); // day 8: idle
+		studied(saveUser(true), 1, 0, w.start(w.from(7))); // day 7: still in the 7 days
+		studied(saveUser(true), 1, 0, w.start(w.from(30))); // day 30: idle
+		studied(saveUser(true), 1, 0, w.start(w.from(30)).minusSeconds(1)); // day 31: gone
 		saveUser(true); // never studied
 		saveUser(false); // pending email
 		studied(grantAdmin(saveUser(true)), 5, 5, yesterday);
@@ -305,7 +382,54 @@ class AdminAnalyticsHttpTest {
 		assertThat(after.longestReached()).isSortedAccordingTo((x, y) -> Long.compare(y, x));
 		assertThat(after.segments()).extracting(Segment::id).containsExactly(AdminAnalyticsDTO.SegmentId.values());
 		assertThat(IntStream.range(0, 4).mapToLong(i -> after.segments().get(i).count()
-				- before.segments().get(i).count())).containsExactly(1L, 1L, 1L, 1L);
+				- before.segments().get(i).count())).containsExactly(1L, 2L, 1L, 1L);
+	}
+
+	@Test
+	void currentStreaksReadTheChainAliveTodayPendingFreezesIncluded() { // B3
+		AdminAnalyticsDTO.Retention before = service.analytics(7).retention();
+		LocalDate today = w.today();
+		long freeze = shopItem("IT_AN_FREEZE");
+		studied(saveUser(true), 5, 5, Instant.now()); // studied today: 5
+		studied(saveUser(true), 3, 3, at(today.minusDays(1))); // yesterday: alive until tonight
+		holds(studied(saveUser(true), 4, 4, at(today.minusDays(3))), freeze, 2); // 2 days missed, 2 units: alive
+		holds(studied(saveUser(true), 4, 4, at(today.minusDays(3))), freeze, 1); // 1 unit short: broken
+		holds(studied(saveUser(true), 1, 1, at(today.minusDays(2))), freeze, 5); // a 1-day chain is never frozen
+		User frozen = studied(saveUser(true), 6, 6, at(today.minusDays(3))); // already frozen through yesterday
+		froze(frozen, freeze, today.minusDays(2));
+		froze(frozen, freeze, today.minusDays(1));
+		froze(frozen, freeze, today.minusDays(30)); // day 31: outside freeze30d
+		studied(grantAdmin(saveUser(true)), 9, 9, Instant.now());
+
+		AdminAnalyticsDTO.Retention after = service.analytics(7).retention();
+		List<Long> alive = IntStream.range(0, 30)
+				.mapToObj(i -> after.currentReached().get(i) - before.currentReached().get(i)).toList();
+		assertThat(alive.subList(0, 7)).containsExactly(4L, 4L, 4L, 3L, 2L, 1L, 0L);
+		assertThat(after.freeze30d().days() - before.freeze30d().days()).isEqualTo(2);
+		assertThat(after.freeze30d().learners() - before.freeze30d().learners()).isEqualTo(1);
+	}
+
+	@Test
+	void previousTotalsCoverTheWindowBeforeThisOne() { // B4
+		AdminAnalyticsDTO.Previous before = service.analytics(7).previous();
+		LocalDate first = w.from(14); // the previous 7-day window is days 8–14
+		for (User u : List.of(a, admin)) {
+			event(u, first);
+			event(u, w.from(8));
+			event(u, w.from(7)); // this window
+			reward(u, "IT_AN_PREV", 1, first, 40);
+			purchase(u, shopItem("IT_AN_P" + u.getId()), -30, w.start(first).plusSeconds(5));
+			purchase(u, shopItem("IT_AN_Q" + u.getId()), -30, w.start(first).minusSeconds(5)); // day 15
+		}
+		jdbc.update("UPDATE scan_requests SET created_at = ? WHERE id = ?", UTC.format(w.start(first)),
+				scan(a, "DONE", null, 0, "m1", 1));
+
+		AdminAnalyticsDTO.Previous after = service.analytics(7).previous();
+		assertThat(after.learners() - before.learners()).isEqualTo(1);
+		assertThat(after.reviews() - before.reviews()).isEqualTo(2);
+		assertThat(after.coinIn() - before.coinIn()).isEqualTo(40);
+		assertThat(after.coinOut() - before.coinOut()).isEqualTo(30);
+		assertThat(after.scans()).isEqualTo(1); // scan tables are wiped per test
 	}
 
 	// ---- Economy ----
@@ -318,6 +442,7 @@ class AdminAnalyticsHttpTest {
 			reward(u, "IT_AN_ADD5", 1, w.today().minusDays(1), 50);
 			long buy = reward(u, "IT_AN_BUY", 2, w.today(), 30);
 			rewardRow(u, "MISSION_REWARD:" + buy + ":ITEM", 120, todayStart.plusSeconds(60));
+			coinRow(u, "BADGE_REWARD", "BADGE_REWARD:" + u.getId() + ":1", 40, todayStart.plusSeconds(90)); // F1
 		}
 		long boost = shopItem("IT_AN_BOOST");
 		for (User u : List.of(a, admin)) {
@@ -337,8 +462,9 @@ class AdminAnalyticsHttpTest {
 		assertThat(after.inByMission()).filteredOn(m -> m.code().startsWith(PREFIX))
 				.containsExactly(new MissionCoin("IT_AN_BUY", 150), new MissionCoin("IT_AN_ADD5", 100));
 		assertThat(sum(after.inByMission().stream().mapToLong(MissionCoin::coin))
-				- sum(before.inByMission().stream().mapToLong(MissionCoin::coin)))
-				.isEqualTo(coin(after.daily(), true) - coin(before.daily(), true)).isEqualTo(250);
+				- sum(before.inByMission().stream().mapToLong(MissionCoin::coin))).isEqualTo(250);
+		assertThat(after.inBadges() - before.inBadges()).isEqualTo(40);
+		assertThat(coin(after.daily(), true) - coin(before.daily(), true)).isEqualTo(290);
 		assertThat(after.sales()).filteredOn(s -> s.code().startsWith(PREFIX))
 				.containsExactly(new ItemSales("IT_AN_BOOST", 3, 300, 1));
 		assertThat(sum(after.sales().stream().mapToLong(ItemSales::coin))
@@ -444,15 +570,24 @@ class AdminAnalyticsHttpTest {
 		jdbc.update("UPDATE users SET created_at = ? WHERE id = ?", UTC.format(at), u.getId());
 	}
 
-	private void studied(User u, int streak, int longest, Instant lastStudied) {
+	private User studied(User u, int streak, int longest, Instant lastStudied) {
 		jdbc.update("UPDATE users SET streak_days = ?, longest_streak_days = ?, last_studied_at = ? WHERE id = ?",
 				streak, longest, UTC.format(lastStudied), u.getId());
+		return u;
 	}
 
 	private void event(User u, LocalDate day) {
 		jdbc.update("INSERT INTO learning_events (user_id, event_type, learning_date, source_key, created_at)"
 				+ " VALUES (?, 'SRS_REVIEW_COMPLETED', ?, ?, ?)", u.getId(), day, "it-an-" + UUID.randomUUID(),
 				UTC.format(w.start(day)));
+	}
+
+	/** An SRS rating as StudyService records it (ProgressEventListener metadata). */
+	private void review(User u, LocalDate day, String rating, int reviewNumber) {
+		jdbc.update("INSERT INTO learning_events (user_id, event_type, learning_date, source_key, created_at, metadata)"
+				+ " VALUES (?, 'SRS_REVIEW_COMPLETED', ?, ?, ?, ?)", u.getId(), day, "it-an-" + UUID.randomUUID(),
+				UTC.format(w.start(day)), "{\"collectionId\":1,\"topicItemId\":1,\"reviewNumber\":" + reviewNumber
+						+ ",\"rating\":\"" + rating + "\"}");
 	}
 
 	/** A bare topic in a new collection; owner null = SYSTEM. */
@@ -494,7 +629,7 @@ class AdminAnalyticsHttpTest {
 		return rows;
 	}
 
-	private void quiz(User u, long topic, String status, List<Object[]> answers) {
+	private long quiz(User u, long topic, String status, List<Object[]> answers) {
 		String key = UUID.randomUUID().toString();
 		jdbc.update("INSERT INTO quizzes (user_id, topic_id, topic_name, mode, status, requested_count,"
 				+ " create_idempotency_key, created_at, updated_at, completed_at) VALUES (?, ?, 'IT AN', 'MCQ', ?, 5, ?,"
@@ -505,6 +640,11 @@ class AdminAnalyticsHttpTest {
 					+ " resolved, topic_item_id) VALUES (?, ?, 'p', 'a', ?, 1, TRUE, ?)", quiz, i + 1, answers.get(i)[1],
 					answers.get(i)[0]);
 		}
+		return quiz;
+	}
+
+	private void quizStartedAt(long quiz, Instant at) {
+		jdbc.update("UPDATE quizzes SET created_at = ? WHERE id = ?", UTC.format(at), quiz);
 	}
 
 	/** A claimed mission of {@code code} on {@code day} paying {@code coin}; returns the user_daily_missions id. */
@@ -526,8 +666,27 @@ class AdminAnalyticsHttpTest {
 	}
 
 	private void rewardRow(User u, String eventKey, long coin, Instant at) {
+		coinRow(u, "MISSION_REWARD", eventKey, coin, at);
+	}
+
+	private void coinRow(User u, String source, String eventKey, long coin, Instant at) {
 		jdbc.update("INSERT INTO coin_transactions (user_id, source_type, amount, balance_after, event_key, created_at)"
-				+ " VALUES (?, 'MISSION_REWARD', ?, 0, ?, ?)", u.getId(), coin, eventKey, UTC.format(at));
+				+ " VALUES (?, ?, ?, 0, ?, ?)", u.getId(), source, coin, eventKey, UTC.format(at));
+	}
+
+	/** Noon of a Vietnam day. */
+	private Instant at(LocalDate day) {
+		return w.start(day).plus(Duration.ofHours(12));
+	}
+
+	private void holds(User u, long item, int quantity) {
+		jdbc.update("INSERT INTO user_items (user_id, shop_item_id, item_type, quantity, equipped, acquired_at,"
+				+ " updated_at) VALUES (?, ?, 'STREAK_FREEZE', ?, FALSE, NOW(6), NOW(6))", u.getId(), item, quantity);
+	}
+
+	private void froze(User u, long item, LocalDate day) {
+		jdbc.update("INSERT INTO streak_freeze_days (user_id, shop_item_id, frozen_date, created_at)"
+				+ " VALUES (?, ?, ?, NOW(6))", u.getId(), item, day);
 	}
 
 	private long shopItem(String code) {

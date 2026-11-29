@@ -5,7 +5,6 @@ import static vn.ptit.snapvocab.adminstats.service.AdminOverviewService.n;
 
 import java.time.Clock;
 import java.time.DayOfWeek;
-import java.time.Duration;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
@@ -24,6 +23,7 @@ import vn.ptit.snapvocab.adminstats.dto.AdminAnalyticsDTO;
 import vn.ptit.snapvocab.adminstats.dto.AdminAnalyticsDTO.Cards;
 import vn.ptit.snapvocab.adminstats.dto.AdminAnalyticsDTO.Cohort;
 import vn.ptit.snapvocab.adminstats.dto.AdminAnalyticsDTO.Economy;
+import vn.ptit.snapvocab.adminstats.dto.AdminAnalyticsDTO.Freeze;
 import vn.ptit.snapvocab.adminstats.dto.AdminAnalyticsDTO.Funnel;
 import vn.ptit.snapvocab.adminstats.dto.AdminAnalyticsDTO.HardWord;
 import vn.ptit.snapvocab.adminstats.dto.AdminAnalyticsDTO.ItemSales;
@@ -31,6 +31,9 @@ import vn.ptit.snapvocab.adminstats.dto.AdminAnalyticsDTO.Latency;
 import vn.ptit.snapvocab.adminstats.dto.AdminAnalyticsDTO.Learning;
 import vn.ptit.snapvocab.adminstats.dto.AdminAnalyticsDTO.LearningDay;
 import vn.ptit.snapvocab.adminstats.dto.AdminAnalyticsDTO.MissionCoin;
+import vn.ptit.snapvocab.adminstats.dto.AdminAnalyticsDTO.Previous;
+import vn.ptit.snapvocab.adminstats.dto.AdminAnalyticsDTO.QuizSessions;
+import vn.ptit.snapvocab.adminstats.dto.AdminAnalyticsDTO.Ratings;
 import vn.ptit.snapvocab.adminstats.dto.AdminAnalyticsDTO.Reliability;
 import vn.ptit.snapvocab.adminstats.dto.AdminAnalyticsDTO.Retention;
 import vn.ptit.snapvocab.adminstats.dto.AdminAnalyticsDTO.Scan;
@@ -47,20 +50,23 @@ import vn.ptit.snapvocab.adminstats.repository.AdminStatsRepository.CoinDayRow;
 import vn.ptit.snapvocab.adminstats.repository.AdminStatsRepository.CohortActive;
 import vn.ptit.snapvocab.adminstats.repository.AdminStatsRepository.CohortSize;
 import vn.ptit.snapvocab.adminstats.repository.AdminStatsRepository.DayCount;
+import vn.ptit.snapvocab.adminstats.repository.AdminStatsRepository.FreezeRow;
 import vn.ptit.snapvocab.adminstats.repository.AdminStatsRepository.FunnelRow;
 import vn.ptit.snapvocab.adminstats.repository.AdminStatsRepository.HardRow;
 import vn.ptit.snapvocab.adminstats.repository.AdminStatsRepository.ItemLapses;
 import vn.ptit.snapvocab.adminstats.repository.AdminStatsRepository.Percentiles;
 import vn.ptit.snapvocab.adminstats.repository.AdminStatsRepository.QuizDayRow;
+import vn.ptit.snapvocab.adminstats.repository.AdminStatsRepository.QuizSessionsRow;
+import vn.ptit.snapvocab.adminstats.repository.AdminStatsRepository.RatingDayRow;
 import vn.ptit.snapvocab.adminstats.repository.AdminStatsRepository.ScanDayRow;
 import vn.ptit.snapvocab.adminstats.repository.AdminStatsRepository.SegmentRow;
 import vn.ptit.snapvocab.adminstats.repository.AdminStatsRepository.StateCount;
 import vn.ptit.snapvocab.adminstats.repository.AdminStatsRepository.StreakRow;
 import vn.ptit.snapvocab.common.exception.BadRequestAlertException;
-import vn.ptit.snapvocab.dictionary.repository.WordRepository;
 import vn.ptit.snapvocab.progress.service.ProgressService;
 import vn.ptit.snapvocab.quiz.service.QuizContentResolver;
 import vn.ptit.snapvocab.quiz.service.QuizContentResolver.ItemContent;
+import vn.ptit.snapvocab.quiz.service.QuizService;
 import vn.ptit.snapvocab.scan.config.ScanProperties;
 import vn.ptit.snapvocab.scan.domain.enumeration.ScanErrorCode;
 import vn.ptit.snapvocab.vocab.domain.Topic;
@@ -83,7 +89,6 @@ public class AdminAnalyticsService {
 	private final AdminStatsRepository stats;
 	private final TopicRepository topicRepository;
 	private final QuizContentResolver quizContentResolver;
-	private final WordRepository wordRepository;
 	private final ScanProperties scanProperties;
 	private final Clock clock;
 
@@ -95,28 +100,68 @@ public class AdminAnalyticsService {
 		StatsWindow w = StatsWindow.at(now, ProgressService.ZONE);
 		Instant start = w.start(w.from(days));
 		Instant end = w.end(w.today());
+		Instant prevStart = w.start(w.from(2 * days));
 		List<String> dates = w.days(days);
-		return new AdminAnalyticsDTO(now, days, learning(w, dates, start, end, now), retention(w, now),
-				economy(dates, w.start(w.from(2 * days)), start, end), scan(dates, start, end));
+		return new AdminAnalyticsDTO(now, days, learning(w, dates, start, end, now), retention(w),
+				economy(dates, prevStart, start, end), scan(dates, start, end), previous(w, days, prevStart, start));
+	}
+
+	/** B4: the KPI totals over the previous window, days [today − (2N − 1), today − N]. */
+	private Previous previous(StatsWindow w, int days, Instant prevStart, Instant prevEnd) {
+		LocalDate from = w.from(2 * days);
+		LocalDate to = w.from(days).minusDays(1);
+		long coinIn = 0;
+		long coinOut = 0;
+		for (CoinDayRow r : stats.coinPerDay(prevStart, prevEnd)) {
+			coinIn += n(r.getCoinIn());
+			coinOut += n(r.getCoinOut());
+		}
+		return new Previous(n(stats.countActiveLearners(from, to)),
+				stats.reviewsPerDay(from, to).stream().mapToLong(r -> n(r.getCount())).sum(),
+				stats.newWordsPerDay(prevStart, prevEnd).stream().mapToLong(r -> n(r.getCount())).sum(),
+				stats.quizPerDay(prevStart, prevEnd).stream().mapToLong(r -> n(r.getAnswers())).sum(), coinIn, coinOut,
+				n(stats.funnel(prevStart, prevEnd).getSubmitted()));
 	}
 
 	private Learning learning(StatsWindow w, List<String> dates, Instant start, Instant end, Instant now) {
-		Map<String, Long> reviews = byDay(stats.reviewsPerDay(w.from(dates.size()), w.today()), DayCount::getDay,
-				DayCount::getCount);
+		LocalDate from = w.from(dates.size());
+		Map<String, Long> reviews = byDay(stats.reviewsPerDay(from, w.today()), DayCount::getDay, DayCount::getCount);
 		Map<String, Long> newWords = byDay(stats.newWordsPerDay(start, end), DayCount::getDay, DayCount::getCount);
 		Map<String, QuizDayRow> quiz = byDay(stats.quizPerDay(start, end), QuizDayRow::getDay, Function.identity());
+		Map<String, Long> learners = byDay(stats.activePerDay(from, w.today()), DayCount::getDay, DayCount::getCount);
+		List<RatingDayRow> ratingRows = stats.ratingsPerDay(from, w.today());
+		Map<String, RatingDayRow> rated = byDay(ratingRows, RatingDayRow::getDay, Function.identity());
 		List<LearningDay> daily = dates.stream().map(d -> {
 			QuizDayRow q = quiz.get(d);
+			Ratings r = rated.containsKey(d) ? ratings(List.of(rated.get(d))) : null;
+			long recalled = r == null ? 0 : r.hard() + r.good() + r.easy();
 			return new LearningDay(d, reviews.getOrDefault(d, 0L), newWords.getOrDefault(d, 0L),
-					q == null ? 0 : n(q.getAnswers()), q == null ? 0 : n(q.getCorrect()));
+					q == null ? 0 : n(q.getAnswers()), q == null ? 0 : n(q.getCorrect()), learners.getOrDefault(d, 0L),
+					r == null ? 0 : recalled + r.again(), recalled);
 		}).toList();
 		List<TopicStat> topics = stats.topicAccuracy(start, end).stream()
 				.map(r -> new TopicStat(n(r.getCollectionId()), n(r.getRootId()), r.getRootName(), n(r.getTopicId()),
 						r.getName(), n(r.getAnswers()), n(r.getCorrect()), n(r.getLearners())))
 				.toList();
+		QuizSessionsRow s = stats.quizSessions(start, end, now.minus(QuizService.SESSION_TTL));
 		return new Learning(
 				cards(stats.cardStates(LocalDateTime.ofInstant(now, ZoneOffset.UTC)), n(stats.countOwnWordsNeverReviewed())),
-				daily, topics, hardWords(stats.hardItems(start, end)));
+				daily, n(stats.countActiveLearners(from, w.today())), ratings(ratingRows), new QuizSessions(n(s.getCompleted()), n(s.getCancelled()), n(s.getExpired()), n(s.getInProgress())),
+				topics, hardWords(stats.hardItems(start, end)));
+	}
+
+	/** A-RATINGS rows summed (one day, or the whole window). */
+	static Ratings ratings(List<RatingDayRow> rows) {
+		long[] t = new long[6];
+		for (RatingDayRow r : rows) {
+			t[0] += n(r.getAgain());
+			t[1] += n(r.getHard());
+			t[2] += n(r.getGood());
+			t[3] += n(r.getEasy());
+			t[4] += n(r.getFirstReviews());
+			t[5] += n(r.getUnrated());
+		}
+		return new Ratings(t[0], t[1], t[2], t[3], t[4], t[5]);
 	}
 
 	/** §6: own words never reviewed count as new; review splits at the mastered stability. */
@@ -160,15 +205,19 @@ public class AdminAnalyticsService {
 		return words;
 	}
 
-	private Retention retention(StatsWindow w, Instant now) {
+	private Retention retention(StatsWindow w) {
 		LocalDate firstMonday = firstMonday(w.today());
 		Instant firstMondayStart = w.start(firstMonday);
-		SegmentRow s = stats.segments(w.start(w.today().minusDays(1)), w.start(w.today()),
-				now.minus(Duration.ofDays(30)), now.minus(Duration.ofDays(7)));
+		// Idle: last study day is day 8–30 of the 30-day window (today = day 1), the days the 7-day count does not see.
+		SegmentRow s = stats.segments(w.start(w.today().minusDays(1)), w.start(w.today()), w.start(w.from(30)),
+				w.start(w.from(7)));
+		FreezeRow freeze = stats.freezeDays(w.from(30), w.today());
 		return new Retention(n(stats.countActivated()),
 				cohorts(firstMonday, stats.cohortSizes(firstMonday, firstMondayStart),
 						stats.cohortActivity(firstMonday, firstMondayStart)),
 				longestReached(stats.longestStreaks()),
+				longestReached(stats.currentStreaks(w.today(), w.today().minusDays(1))),
+				new Freeze(n(freeze.getDays()), n(freeze.getLearners())),
 				List.of(new Segment(SegmentId.STREAK_AT_RISK, n(s.getStreakAtRisk())),
 						new Segment(SegmentId.IDLE_8_30, n(s.getIdle())),
 						new Segment(SegmentId.NEVER_STUDIED, n(s.getNeverStudied())),
@@ -204,7 +253,7 @@ public class AdminAnalyticsService {
 		return cohorts;
 	}
 
-	/** reached[d − 1] = learners with longest streak ≥ d; rows are already capped at 30. */
+	/** reached[d − 1] = learners with a streak ≥ d; rows are already capped at 30. */
 	static List<Long> longestReached(List<StreakRow> rows) {
 		long[] reached = new long[STREAK_DAYS];
 		for (StreakRow r : rows) {
@@ -224,7 +273,7 @@ public class AdminAnalyticsService {
 		}).toList();
 		return new Economy(daily,
 				stats.coinInByMission(start, end).stream().map(r -> new MissionCoin(r.getCode(), n(r.getCoin()))).toList(),
-				n(stats.adjustments(start, end)),
+				n(stats.coinInByBadges(start, end)), n(stats.adjustments(start, end)),
 				stats.sales(prevStart, start, end).stream()
 						.map(r -> new ItemSales(r.getCode(), n(r.getPurchases()), n(r.getCoin()), n(r.getPrevPurchases())))
 						.toList(),
@@ -250,7 +299,7 @@ public class AdminAnalyticsService {
 				stats.scanErrors(start, end).stream()
 						.map(r -> new ErrorCount(ScanErrorCode.valueOf(r.getCode()), n(r.getCount()))).toList(),
 				n(stats.quotaHitLearners(start, end)),
-				AdminOverviewService.stillUnmapped(stats.unmappedLabels(start, end), wordRepository).stream()
+				stats.unmappedLabels(start, end).stream()
 						.map(r -> new UnmappedLabel(r.getLabel(), n(r.getScans()), n(r.getLearners()), r.getLastSeen()))
 						.toList());
 	}
