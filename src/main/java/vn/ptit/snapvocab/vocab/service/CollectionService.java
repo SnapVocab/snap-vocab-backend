@@ -2,8 +2,10 @@ package vn.ptit.snapvocab.vocab.service;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
 import java.util.LinkedHashMap;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.stream.Collectors;
 import lombok.RequiredArgsConstructor;
 import org.slf4j.Logger;
@@ -13,6 +15,8 @@ import org.springframework.cache.CacheManager;
 import org.springframework.cache.annotation.Cacheable;
 import org.springframework.security.access.AccessDeniedException;
 import org.springframework.stereotype.Service;
+import org.springframework.dao.PessimisticLockingFailureException;
+import org.springframework.transaction.annotation.Isolation;
 import org.springframework.transaction.annotation.Transactional;
 import vn.ptit.snapvocab.audit.domain.dto.AuditChange;
 import vn.ptit.snapvocab.audit.domain.dto.AuditTarget;
@@ -29,6 +33,8 @@ import vn.ptit.snapvocab.vocab.domain.dto.collection.CollectionDTO;
 import vn.ptit.snapvocab.vocab.domain.dto.collection.CreateCollectionDTO;
 import vn.ptit.snapvocab.vocab.domain.dto.collection.UpdateCollectionDTO;
 import vn.ptit.snapvocab.vocab.domain.enumeration.CollectionType;
+import vn.ptit.snapvocab.vocab.exception.CollectionBusyException;
+import vn.ptit.snapvocab.vocab.exception.CollectionHasLearningDataException;
 import vn.ptit.snapvocab.vocab.domain.mapper.CollectionMapper;
 import vn.ptit.snapvocab.vocab.repository.CollectionRepository;
 import vn.ptit.snapvocab.user.repository.UserRepository;
@@ -239,10 +245,36 @@ public class CollectionService {
 	}
 
 	/**
-	 * Deletes a collection. If SYSTEM: requires ROLE_ADMIN. If USER: requires owner or ROLE_ADMIN.
-	 * Evicts cache for user only.
+	 * WI-NF-01: the deletes in deleteCollection would drop every learner's study data on a shared collection, so a
+	 * SYSTEM collection with any is refused. Runs in the delete's transaction; the collection and item locks keep new
+	 * rows out until it ends. If a learner or quiz holds one of them right now, the delete is refused (409
+	 * COLLECTION_BUSY) instead of waiting. Personal collections are unchanged.
 	 */
-	@Transactional
+	private void ensureNoLearningData(Long collectionId) {
+		try {
+			collectionRepository.lockForDelete(collectionId);
+			collectionRepository.lockTopicsForDelete(collectionId);
+			collectionRepository.lockItemsForDelete(collectionId);
+		} catch (PessimisticLockingFailureException e) {
+			throw new CollectionBusyException();
+		}
+		Set<Long> learners = new HashSet<>();
+		learners.addAll(collectionRepository.findFsrsLearners(collectionId));
+		learners.addAll(collectionRepository.findDailyCardLearners(collectionId));
+		learners.addAll(collectionRepository.findDailyProgressLearners(collectionId));
+		learners.addAll(collectionRepository.findStudySettingsLearners(collectionId));
+		learners.addAll(collectionRepository.findQuizLearners(collectionId));
+		if (!learners.isEmpty() || collectionRepository.countQuizQuestions(collectionId) > 0) {
+			throw new CollectionHasLearningDataException(learners.size());
+		}
+	}
+
+	/**
+	 * Deletes a collection. If SYSTEM: requires ROLE_ADMIN. If USER: requires owner or ROLE_ADMIN.
+	 * Evicts cache for user only. READ_COMMITTED so the WI-NF-01 reads after the locks see every transaction that
+	 * held them before us.
+	 */
+	@Transactional(isolation = Isolation.READ_COMMITTED)
 	public void deleteCollection(Long collectionId, Long userId) {
 		if (userId == null) {
 			throw new AccessDeniedException("Authentication required to delete a collection");
@@ -256,6 +288,8 @@ public class CollectionService {
 			validateCollectionWriteAccess(collection, userId);
 		} else if (!SecurityUtils.hasCurrentUserThisAuthority(AuthoritiesConstants.ADMIN)) {
 			throw new AccessDeniedException("Only administrators can delete system collections");
+		} else {
+			ensureNoLearningData(collectionId);
 		}
 		if (auditable(collection)) {
 			List<Long> topicIds = topicRepository.findByCollectionId(collectionId).stream().map(Topic::getId).toList();

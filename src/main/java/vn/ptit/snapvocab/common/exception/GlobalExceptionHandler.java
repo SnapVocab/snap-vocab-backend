@@ -26,6 +26,8 @@ import vn.ptit.snapvocab.scan.exception.ScanException;
 import vn.ptit.snapvocab.shop.exception.ShopException;
 import vn.ptit.snapvocab.study.exception.StudyQuotaExceededException;
 import vn.ptit.snapvocab.vocab.exception.ContentException;
+import vn.ptit.snapvocab.vocab.exception.CollectionBusyException;
+import vn.ptit.snapvocab.vocab.exception.CollectionHasLearningDataException;
 
 @Slf4j
 @RestControllerAdvice
@@ -121,6 +123,27 @@ public class GlobalExceptionHandler {
 		RestResponse<Object> response = RestResponse.builder()
 				.statusCode(409)
 				.error(ex.getMessage())
+				.build();
+
+		return ResponseEntity.status(HttpStatus.CONFLICT).body(response);
+	}
+
+	@ExceptionHandler(CollectionHasLearningDataException.class)
+	public ResponseEntity<RestResponse<Object>> handleCollectionHasLearningData(CollectionHasLearningDataException ex) {
+		RestResponse<Object> response = RestResponse.builder()
+				.statusCode(409)
+				.error(CollectionHasLearningDataException.CODE)
+				.data(java.util.Map.of("learners", ex.getLearners()))
+				.build();
+
+		return ResponseEntity.status(HttpStatus.CONFLICT).body(response);
+	}
+
+	@ExceptionHandler(CollectionBusyException.class)
+	public ResponseEntity<RestResponse<Object>> handleCollectionBusy(CollectionBusyException ex) {
+		RestResponse<Object> response = RestResponse.builder()
+				.statusCode(409)
+				.error(CollectionBusyException.CODE)
 				.build();
 
 		return ResponseEntity.status(HttpStatus.CONFLICT).body(response);

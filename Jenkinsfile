@@ -47,6 +47,7 @@ pipeline {
                     docker network inspect "$CI_NETWORK" >/dev/null
                     docker compose -p snapvocab -f "$DEPLOY_DIR/docker-compose.yml" config --quiet
                     docker pull mysql:8.0
+                    docker pull mariadb:10.11.14
                     docker pull maven:3.9-eclipse-temurin-17
                     docker pull curlimages/curl:latest
                     docker run --rm -i --env-file "$DEPLOY_DIR/.env.prod" \
@@ -88,6 +89,49 @@ pipeline {
                       -e SNAPVOCAB_TEST_DB_PASSWORD=ci-test-only \
                       maven:3.9-eclipse-temurin-17 \
                       sh -c 'export SPRING_DATASOURCE_URL="$SNAPVOCAB_TEST_DB_URL"; export SPRING_DATASOURCE_USERNAME="$SNAPVOCAB_TEST_DB_USERNAME"; export SPRING_DATASOURCE_PASSWORD="$SNAPVOCAB_TEST_DB_PASSWORD"; mvn -B -Dmaven.repo.local=/tmp/.m2/repository -Dspring.profiles.active=test clean verify'
+                '''
+            }
+        }
+
+        // Production runs MariaDB 10.11; the suite above runs MySQL 8.0. Locking and isolation differ (NOWAIT error
+        // code, gap locks, const-row lock waits), so the delete/quiz race tests also run on a throwaway MariaDB.
+        // Pin the patch to the production version once the server holder confirms it (dump of 09/11: 10.11.14).
+        stage('Locking tests (MariaDB 10.11)') {
+            steps {
+                sh '''
+                    set -eu
+                    docker run -d --name "$CI_NAME-mariadb" \
+                      --network "$CI_NETWORK" \
+                      -e MARIADB_ROOT_PASSWORD=ci-test-only \
+                      -e MARIADB_DATABASE=snapvocab_it mariadb:10.11.14 \
+                      --character-set-server=utf8mb4 --collation-server=utf8mb4_uca1400_ai_ci
+
+                    ready=false
+                    for i in $(seq 1 90); do
+                      if docker exec "$CI_NAME-mariadb" mariadb \
+                        -uroot -pci-test-only -e 'SELECT 1' >/dev/null 2>&1; then
+                        ready=true
+                        break
+                      fi
+                      sleep 2
+                    done
+                    if [ "$ready" != true ]; then
+                      docker logs "$CI_NAME-mariadb"
+                      exit 1
+                    fi
+
+                    docker run --rm --name "$CI_NAME-mariadb-build" \
+                      --network "container:$CI_NAME-mariadb" \
+                      --user "$(id -u):$(id -g)" \
+                      --mount "type=volume,src=$AGENT_WORKSPACE_VOLUME,dst=/home/jenkins/agent" \
+                      -w "$WORKSPACE" -e MAVEN_CONFIG=/tmp/.m2 \
+                      -e SNAPVOCAB_TEST_DB_URL='jdbc:mariadb://127.0.0.1:3306/snapvocab_it' \
+                      -e SNAPVOCAB_TEST_DB_USERNAME=root \
+                      -e SNAPVOCAB_TEST_DB_PASSWORD=ci-test-only \
+                      -e SPRING_DATASOURCE_DRIVER_CLASS_NAME=org.mariadb.jdbc.Driver \
+                      maven:3.9-eclipse-temurin-17 \
+                      sh -c 'export SPRING_DATASOURCE_URL="$SNAPVOCAB_TEST_DB_URL"; export SPRING_DATASOURCE_USERNAME="$SNAPVOCAB_TEST_DB_USERNAME"; export SPRING_DATASOURCE_PASSWORD="$SNAPVOCAB_TEST_DB_PASSWORD"; mvn -B -Dmaven.repo.local=/tmp/.m2/repository -Dspring.profiles.active=test -Dtest=TopicItemDeleteHttpTest,CollectionDeleteHttpTest,QuizCreateDeleteRaceTest,QuizHttpEndToEndTest -Dsurefire.failIfNoSpecifiedTests=false -Dsurefire.reportNameSuffix=mariadb test'
+                    docker rm -fv "$CI_NAME-mariadb" >/dev/null
                 '''
             }
         }
@@ -157,6 +201,7 @@ pipeline {
             sh '''
                 if [ -n "${CI_NAME:-}" ]; then
                   docker rm -fv "$CI_NAME-build" "$CI_NAME-probe" "$CI_NAME-db" \
+                    "$CI_NAME-mariadb" "$CI_NAME-mariadb-build" \
                     >/dev/null 2>&1 || true
                 fi
             '''
