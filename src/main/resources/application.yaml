@@ -2,8 +2,8 @@ spring:
   application:
     name: snapvocab
 
-  profiles:
-    active: dev
+# No default profile (SEC-01): set SPRING_PROFILES_ACTIVE to dev, staging or prod. StartupSafetyCheck refuses
+# to start without one.
 
 # Scan-to-vocabulary (BF-06). See ScanProperties for what each knob does.
 scan:

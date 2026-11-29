@@ -6,9 +6,10 @@ spring:
     import: optional:file:./.env[.properties]
 
   datasource:
-    url: jdbc:mariadb://140.245.123.111:3306/snapvocab
-    username: thanh
-    password: 200320045
+    # SEC-01: dev only talks to a database on this machine (StartupSafetyCheck refuses any other host).
+    url: ${SPRING_DATASOURCE_URL:jdbc:mariadb://localhost:3307/snapvocab?createDatabaseIfNotExist=true&serverTimezone=UTC&zeroDateTimeBehavior=CONVERT_TO_NULL}
+    username: ${SPRING_DATASOURCE_USERNAME:root}
+    password: ${SPRING_DATASOURCE_PASSWORD:}
 
   data:
     redis:
