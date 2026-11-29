@@ -85,6 +85,9 @@ public interface TopicItemRepository extends JpaRepository<TopicItem, Long> {
 			WHERE ti.topic.id = :topicId
 			""")
 	List<TopicItem> findByTopicIdWithEav(@Param("topicId") Long topicId);
+	/** [itemId, topicId] of every card of these topics, oldest first. */
+	@Query("SELECT ti.id, ti.topic.id FROM TopicItem ti WHERE ti.topic.id IN :topicIds ORDER BY ti.id")
+	List<Object[]> findIdsAndTopicIds(@Param("topicIds") java.util.Collection<Long> topicIds);
 
 	/**
 	 * Batch fetches flat EAV attribute rows for the given list of TopicItem IDs.
