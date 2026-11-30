@@ -1,6 +1,7 @@
 package vn.ptit.snapvocab.vocab.repository;
 
 import java.util.List;
+import java.util.Optional;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
@@ -69,5 +70,7 @@ public interface CollectionRepository extends JpaRepository<Collection, Long> {
 			JOIN topic_items ti ON ti.id = qq.topic_item_id JOIN topics t ON t.id = ti.topic_id
 			WHERE t.collection_id = :collectionId""", nativeQuery = true)
 	long countQuizQuestions(@Param("collectionId") Long collectionId);
+
+	Optional<Collection> findFirstByNameAndOwnerId(String name, Long ownerId);
 }
 
