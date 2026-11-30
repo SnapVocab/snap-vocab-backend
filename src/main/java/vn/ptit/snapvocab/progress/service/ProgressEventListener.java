@@ -1,5 +1,6 @@
 package vn.ptit.snapvocab.progress.service;
 
+import java.util.LinkedHashMap;
 import java.util.Map;
 import lombok.RequiredArgsConstructor;
 import org.springframework.context.event.EventListener;
@@ -26,9 +27,19 @@ public class ProgressEventListener {
 
 	@EventListener
 	public void onSrsReviewCompleted(SrsReviewCompletedEvent event) {
-		progressService.record(event.userId(), LearningEventType.SRS_REVIEW_COMPLETED, event.sourceKey(),
-				Map.of("collectionId", event.collectionId(), "topicItemId", event.topicItemId(),
-						"reviewNumber", event.reviewNumber(), "rating", event.rating().name()),
+		Map<String, Object> metadata = new LinkedHashMap<>(Map.of("collectionId", event.collectionId(),
+				"topicItemId", event.topicItemId(), "reviewNumber", event.reviewNumber(), "rating", event.rating().name()));
+		// PD-ANL-07: absent, not 0, when unknown (first rating, metadata off, events before the field existed).
+		if (event.stateBefore() != null) {
+			metadata.put("stateBefore", event.stateBefore());
+		}
+		if (event.daysSinceLastReview() != null) {
+			metadata.put("daysSinceLastReview", event.daysSinceLastReview());
+		}
+		if (event.retrievability() != null) {
+			metadata.put("retrievability", event.retrievability());
+		}
+		progressService.record(event.userId(), LearningEventType.SRS_REVIEW_COMPLETED, event.sourceKey(), metadata,
 				event.reviewedAt());
 	}
 }

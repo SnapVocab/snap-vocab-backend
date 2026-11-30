@@ -7,8 +7,10 @@ import java.util.List;
 import org.junit.jupiter.api.Test;
 import vn.ptit.snapvocab.adminstats.dto.AdminAnalyticsDTO.Cards;
 import vn.ptit.snapvocab.adminstats.dto.AdminAnalyticsDTO.Cohort;
+import vn.ptit.snapvocab.adminstats.dto.AdminAnalyticsDTO.RecallByLearner;
 import vn.ptit.snapvocab.adminstats.repository.AdminStatsRepository.CohortActive;
 import vn.ptit.snapvocab.adminstats.repository.AdminStatsRepository.CohortSize;
+import vn.ptit.snapvocab.adminstats.repository.AdminStatsRepository.LearnerRecallRow;
 import vn.ptit.snapvocab.adminstats.repository.AdminStatsRepository.StateCount;
 import vn.ptit.snapvocab.adminstats.repository.AdminStatsRepository.StreakRow;
 
@@ -41,6 +43,34 @@ class AdminAnalyticsAssemblyTest {
 		List<Long> reached = AdminAnalyticsService.longestReached(
 				List.of(streak(1, 1), streak(3, 2), streak(30, 1)));
 		assertThat(reached).hasSize(30).startsWith(4L, 3L, 3L, 1L).endsWith(1L);
+	}
+
+	@Test
+	void recallByLearnerAveragesLearnersNotReviews() { // PD-ANL-03
+		assertThat(AdminAnalyticsService.recallByLearner(List.of())).isEqualTo(new RecallByLearner(0, null, null, null));
+
+		// One learner with 150 reviews at 100% and one with 2 at 0%: per review 98.7%, per learner 50%.
+		RecallByLearner two = AdminAnalyticsService.recallByLearner(List.of(recall(1, 150, 150), recall(2, 2, 0)));
+		assertThat(two.learners()).isEqualTo(2);
+		assertThat(two.mean()).isEqualTo(0.5);
+		assertThat(two.low()).isZero();
+		assertThat(two.high()).isEqualTo(1.0);
+
+		List<LearnerRecallRow> many = java.util.stream.IntStream.range(0, 40)
+				.mapToObj(i -> recall(i, 10, i % 2 == 0 ? 8 : 6)).toList();
+		RecallByLearner forty = AdminAnalyticsService.recallByLearner(many);
+		assertThat(forty.mean()).isCloseTo(0.7, org.assertj.core.data.Offset.offset(1e-9));
+		assertThat(forty.low()).isBetween(0.65, 0.7);
+		assertThat(forty.high()).isBetween(0.7, 0.75);
+		assertThat(AdminAnalyticsService.recallByLearner(many)).as("fixed seed").isEqualTo(forty);
+	}
+
+	private static LearnerRecallRow recall(long userId, long rated, long recalled) {
+		return new LearnerRecallRow() {
+			public Long getUserId() { return userId; }
+			public Long getRated() { return rated; }
+			public Long getRecalled() { return recalled; }
+		};
 	}
 
 	private static StateCount state(int state, long total, long mastered, long due) {

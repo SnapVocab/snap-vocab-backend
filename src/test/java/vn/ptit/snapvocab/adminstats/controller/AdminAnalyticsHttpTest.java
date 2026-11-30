@@ -56,6 +56,7 @@ import vn.ptit.snapvocab.adminstats.dto.AdminAnalyticsDTO.Segment;
 import vn.ptit.snapvocab.adminstats.dto.AdminAnalyticsDTO.TopicStat;
 import vn.ptit.snapvocab.adminstats.dto.StatsDTOs.CoinDay;
 import vn.ptit.snapvocab.adminstats.service.AdminAnalyticsService;
+import vn.ptit.snapvocab.adminstats.service.AdminOverviewService;
 import vn.ptit.snapvocab.adminstats.service.StatsWindow;
 import vn.ptit.snapvocab.progress.service.ProgressService;
 import vn.ptit.snapvocab.security.SecurityUtils;
@@ -95,6 +96,8 @@ class AdminAnalyticsHttpTest {
 	JdbcTemplate jdbc;
 	@Autowired
 	AdminAnalyticsService service;
+	@Autowired
+	AdminOverviewService overviewService;
 
 	private final ObjectMapper json = new ObjectMapper();
 	private final HttpClient http = HttpClient.newHttpClient();
@@ -179,6 +182,63 @@ class AdminAnalyticsHttpTest {
 		get(token, "?days=abc", 400);
 		get(null, "?days=7", 401);
 		get(bearer(a, "ROLE_USER"), "?days=7", 403);
+	}
+
+	// ---- PD-ANL-02: internal accounts ----
+
+	@Test
+	void internalAccountsMoveNoNumberInEitherPeriod() { // PD-ANL-02 acceptance (PO 2026-11-29)
+		long excluded = service.analytics(7).internalExcluded();
+		JsonNode start = snapshot();
+		activity(internal(saveUser(true)));
+		assertThat(snapshot()).as("a team-only dataset adds no learner outside the team").isEqualTo(start);
+
+		activity(a);
+		JsonNode real = snapshot();
+		assertThat(real).as("the same activity from a learner counts").isNotEqualTo(start);
+		activity(internal(saveUser(true)));
+		assertThat(snapshot()).as("team activity leaves the learners' numbers as they were").isEqualTo(real);
+		assertThat(service.analytics(7).internalExcluded() - excluded).isEqualTo(2);
+		assertThat(overviewService.overview().internalExcluded() - excluded).isEqualTo(2);
+	}
+
+	/** Both responses for a 7-day window (so the previous one is days 8–14), without what moves by itself. */
+	private JsonNode snapshot() {
+		com.fasterxml.jackson.databind.node.ObjectNode both = json.createObjectNode();
+		ObjectMapper mapper = json.copy().findAndRegisterModules();
+		both.set("analytics", mapper.valueToTree(service.analytics(7)));
+		both.set("overview", mapper.valueToTree(overviewService.overview()));
+		for (String k : List.of("analytics", "overview")) {
+			((com.fasterxml.jackson.databind.node.ObjectNode) both.get(k)).remove(List.of("generatedAt", "internalExcluded"));
+		}
+		return both;
+	}
+
+	/** One of everything the stats count, today and in the previous 7-day window. */
+	private void activity(User u) {
+		LocalDate today = w.today();
+		event(u, today);
+		review(u, today, "GOOD", 3);
+		review(u, today, "AGAIN", 2);
+		review(u, w.from(10), "HARD", 4);
+		event(u, w.from(10));
+		card(u, item(topic(u, "USER")), 2, 5, Instant.now().plus(1, ChronoUnit.DAYS), 1);
+		item(topic(u, "USER"));
+		long system = topic(null, "SYSTEM");
+		quiz(u, system, "COMPLETED", outcomes(item(system), 2, 1, 0));
+		reward(u, PREFIX + "INT", 1, today, 20);
+		reward(u, PREFIX + "INT", 1, w.from(10), 20);
+		long shop = shopItem(PREFIX + "INT" + u.getId());
+		purchase(u, shop, -10, todayStart.plusSeconds(5));
+		purchase(u, shop, -10, w.start(w.from(10)).plusSeconds(5));
+		studied(u, 3, 3, at(today.minusDays(1)));
+		createdAt(u, w.start(today.with(DayOfWeek.MONDAY)));
+		jdbc.update("UPDATE users SET coin = 77 WHERE id = ?", u.getId());
+	}
+
+	private User internal(User u) {
+		jdbc.update("UPDATE users SET is_internal = TRUE WHERE id = ?", u.getId());
+		return u;
 	}
 
 	// ---- Learning ----
@@ -632,8 +692,9 @@ class AdminAnalyticsHttpTest {
 	private long quiz(User u, long topic, String status, List<Object[]> answers) {
 		String key = UUID.randomUUID().toString();
 		jdbc.update("INSERT INTO quizzes (user_id, topic_id, topic_name, mode, status, requested_count,"
+				// UTC_TIMESTAMP, not NOW: columns hold UTC, and NOW is the server's Vietnam time (after 17:00 it is "tomorrow").
 				+ " create_idempotency_key, created_at, updated_at, completed_at) VALUES (?, ?, 'IT AN', 'MCQ', ?, 5, ?,"
-				+ " NOW(6), NOW(6), ?)", u.getId(), topic, status, key, UTC.format(todayStart.plusSeconds(30)));
+				+ " UTC_TIMESTAMP(6), UTC_TIMESTAMP(6), ?)", u.getId(), topic, status, key, UTC.format(todayStart.plusSeconds(30)));
 		Long quiz = jdbc.queryForObject("SELECT id FROM quizzes WHERE create_idempotency_key = ?", Long.class, key);
 		for (int i = 0; i < answers.size(); i++) {
 			jdbc.update("INSERT INTO quiz_questions (quiz_id, position, prompt, correct_answer, outcome, attempt_count,"

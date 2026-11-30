@@ -9,6 +9,7 @@ import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.ZoneId;
 import java.time.ZoneOffset;
+import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.LinkedHashMap;
@@ -18,6 +19,7 @@ import java.util.Set;
 import java.util.function.Function;
 import java.util.stream.Collectors;
 import lombok.RequiredArgsConstructor;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.security.access.AccessDeniedException;
@@ -94,6 +96,9 @@ public class StudyService {
 	private final ApplicationEventPublisher eventPublisher;
 	private final MnemonicService mnemonicService;
 	private final Scheduler scheduler = Scheduler.builder().build();
+	/** PD-ANL-07 off switch: the review's learning event then carries only the fields it had before. */
+	@Value("${snapvocab.study.review-metadata:true}")
+	private boolean reviewMetadata = true;
 
 	@Transactional
 	public StudyQueueDTO getQueue(Long userId, Long rootTopicId) {
@@ -377,6 +382,17 @@ public class StudyService {
             throw new StudyQuotaExceededException();
         }
 		boolean wasMastered = isMastered(record);
+		// PD-ANL-07: read before reviewCard, from the card as stored; only written to the event, never to scheduling.
+		String stateBefore = null;
+		Integer daysSince = null;
+		Double retrievability = null;
+		if (reviewMetadata) {
+			stateBefore = record == null ? CardState.NEW.name() : record.getState().name();
+			if (record != null && previousCard.getLastReview() != null) {
+				daysSince = (int) Math.max(0, ChronoUnit.DAYS.between(previousCard.getLastReview(), reviewedAt));
+				retrievability = Math.round(scheduler.getCardRetrievability(previousCard, reviewedAt) * 10_000) / 10_000.0;
+			}
+		}
 		Card nextCard = scheduler.reviewCard(previousCard, rating, reviewedAt).card();
 
 		if (record == null) {
@@ -415,7 +431,7 @@ public class StudyService {
 		}
 		// Every accepted rating is one study action (master 2026-10-31): learning event via ProgressEventListener.
 		SrsReviewCompletedEvent event = new SrsReviewCompletedEvent(userId, collection.getId(), item.getId(),
-				record.getReps(), rating, reviewedAt, key);
+				record.getReps(), rating, reviewedAt, key, stateBefore, daysSince, retrievability);
 		eventPublisher.publishEvent(event);
 		if (!alreadyCounted) {
 			// STUDY_N_CARDS counts distinct cards per study day, like review XP (daily_mission.md §5.1).

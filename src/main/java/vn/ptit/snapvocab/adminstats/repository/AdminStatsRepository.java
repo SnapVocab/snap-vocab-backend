@@ -13,13 +13,20 @@ import vn.ptit.snapvocab.user.domain.User;
 /**
  * Read-only native aggregates for the Admin Dashboard (admin_overview_backend.md §3.3) and Analytics
  * (admin_analytics_backend.md §5). Every query
- * counts learners only: accounts with ROLE_ADMIN are excluded (§2.3). Instants are UTC; a Vietnam day is
+ * counts learners only: accounts with ROLE_ADMIN or users.is_internal are excluded (§2.3, PD-ANL-02), before any
+ * aggregate, so numerators, denominators and both periods drop the same accounts. Instants are UTC; a Vietnam day is
  * {@code col + INTERVAL 7 HOUR} (UTC+7, no DST).
  */
 public interface AdminStatsRepository extends Repository<User, Long> {
 
-	/** Appended after a user id column (§2.3, KT-S2). */
-	String LEARNER = " NOT IN (SELECT ua.user_id FROM user_authorities ua WHERE ua.authority_name = 'ROLE_ADMIN')";
+	/** Appended after a user id column (§2.3, KT-S2). The flag is read now, so past periods drop the account too. */
+	String LEARNER = " NOT IN (SELECT ua.user_id FROM user_authorities ua WHERE ua.authority_name = 'ROLE_ADMIN'"
+			+ " UNION SELECT iu.id FROM users iu WHERE iu.is_internal = TRUE)";
+
+	// Q-INTERNAL: accounts the stats leave out for the flag alone (admins are said apart), for "không tính N".
+	@Query(value = "SELECT COUNT(*) FROM users u WHERE u.is_internal = TRUE AND u.id NOT IN"
+			+ " (SELECT ua.user_id FROM user_authorities ua WHERE ua.authority_name = 'ROLE_ADMIN')", nativeQuery = true)
+	Long countInternal();
 
 	// Q-ACT
 	@Query(value = "SELECT COUNT(*) FROM users u WHERE u.activated = TRUE AND u.id" + LEARNER, nativeQuery = true)
@@ -221,6 +228,21 @@ public interface AdminStatsRepository extends Repository<User, Long> {
 			GROUP BY x.learning_date""", nativeQuery = true)
 	List<RatingDayRow> ratingsPerDay(@Param("from") LocalDate from, @Param("to") LocalDate to);
 
+	// A-RECALL-LEARNER: A-RATINGS' later reviews per learner (PD-ANL-03), by user id so the bootstrap is repeatable.
+	@Query(value = """
+			SELECT x.user_id AS userId, COUNT(*) AS rated, CAST(SUM(x.rating <> 'AGAIN') AS SIGNED) AS recalled
+			FROM (SELECT e.user_id,
+			             JSON_UNQUOTE(JSON_EXTRACT(e.metadata, '$.rating')) AS rating,
+			             CAST(JSON_UNQUOTE(JSON_EXTRACT(e.metadata, '$.reviewNumber')) AS SIGNED) AS n
+			      FROM learning_events e
+			      WHERE e.event_type = 'SRS_REVIEW_COMPLETED' AND e.learning_date BETWEEN :from AND :to
+			        AND e.user_id""" + LEARNER + """
+			) x
+			WHERE x.n > 1 AND x.rating IN ('AGAIN', 'HARD', 'GOOD', 'EASY')
+			GROUP BY x.user_id
+			ORDER BY x.user_id""", nativeQuery = true)
+	List<LearnerRecallRow> recallPerLearner(@Param("from") LocalDate from, @Param("to") LocalDate to);
+
 	// A-NEWWORDS
 	@Query(value = """
 			SELECT DATE_FORMAT(ti.created_at + INTERVAL 7 HOUR, '%Y-%m-%d') AS day, COUNT(*) AS count
@@ -243,6 +265,14 @@ public interface AdminStatsRepository extends Repository<User, Long> {
 
 			GROUP BY day""", nativeQuery = true)
 	List<QuizDayRow> quizPerDay(@Param("start") Instant start, @Param("end") Instant end);
+
+	// A-QUIZLEARNERS: who gave A-QUIZDAY's answers.
+	@Query(value = """
+			SELECT COUNT(DISTINCT q.user_id) FROM quizzes q
+			WHERE q.status = 'COMPLETED' AND q.completed_at >= :start AND q.completed_at < :end
+			  AND COALESCE(q.correct_count, 0) + COALESCE(q.incorrect_count, 0) > 0 AND q.user_id""" + LEARNER,
+			nativeQuery = true)
+	Long countQuizLearners(@Param("start") Instant start, @Param("end") Instant end);
 
 	// A-QUIZSESSIONS: quizzes started in the window. A quiz only turns EXPIRED when its owner comes back, so an
 	// IN_PROGRESS quiz older than the TTL (:stale) is expired too.
@@ -507,6 +537,14 @@ public interface AdminStatsRepository extends Repository<User, Long> {
 		Long getFirstReviews();
 
 		Long getUnrated();
+	}
+
+	interface LearnerRecallRow {
+		Long getUserId();
+
+		Long getRated();
+
+		Long getRecalled();
 	}
 
 	interface QuizSessionsRow {

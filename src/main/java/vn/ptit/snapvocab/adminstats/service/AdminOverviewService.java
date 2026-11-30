@@ -24,6 +24,7 @@ import vn.ptit.snapvocab.adminstats.dto.StatsDTOs.CoinDay;
 import vn.ptit.snapvocab.adminstats.dto.StatsDTOs.ErrorCount;
 import vn.ptit.snapvocab.adminstats.dto.StatsDTOs.ScanConfig;
 import vn.ptit.snapvocab.adminstats.dto.StatsDTOs.ScanDay;
+import vn.ptit.snapvocab.adminstats.dto.StatsDTOs.Thresholds;
 import vn.ptit.snapvocab.adminstats.repository.AdminStatsRepository;
 import vn.ptit.snapvocab.adminstats.repository.AdminStatsRepository.CoinDayRow;
 import vn.ptit.snapvocab.adminstats.repository.AdminStatsRepository.DayCount;
@@ -37,7 +38,7 @@ import vn.ptit.snapvocab.scan.domain.enumeration.ScanErrorCode;
 
 /**
  * Dashboard numbers, computed per call from the business tables (admin_overview_backend.md §3, KT-S1). Raw counts
- * only: the "Cần xử lý" thresholds live in the client (OQ-DASH-01).
+ * plus the approved reading thresholds (OQ-DASH-01); the client judges the "Cần xử lý" rules with them.
  *
  * <p>ponytail: no cache, ~13 queries per call; add {@code @Cacheable} 60 s if p95 passes §5's 1 s target.
  */
@@ -65,6 +66,7 @@ public class AdminOverviewService {
 		List<DayActive> activeDaily = days.stream().map(d -> new DayActive(d, active.getOrDefault(d, 0L))).toList();
 		TodayRow t = stats.today(w.today(), todayStart, todayEnd);
 		Learners learners = new Learners(n(stats.countActivated()), n(stats.countActiveLearners(w.from(7), w.today())),
+				n(stats.countActiveLearners(w.from(14), w.from(7).minusDays(1))),
 				activeDaily.get(activeDaily.size() - 1).active(), activeDaily,
 				new Today(n(t.getNewWords()), n(t.getReviews()), n(t.getQuizzes()), n(t.getMissionsCompleted()),
 						n(t.getFullSets())));
@@ -96,7 +98,8 @@ public class AdminOverviewService {
 				stats.missions(w.from(7), w.today()).stream()
 						.map(r -> new MissionStat(r.getCode(), n(r.getAssigned()), n(r.getCompleted()))).toList(),
 				stats.purchasesPerItem(w.start(w.from(30)), todayEnd).stream()
-						.map(r -> new ItemSales(r.getCode(), n(r.getCount()))).toList());
+						.map(r -> new ItemSales(r.getCode(), n(r.getCount()))).toList(),
+				n(stats.countInternal()), Thresholds.APPROVED);
 	}
 
 	private List<UnmappedLabel> unmappedLabels(Instant start, Instant end) {

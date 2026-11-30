@@ -7,18 +7,33 @@ import vn.ptit.snapvocab.adminstats.dto.StatsDTOs.CoinDay;
 import vn.ptit.snapvocab.adminstats.dto.StatsDTOs.ErrorCount;
 import vn.ptit.snapvocab.adminstats.dto.StatsDTOs.ScanConfig;
 import vn.ptit.snapvocab.adminstats.dto.StatsDTOs.ScanDay;
+import vn.ptit.snapvocab.adminstats.dto.StatsDTOs.Thresholds;
 
-/** GET /api/admin/analytics; must match snapAdmin/src/domains/admin-analytics/types.ts field for field. */
+/**
+ * GET /api/admin/analytics; must match snapAdmin/src/domains/admin-analytics/types.ts field for field.
+ * internalExcluded: non-admin accounts left out for users.is_internal (PD-ANL-02).
+ */
 public record AdminAnalyticsDTO(Instant generatedAt, int days, Learning learning, Retention retention, Economy economy,
-		Scan scan, Previous previous) {
+		Scan scan, Previous previous, long internalExcluded, Thresholds thresholds) {
 
 	/** The KPI totals over the previous window of the same length, for ▲/▼ (B4). */
 	public record Previous(long learners, long reviews, long newWords, long quizAnswers, long coinIn, long coinOut,
 			long scans) {}
 
-	/** learners = learners with ≥ 1 learning event in the window (the Dashboard's active learner, Q-ACT7). */
+	/**
+	 * learners = learners with ≥ 1 learning event in the window (the Dashboard's active learner, Q-ACT7).
+	 * quizLearners = learners with ≥ 1 answer in a completed quiz of the window (A-QUIZLEARNERS).
+	 */
 	public record Learning(Cards cards, List<LearningDay> daily, long learners, Ratings ratings,
-			QuizSessions quizSessions, List<TopicStat> topics, List<HardWord> hardWords) {}
+			RecallByLearner recallByLearner, QuizSessions quizSessions, long quizLearners, List<TopicStat> topics,
+			List<HardWord> hardWords) {}
+
+	/**
+	 * PD-ANL-03: recall per learner, then averaged, so one learner with many reviews weighs as one. learners = learners
+	 * with ≥ 1 rated later review (the contributors to Ratings' four counts). mean, low, high: mean of each learner's
+	 * recalled / rated and its 95% percentile-bootstrap interval resampling learners; null with no such learner.
+	 */
+	public record RecallByLearner(long learners, Double mean, Double low, Double high) {}
 
 	/**
 	 * SRS ratings in the window, read from learning_events.metadata (written since 2026-10-31). The four ratings count a

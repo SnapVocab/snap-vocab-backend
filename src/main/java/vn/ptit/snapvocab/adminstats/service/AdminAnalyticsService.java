@@ -13,6 +13,7 @@ import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
 import java.util.Map;
+import java.util.Random;
 import java.util.Set;
 import java.util.function.Function;
 import java.util.stream.Collectors;
@@ -34,6 +35,7 @@ import vn.ptit.snapvocab.adminstats.dto.AdminAnalyticsDTO.MissionCoin;
 import vn.ptit.snapvocab.adminstats.dto.AdminAnalyticsDTO.Previous;
 import vn.ptit.snapvocab.adminstats.dto.AdminAnalyticsDTO.QuizSessions;
 import vn.ptit.snapvocab.adminstats.dto.AdminAnalyticsDTO.Ratings;
+import vn.ptit.snapvocab.adminstats.dto.AdminAnalyticsDTO.RecallByLearner;
 import vn.ptit.snapvocab.adminstats.dto.AdminAnalyticsDTO.Reliability;
 import vn.ptit.snapvocab.adminstats.dto.AdminAnalyticsDTO.Retention;
 import vn.ptit.snapvocab.adminstats.dto.AdminAnalyticsDTO.Scan;
@@ -44,6 +46,7 @@ import vn.ptit.snapvocab.adminstats.dto.AdminAnalyticsDTO.UnmappedLabel;
 import vn.ptit.snapvocab.adminstats.dto.StatsDTOs.CoinDay;
 import vn.ptit.snapvocab.adminstats.dto.StatsDTOs.ErrorCount;
 import vn.ptit.snapvocab.adminstats.dto.StatsDTOs.ScanDay;
+import vn.ptit.snapvocab.adminstats.dto.StatsDTOs.Thresholds;
 import vn.ptit.snapvocab.adminstats.repository.AdminStatsRepository;
 import vn.ptit.snapvocab.adminstats.repository.AdminStatsRepository.CodeCount;
 import vn.ptit.snapvocab.adminstats.repository.AdminStatsRepository.CoinDayRow;
@@ -54,6 +57,7 @@ import vn.ptit.snapvocab.adminstats.repository.AdminStatsRepository.FreezeRow;
 import vn.ptit.snapvocab.adminstats.repository.AdminStatsRepository.FunnelRow;
 import vn.ptit.snapvocab.adminstats.repository.AdminStatsRepository.HardRow;
 import vn.ptit.snapvocab.adminstats.repository.AdminStatsRepository.ItemLapses;
+import vn.ptit.snapvocab.adminstats.repository.AdminStatsRepository.LearnerRecallRow;
 import vn.ptit.snapvocab.adminstats.repository.AdminStatsRepository.Percentiles;
 import vn.ptit.snapvocab.adminstats.repository.AdminStatsRepository.QuizDayRow;
 import vn.ptit.snapvocab.adminstats.repository.AdminStatsRepository.QuizSessionsRow;
@@ -73,8 +77,8 @@ import vn.ptit.snapvocab.vocab.domain.Topic;
 import vn.ptit.snapvocab.vocab.repository.TopicRepository;
 
 /**
- * Analytics numbers per window, computed per call (admin_analytics_backend.md §6). Raw counts only: reading
- * thresholds live in the client (OQ-ANL-01). Retention ignores {@code days}.
+ * Analytics numbers per window, computed per call (admin_analytics_backend.md §6). Raw counts plus the approved
+ * reading thresholds (OQ-ANL-01); the client reads them. Retention ignores {@code days}.
  */
 @Service
 @RequiredArgsConstructor
@@ -85,6 +89,9 @@ public class AdminAnalyticsService {
 	static final int HARD_WORDS = 20;
 	static final int COHORT_WEEKS = 8;
 	static final int STREAK_DAYS = 30;
+	// ponytail: 2,000 resamples × learners per call; fine to tens of thousands of learners, cache if that grows.
+	static final int BOOTSTRAP_SAMPLES = 2000;
+	static final long BOOTSTRAP_SEED = 20261129L;
 
 	private final AdminStatsRepository stats;
 	private final TopicRepository topicRepository;
@@ -103,7 +110,8 @@ public class AdminAnalyticsService {
 		Instant prevStart = w.start(w.from(2 * days));
 		List<String> dates = w.days(days);
 		return new AdminAnalyticsDTO(now, days, learning(w, dates, start, end, now), retention(w),
-				economy(dates, prevStart, start, end), scan(dates, start, end), previous(w, days, prevStart, start));
+				economy(dates, prevStart, start, end), scan(dates, start, end), previous(w, days, prevStart, start),
+				n(stats.countInternal()), Thresholds.APPROVED);
 	}
 
 	/** B4: the KPI totals over the previous window, days [today − (2N − 1), today − N]. */
@@ -146,8 +154,34 @@ public class AdminAnalyticsService {
 		QuizSessionsRow s = stats.quizSessions(start, end, now.minus(QuizService.SESSION_TTL));
 		return new Learning(
 				cards(stats.cardStates(LocalDateTime.ofInstant(now, ZoneOffset.UTC)), n(stats.countOwnWordsNeverReviewed())),
-				daily, n(stats.countActiveLearners(from, w.today())), ratings(ratingRows), new QuizSessions(n(s.getCompleted()), n(s.getCancelled()), n(s.getExpired()), n(s.getInProgress())),
-				topics, hardWords(stats.hardItems(start, end)));
+				daily, n(stats.countActiveLearners(from, w.today())), ratings(ratingRows),
+				recallByLearner(stats.recallPerLearner(from, w.today())),
+				new QuizSessions(n(s.getCompleted()), n(s.getCancelled()), n(s.getExpired()), n(s.getInProgress())),
+				n(stats.countQuizLearners(start, end)), topics, hardWords(stats.hardItems(start, end)));
+	}
+
+	/**
+	 * PD-ANL-03: mean of each learner's recall rate, with a 95% percentile bootstrap that resamples learners. The fixed
+	 * seed makes the interval the same for the same data (rows come ordered by user id).
+	 */
+	static RecallByLearner recallByLearner(List<LearnerRecallRow> rows) {
+		double[] rates = rows.stream().filter(r -> n(r.getRated()) > 0)
+				.mapToDouble(r -> (double) n(r.getRecalled()) / n(r.getRated())).toArray();
+		if (rates.length == 0) {
+			return new RecallByLearner(0, null, null, null);
+		}
+		Random random = new Random(BOOTSTRAP_SEED);
+		double[] means = new double[BOOTSTRAP_SAMPLES];
+		for (int b = 0; b < BOOTSTRAP_SAMPLES; b++) {
+			double total = 0;
+			for (int i = 0; i < rates.length; i++) {
+				total += rates[random.nextInt(rates.length)];
+			}
+			means[b] = total / rates.length;
+		}
+		Arrays.sort(means);
+		return new RecallByLearner(rates.length, Arrays.stream(rates).average().orElseThrow(),
+				means[(int) (0.025 * BOOTSTRAP_SAMPLES)], means[(int) (0.975 * BOOTSTRAP_SAMPLES) - 1]);
 	}
 
 	/** A-RATINGS rows summed (one day, or the whole window). */
