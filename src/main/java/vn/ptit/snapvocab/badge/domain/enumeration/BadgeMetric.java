@@ -9,5 +9,7 @@ public enum BadgeMetric {
 	/** Completed quizzes with {@code correct_count = total_units}. */
 	PERFECT_QUIZ,
 	/** Rows in {@code user_badge_word_credits}: distinct normalized words self-added (PD-BDG-03 = C). */
-	DISTINCT_WORDS_ADDED
+	DISTINCT_WORDS_ADDED,
+	/** Passed pronunciation attempts (accuracyScore >= 75.0) recorded in {@code user_pronunciation_attempts}. */
+	PRONUNCIATION_PRACTICED
 }

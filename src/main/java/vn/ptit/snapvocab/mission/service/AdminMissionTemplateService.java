@@ -221,9 +221,14 @@ public class AdminMissionTemplateService {
 			v.add(violation("quizRequestedCount", "5, 10, 20 or null"));
 		}
 		if (f.triggerEvent() != null && f.triggerEvent() != MissionTriggerEvent.QUIZ_COMPLETED
-				&& (f.minQuizAccuracyPercent() != null || f.quizRequestedCount() != null)) {
-			v.add(violation(f.quizRequestedCount() != null ? "quizRequestedCount" : "minQuizAccuracyPercent",
-					"quiz filters require triggerEvent QUIZ_COMPLETED"));
+				&& f.quizRequestedCount() != null) {
+			v.add(violation("quizRequestedCount", "quiz filters require triggerEvent QUIZ_COMPLETED"));
+		}
+		if (f.triggerEvent() != null && f.triggerEvent() != MissionTriggerEvent.QUIZ_COMPLETED
+				&& f.triggerEvent() != MissionTriggerEvent.PRONUNCIATION_PRACTICED
+				&& f.minQuizAccuracyPercent() != null) {
+			v.add(violation("minQuizAccuracyPercent",
+					"accuracy filter requires QUIZ_COMPLETED or PRONUNCIATION_PRACTICED"));
 		}
 		String item = f.rewardItemCode();
 		if ((item == null) != (f.rewardItemFallbackCoin() == null)) {

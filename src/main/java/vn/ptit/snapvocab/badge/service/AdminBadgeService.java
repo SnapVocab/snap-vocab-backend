@@ -121,6 +121,7 @@ public class AdminBadgeService {
 			case QUIZ_COMPLETED -> badgeRepository.countRefillQuizCompleted(b.getId(), b.getThreshold());
 			case PERFECT_QUIZ -> badgeRepository.countRefillPerfectQuiz(b.getId(), b.getThreshold());
 			case DISTINCT_WORDS_ADDED -> badgeRepository.countRefillDistinctWords(b.getId(), b.getThreshold());
+			case PRONUNCIATION_PRACTICED -> badgeRepository.countRefillPronunciation(b.getId(), b.getThreshold());
 		};
 		return new RefillEstimateDTO(eligible, Instant.now().truncatedTo(ChronoUnit.MICROS), b.getVersion());
 	}

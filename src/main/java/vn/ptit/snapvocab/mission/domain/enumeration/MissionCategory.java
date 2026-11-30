@@ -6,6 +6,7 @@ public enum MissionCategory {
 	FLASHCARD,
 	SRS,
 	QUIZ,
+	PRONUNCIATION,
 	RETENTION,
 	SHOP;
 

@@ -109,7 +109,13 @@ public class MissionCatalogSeeder implements ApplicationRunner {
 						MissionTriggerEvent.SCAN_WORD_SAVED, null, null, 5, 10, 30, MissionEligibilityRule.NONE),
 				template("STUDY_10_CARDS", "Ôn Thẻ Chăm Chỉ", "Học hoặc ôn 10 thẻ", MissionCategory.SRS,
 						MissionTriggerEvent.SRS_REVIEW_COMPLETED, null, null, 10, 15, 40,
-						MissionEligibilityRule.HAS_STUDY_CARDS_FOR_TARGET));
+						MissionEligibilityRule.HAS_STUDY_CARDS_FOR_TARGET),
+				template("PRONUNCIATION_5_WORDS", "Luyện Giọng Mỗi Ngày", "Luyện phát âm 5 từ đạt ≥ 70%",
+						MissionCategory.PRONUNCIATION, MissionTriggerEvent.PRONUNCIATION_PRACTICED, 70, null, 5, 15, 30,
+						MissionEligibilityRule.NONE),
+				template("PRONUNCIATION_GOOD_3", "Phát Âm Chuẩn Bản Xứ", "Đạt ≥ 85% cho 3 lượt luyện phát âm",
+						MissionCategory.PRONUNCIATION, MissionTriggerEvent.PRONUNCIATION_PRACTICED, 85, null, 3, 15, 40,
+						MissionEligibilityRule.NONE));
 	}
 
 	private static MissionTemplate inactive(MissionTemplate template) {

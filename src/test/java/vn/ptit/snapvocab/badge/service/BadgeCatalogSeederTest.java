@@ -19,7 +19,7 @@ class BadgeCatalogSeederTest {
 	@Test
 	void mvpCatalogMatchesSpec() {
 		List<Badge> catalog = BadgeCatalogSeeder.mvpCatalog();
-		assertThat(catalog).hasSize(12);
+		assertThat(catalog).hasSize(15);
 		assertThat(catalog).extracting(Badge::getCode).doesNotHaveDuplicates();
 		assertThat(catalog).extracting(b -> b.getMetric() + ":" + b.getThreshold()).doesNotHaveDuplicates();
 		assertThat(catalog).extracting(Badge::getSortOrder).isSorted().doesNotHaveDuplicates();
@@ -35,7 +35,7 @@ class BadgeCatalogSeederTest {
 
 		new BadgeCatalogSeeder(repository).seed(catalog);
 
-		verify(repository, times(11)).save(any());
+		verify(repository, times(14)).save(any());
 		verify(repository, never()).save(catalog.get(0));
 	}
 }
