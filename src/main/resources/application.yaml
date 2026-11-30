@@ -43,3 +43,17 @@ webauthn:
   android-package: ${WEBAUTHN_ANDROID_PACKAGE:com.snapvocab}
   android-sha256-fingerprints: ${WEBAUTHN_ANDROID_SHA256_FINGERPRINTS:}
   ios-app-id: ${WEBAUTHN_IOS_APP_ID:}
+
+azure:
+  speech:
+    key: ${AZURE_SPEECH_KEY:}
+    region: ${AZURE_SPEECH_REGION:eastasia}
+    endpoint: ${AZURE_SPEECH_ENDPOINT:https://eastasia.stt.speech.microsoft.com/speech/recognition/conversation/cognitiveservices/v1}
+    language: ${AZURE_SPEECH_LANGUAGE:en-US}
+    format: ${AZURE_SPEECH_FORMAT:detailed}
+    content-type: ${AZURE_SPEECH_CONTENT_TYPE:audio/wav; codecs=audio/pcm; samplerate=16000}
+    # 0 = unlimited per day; guarded by max-audio-mb & max-audio-seconds
+    quota-per-day: ${AZURE_SPEECH_QUOTA_PER_DAY:0}
+    max-audio-mb: 5
+    max-audio-seconds: 15
+    timeout-ms: 15000
