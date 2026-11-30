@@ -40,4 +40,10 @@ public interface BadgeRepository extends JpaRepository<Badge, Long> {
 	@Query("SELECT COUNT(u) FROM User u WHERE " + NOT_YET_EARNED
 			+ "(SELECT COUNT(c) FROM UserBadgeWordCredit c WHERE c.user = u) >= :threshold")
 	long countRefillDistinctWords(@Param("badgeId") Long badgeId, @Param("threshold") long threshold);
+
+	/** Same condition as UserPronunciationAttemptRepository.countPassedByUserId. */
+	@Query("SELECT COUNT(u) FROM User u WHERE " + NOT_YET_EARNED
+			+ "(SELECT COUNT(a) FROM UserPronunciationAttempt a WHERE a.user = u "
+			+ "AND a.accuracyScore >= 75.0) >= :threshold")
+	long countRefillPronunciation(@Param("badgeId") Long badgeId, @Param("threshold") long threshold);
 }
