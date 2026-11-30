@@ -11,7 +11,11 @@ import vn.ptit.snapvocab.xp.domain.ExperienceLog;
 /** Read-only leaderboard queries Q1–Q4 (leaderboard_backend.md §5.3). */
 public interface LeaderboardRepository extends Repository<ExperienceLog, String> {
 
-	/** Q1: Weekly XP and admin signals per eligible learner (LB-01, LB-03). */
+	/**
+	 * Q1: Weekly XP and admin signals per eligible learner (LB-01, LB-03). Days are whole days since {@code :start}
+	 * (00:00 Vietnam), the same days as {@code DATE_FORMAT(created_at + INTERVAL 7 HOUR, '%Y-%m-%d')} without a
+	 * string per row (MariaDB 10.11, Phụ lục C.2).
+	 */
 	@Query(nativeQuery = true, value = """
 			SELECT x.user_id                                                        AS userId,
 			       x.score                                                          AS score,
@@ -20,7 +24,8 @@ public interface LeaderboardRepository extends Repository<ExperienceLog, String>
 			       x.quiz_xp                                                        AS quizXp,
 			       x.bonus_xp                                                       AS bonusXp,
 			       x.events                                                         AS events,
-			       x.active_days                                                    AS activeDays
+			       x.active_days                                                    AS activeDays,
+			       x.review_days                                                    AS reviewDays
 			FROM (
 			    SELECT el.user_id,
 			           CAST(SUM(el.amount) AS SIGNED)                                                               AS score,
@@ -29,7 +34,9 @@ public interface LeaderboardRepository extends Repository<ExperienceLog, String>
 			           CAST(SUM(CASE WHEN el.source_type = 'QUIZ' THEN el.amount ELSE 0 END) AS SIGNED)             AS quiz_xp,
 			           CAST(SUM(el.bonus_amount) AS SIGNED)                                                         AS bonus_xp,
 			           COUNT(*)                                                                                     AS events,
-			           COUNT(DISTINCT DATE_FORMAT(el.created_at + INTERVAL 7 HOUR, '%Y-%m-%d'))                     AS active_days
+			           COUNT(DISTINCT TIMESTAMPDIFF(DAY, :start, el.created_at))                                    AS active_days,
+			           COUNT(DISTINCT CASE WHEN el.source_type = 'FLASHCARD_REVIEW'
+			                          THEN TIMESTAMPDIFF(DAY, :start, el.created_at) END)                           AS review_days
 			    FROM experience_logs el
 			    WHERE el.created_at >= :start AND el.created_at < :end
 			      AND el.source_type IN (:sources)
@@ -98,6 +105,9 @@ public interface LeaderboardRepository extends Repository<ExperienceLog, String>
 		Long getEvents();
 
 		Long getActiveDays();
+
+		/** Vietnam days with FLASHCARD_REVIEW XP: the REVIEW_BURST denominator (leaderboard_ui.md §4). */
+		Long getReviewDays();
 	}
 
 	interface PeakRow {

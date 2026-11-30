@@ -7,6 +7,8 @@ import java.util.Set;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.boot.CommandLineRunner;
+import org.springframework.core.env.Environment;
+import org.springframework.core.env.Profiles;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Transactional;
@@ -39,17 +41,20 @@ public class DataInitializer implements CommandLineRunner {
 	private final PasswordEncoder passwordEncoder;
 	private final SchemaRepository schemaRepository;
 	private final SemanticBindingMigration semanticBindingMigration;
+	private final Environment environment;
 
 	public DataInitializer(AuthorityRepository authorityRepository,
 			UserRepository userRepository,
 			PasswordEncoder passwordEncoder,
 			SchemaRepository schemaRepository,
-			SemanticBindingMigration semanticBindingMigration) {
+			SemanticBindingMigration semanticBindingMigration,
+			Environment environment) {
 		this.authorityRepository = authorityRepository;
 		this.userRepository = userRepository;
 		this.passwordEncoder = passwordEncoder;
 		this.schemaRepository = schemaRepository;
 		this.semanticBindingMigration = semanticBindingMigration;
+		this.environment = environment;
 	}
 
 	@Override
@@ -59,7 +64,11 @@ public class DataInitializer implements CommandLineRunner {
 		createAuthorityIfNotFound(AuthoritiesConstants.USER);
 		createAuthorityIfNotFound(AuthoritiesConstants.ANONYMOUS);
 
-		createAdminUserIfNotFound();
+		// S-01: the shared admin/"admin" account exists only on dev; other environments grant ROLE_ADMIN to a
+		// personal account with ops/admin/grant-admin.sql.
+		if (environment.acceptsProfiles(Profiles.of("dev"))) {
+			createAdminUserIfNotFound();
+		}
 		createOrUpdateDefaultEnglishSchema();
 		semanticBindingMigration.migrate();
 	}

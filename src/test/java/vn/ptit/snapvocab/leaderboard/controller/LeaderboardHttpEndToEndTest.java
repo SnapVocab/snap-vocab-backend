@@ -7,6 +7,7 @@ import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.ArgumentMatchers.isNull;
 import static org.mockito.Mockito.clearInvocations;
 import static org.mockito.Mockito.doThrow;
+import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.reset;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
@@ -33,6 +34,7 @@ import java.util.stream.Collectors;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.redisson.api.RKeys;
 import org.redisson.api.RedissonClient;
 import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -44,6 +46,7 @@ import org.springframework.http.HttpEntity;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpMethod;
 import org.springframework.http.HttpStatus;
+import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.security.oauth2.jwt.JwsHeader;
@@ -52,6 +55,7 @@ import org.springframework.security.oauth2.jwt.JwtEncoder;
 import org.springframework.security.oauth2.jwt.JwtEncoderParameters;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.context.ContextConfiguration;
+import org.springframework.test.context.TestPropertySource;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.context.bean.override.mockito.MockitoSpyBean;
 import vn.ptit.snapvocab.leaderboard.controller.LeaderboardTestSupport.InMemoryLeaderboardSnapshotStore;
@@ -77,6 +81,9 @@ import vn.ptit.snapvocab.user.service.AvatarUrlService;
 @ActiveProfiles("test")
 @ContextConfiguration(initializers = LocalDatabaseGuard.class)
 @Import(LeaderboardTestSupport.Config.class)
+// Half of it (10 min) must fit inside the live TTL (15 min) so a test can make the job recompute a live snapshot.
+// It is still longer than a whole test run, so the job never fires on its own.
+@TestPropertySource(properties = "leaderboard.refresh-interval-ms=1200000")
 class LeaderboardHttpEndToEndTest {
 
 	private static final String LEARNER = "ROLE_USER";
@@ -124,6 +131,7 @@ class LeaderboardHttpEndToEndTest {
 	void setUp() {
 		store.clear();
 		clock.set(LeaderboardTestSupport.WEDNESDAY_NOON);
+		when(redissonClient.getKeys()).thenReturn(mock(RKeys.class)); // a ban revokes refresh tokens
 		when(avatarUrlService.resolve(isNull())).thenReturn(null);
 		when(avatarUrlService.resolve(anyString())).thenAnswer(i -> "https://signed/" + i.getArgument(0));
 	}
@@ -133,6 +141,7 @@ class LeaderboardHttpEndToEndTest {
 		String ours = "SELECT id FROM users WHERE email LIKE 'lb-http-%'";
 		jdbc.update("DELETE FROM experience_logs WHERE event_key LIKE 'LB-IT:%'");
 		jdbc.update("DELETE FROM user_items WHERE user_id IN (" + ours + ")");
+		jdbc.update("DELETE FROM admin_audit_logs WHERE actor_email LIKE 'lb-http-%'");
 		jdbc.update("DELETE FROM shop_items WHERE code LIKE 'LB_IT_%'");
 		jdbc.update("DELETE FROM user_authorities WHERE user_id IN (" + ours + ")");
 		jdbc.update("DELETE FROM users WHERE email LIKE 'lb-http-%'");
@@ -250,12 +259,80 @@ class LeaderboardHttpEndToEndTest {
 		assertThat(second.path("asOf").asText()).isEqualTo(first.path("asOf").asText());
 		assertThat(second.path("me")).isEqualTo(first.path("me"));
 
-		clock.set(LeaderboardTestSupport.WEDNESDAY_NOON.plus(31, ChronoUnit.MINUTES));
+		clock.set(LeaderboardTestSupport.WEDNESDAY_NOON.plus(11, ChronoUnit.MINUTES));
 		snapshotService.refresh();
 		JsonNode third = get(token(last), "/api/leaderboards");
 		assertThat(Instant.parse(third.path("asOf").asText())).isAfter(Instant.parse(first.path("asOf").asText()));
 		assertThat(third.path("me").path("score").asLong()).isEqualTo(140);
 		assertThat(third.path("me").path("rank").asInt()).isEqualTo(1);
+	}
+
+	/** L-17, job dead: the live snapshot is served until its 15-minute TTL, then a request computes a fresh one. */
+	@Test
+	void liveSnapshotRecomputesAfterItsTtlWithoutTheJob() throws Exception {
+		User lan = user("Lan", "Nguyễn");
+		xp(lan, "QUIZ", 50, 0, TUE_09);
+		JsonNode first = get(token(lan), "/api/leaderboards");
+		assertThat(first.path("me").path("score").asLong()).isEqualTo(50);
+		xp(lan, "QUIZ", 30, 0, Instant.parse("2025-03-05T04:59:00Z"));
+
+		clock.set(LeaderboardTestSupport.WEDNESDAY_NOON.plus(14, ChronoUnit.MINUTES).plusSeconds(59));
+		JsonNode cached = get(token(lan), "/api/leaderboards");
+		assertThat(cached.path("asOf")).isEqualTo(first.path("asOf"));
+		assertThat(cached.path("me").path("score").asLong()).isEqualTo(50);
+
+		clock.set(LeaderboardTestSupport.WEDNESDAY_NOON.plus(16, ChronoUnit.MINUTES));
+		JsonNode recovered = get(token(lan), "/api/leaderboards");
+		assertThat(Instant.parse(recovered.path("asOf").asText()))
+				.isEqualTo(LeaderboardTestSupport.WEDNESDAY_NOON.plus(16, ChronoUnit.MINUTES));
+		assertThat(recovered.path("me").path("score").asLong()).isEqualTo(80);
+	}
+
+	/**
+	 * L-16 (LB-03, PO 2026-11-29): a ban or unban reaches this week, last week and the 00:00 baseline at the same
+	 * refresh. Ranks below may move; the admin action alone makes no ▲/▼. A failed refresh is retried.
+	 */
+	@Test
+	void banAndUnbanReachEveryWindowWithoutAFakeTrend() throws Exception {
+		User a = user("A", "Top");
+		User b = user("B", "Mid");
+		User c = user("C", "Low");
+		xp(a, "QUIZ", 70, 0, Instant.parse("2025-02-25T03:00:00Z"));
+		xp(b, "QUIZ", 60, 0, Instant.parse("2025-02-25T03:00:00Z"));
+		xp(c, "QUIZ", 50, 0, Instant.parse("2025-02-25T03:00:00Z"));
+		xp(a, "QUIZ", 50, 0, TUE_09);
+		xp(b, "QUIZ", 40, 0, TUE_09);
+		xp(c, "QUIZ", 30, 0, TUE_09);
+		String admin = token(user("Ops", "Admin"), ADMIN);
+		String viewer = token(c);
+		assertThat(board(viewer, "")).containsExactly("A Top 1 0", "B Mid 2 0", "C Low 3 0");
+		assertThat(board(viewer, "?week=PREVIOUS")).containsExactly("A Top 1 null", "B Mid 2 null", "C Low 3 null");
+
+		post(admin, "/api/admin/users/" + a.getId() + "/ban", Map.of("reason", "Gian lận XP bằng nhiều tài khoản phụ."));
+		assertThat(board(viewer, "")).as("until the next refresh").hasSize(3);
+		doThrow(new IllegalStateException("database down")).when(leaderboardRepository)
+				.weeklyScores(any(), any(), any());
+		snapshotService.refresh();
+		assertThat(board(viewer, "")).as("a failed refresh changes nothing").hasSize(3);
+		reset(leaderboardRepository);
+		snapshotService.refresh(); // the retry
+		assertThat(board(viewer, "")).containsExactly("B Mid 1 0", "C Low 2 0");
+		assertThat(board(viewer, "?week=PREVIOUS")).containsExactly("B Mid 1 null", "C Low 2 null");
+		assertThat(get(viewer, "/api/leaderboards?week=PREVIOUS").path("isFinal").asBoolean()).isTrue();
+		assertThat(get(admin, "/api/admin/leaderboards").path("entries")).extracting(e -> e.path("userId").asLong())
+				.containsExactly(b.getId(), c.getId());
+
+		post(admin, "/api/admin/users/" + a.getId() + "/unban", null);
+		snapshotService.refresh();
+		assertThat(board(viewer, "")).containsExactly("A Top 1 0", "B Mid 2 0", "C Low 3 0");
+		assertThat(board(viewer, "?week=PREVIOUS")).containsExactly("A Top 1 null", "B Mid 2 null", "C Low 3 null");
+
+		clock.set(Instant.parse("2025-03-03T03:00:00Z")); // Monday: no baseline, no trend
+		store.clear();
+		board(viewer, "");
+		post(admin, "/api/admin/users/" + a.getId() + "/ban", Map.of("reason", "Gian lận XP bằng nhiều tài khoản phụ."));
+		snapshotService.refresh();
+		assertThat(board(viewer, "")).containsExactly("B Mid 1 null", "C Low 2 null");
 	}
 
 	/** L-09, A-03 (AC-LB-10, AC-LB-12): trend against 00:00 today; admin sees the learners' snapshot. */
@@ -402,6 +479,7 @@ class LeaderboardHttpEndToEndTest {
 		assertThat(burst.path("bonusXp").asLong()).isEqualTo(150);
 		assertThat(burst.path("events").asInt()).isEqualTo(5);
 		assertThat(burst.path("activeDays").asInt()).isEqualTo(2);
+		assertThat(burst.path("reviewDays").asInt()).as("quiz-only Monday is not a review day").isEqualTo(1);
 		assertThat(burst.path("peakHourXp").asLong()).isEqualTo(600);
 		assertThat(burst.path("reachedAt").asText()).isEqualTo("2025-03-04T02:20:00Z");
 		assertThat(entries).filteredOn(r -> r.path("score").asLong() == 90)
@@ -435,6 +513,10 @@ class LeaderboardHttpEndToEndTest {
 					.collect(Collectors.toMap(LeaderboardRepository.PeakRow::getUserId,
 							LeaderboardRepository.PeakRow::getPeakHourXp));
 			assertThat(current).as(window.key()).isEqualTo(dateFormatPeaks(window)).isNotEmpty();
+			Map<Long, List<Long>> days = leaderboardRepository.weeklyScores(window.start(), window.end(), SOURCES)
+					.stream().collect(Collectors.toMap(LeaderboardRepository.ScoreRow::getUserId,
+							r -> List.of(r.getActiveDays(), r.getReviewDays())));
+			assertThat(days).as(window.key()).isEqualTo(dateFormatDays(window));
 		}
 
 		String admin = token(user("Ops", "Admin"), ADMIN);
@@ -453,7 +535,8 @@ class LeaderboardHttpEndToEndTest {
 		double failedBefore = refreshFailures();
 
 		xp(lan, "QUIZ", 30, 0, Instant.parse("2025-03-05T04:59:00Z"));
-		clock.set(LeaderboardTestSupport.WEDNESDAY_NOON.plus(31, ChronoUnit.MINUTES));
+		// Past half the refresh interval so the job recomputes, inside the 15-minute TTL so the old snapshot lives.
+		clock.set(LeaderboardTestSupport.WEDNESDAY_NOON.plus(11, ChronoUnit.MINUTES));
 		doThrow(new IllegalStateException("database down")).when(leaderboardRepository)
 				.weeklyScores(any(), any(), any());
 		snapshotService.refresh(); // swallows, never kills the scheduler thread
@@ -521,6 +604,25 @@ class LeaderboardHttpEndToEndTest {
 		return peaks;
 	}
 
+	/** Q1's [activeDays, reviewDays] with Vietnam dates as strings, as before the whole-day buckets (rev 1.4). */
+	private Map<Long, List<Long>> dateFormatDays(LeaderboardWindow window) {
+		Map<Long, List<Long>> days = new HashMap<>();
+		jdbc.query("""
+				SELECT el.user_id AS userId,
+				       COUNT(DISTINCT DATE_FORMAT(el.created_at + INTERVAL 7 HOUR, '%Y-%m-%d')) AS activeDays,
+				       COUNT(DISTINCT CASE WHEN el.source_type = 'FLASHCARD_REVIEW'
+				                      THEN DATE_FORMAT(el.created_at + INTERVAL 7 HOUR, '%Y-%m-%d') END) AS reviewDays
+				FROM experience_logs el
+				WHERE el.created_at >= ? AND el.created_at < ?
+				  AND el.source_type IN ('FLASHCARD_REVIEW', 'QUIZ')
+				  AND el.user_id IN (SELECT id FROM users WHERE email LIKE 'lb-http-%')
+				GROUP BY el.user_id
+				""", rs -> {
+			days.put(rs.getLong("userId"), List.of(rs.getLong("activeDays"), rs.getLong("reviewDays")));
+		}, Timestamp.from(window.start()), Timestamp.from(window.end()));
+		return days;
+	}
+
 	private static long peakOf(JsonNode entries, User u) {
 		for (JsonNode row : entries) {
 			if (row.path("userId").asLong() == u.getId()) {
@@ -563,6 +665,22 @@ class LeaderboardHttpEndToEndTest {
 
 	private static org.assertj.core.groups.Tuple tuple(Object... values) {
 		return org.assertj.core.groups.Tuple.tuple(values);
+	}
+
+	private List<String> board(String bearer, String query) throws Exception {
+		List<String> rows = new ArrayList<>();
+		get(bearer, "/api/leaderboards" + query).path("entries").forEach(e -> rows.add(e.path("displayName").asText()
+				+ " " + e.path("rank").asInt() + " " + (e.path("rankChange").isNull() ? "null" : e.path("rankChange").asInt())));
+		return rows;
+	}
+
+	private void post(String bearer, String url, Object body) throws Exception {
+		HttpHeaders headers = new HttpHeaders();
+		headers.setBearerAuth(bearer);
+		headers.setContentType(MediaType.APPLICATION_JSON);
+		ResponseEntity<String> response = rest.exchange(url, HttpMethod.POST,
+				new HttpEntity<>(body == null ? null : json.writeValueAsString(body), headers), String.class);
+		assertThat(response.getStatusCode().is2xxSuccessful()).as(response.getBody()).isTrue();
 	}
 
 	private ResponseEntity<String> call(String bearer, String url) {

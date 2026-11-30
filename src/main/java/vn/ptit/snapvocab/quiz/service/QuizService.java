@@ -5,9 +5,11 @@ import java.time.Instant;
 import java.time.LocalDate;
 import java.time.temporal.ChronoUnit;
 import java.util.Comparator;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.context.ApplicationEventPublisher;
@@ -47,6 +49,7 @@ import vn.ptit.snapvocab.quiz.domain.enumeration.QuizStatus;
 import vn.ptit.snapvocab.quiz.repository.QuizMatchingAttemptRepository;
 import vn.ptit.snapvocab.quiz.repository.QuizQuestionRepository;
 import vn.ptit.snapvocab.quiz.repository.QuizRepository;
+import vn.ptit.snapvocab.vocab.repository.TopicItemRepository;
 import vn.ptit.snapvocab.vocab.repository.TopicRepository;
 import vn.ptit.snapvocab.user.repository.UserRepository;
 import vn.ptit.snapvocab.vocab.service.TopicService;
@@ -67,7 +70,7 @@ public class QuizService {
 	private static final Logger LOG = LoggerFactory.getLogger(QuizService.class);
 	private static final int MAX_KEY_LENGTH = 128;
 	private static final int MAX_PAGE_SIZE = 100;
-	private static final Duration SESSION_TTL = Duration.ofHours(24);
+	public static final Duration SESSION_TTL = Duration.ofHours(24);
 	// ponytail: flat XP per correct unit; move to admin-configurable gamification rules when FR-09 defines amounts
 	static final int XP_PER_CORRECT = 10;
 
@@ -76,6 +79,7 @@ public class QuizService {
 	private final QuizMatchingAttemptRepository attemptRepository;
 	private final TopicRepository topicRepository;
 	private final TopicService topicService;
+	private final TopicItemRepository topicItemRepository;
 	private final UserRepository userRepository;
 	private final QuizContentResolver contentResolver;
 	private final QuizGenerator generator;
@@ -89,11 +93,12 @@ public class QuizService {
 
 	public QuizService(QuizRepository quizRepository, QuizQuestionRepository questionRepository,
 			QuizMatchingAttemptRepository attemptRepository, TopicRepository topicRepository,
-			TopicService topicService, UserRepository userRepository, QuizContentResolver contentResolver,
-			QuizGenerator generator, ListeningWordPool listeningWordPool, ApplicationEventPublisher eventPublisher,
-			XpService xpService,
-			ExperienceLogRepository experienceLogRepository, MissionTracker missionTracker,
+			TopicService topicService, TopicItemRepository topicItemRepository, UserRepository userRepository,
+			QuizContentResolver contentResolver, QuizGenerator generator, ListeningWordPool listeningWordPool,
+			ApplicationEventPublisher eventPublisher, XpService xpService, ExperienceLogRepository experienceLogRepository,
+			MissionTracker missionTracker,
 			PlatformTransactionManager transactionManager) {
+		this.topicItemRepository = topicItemRepository;
 		this.missionTracker = missionTracker;
 		this.xpService = xpService;
 		this.experienceLogRepository = experienceLogRepository;
@@ -139,6 +144,13 @@ public class QuizService {
 				.orElseThrow(() -> new ResourceNotFoundException("Topic not found with id: " + request.topicId()));
 
 		List<QuizContentResolver.ItemContent> items = contentResolver.resolve(topic, request.mode());
+		// WI-QZ-01: quiz_questions.topic_item_id has no foreign key. Share-lock the words: an admin delete then either
+		// finished first (its words are dropped here) or waits for this quiz and sees it. No schema change needed.
+		if (!items.isEmpty()) {
+			Set<Long> live = new HashSet<>(
+					topicItemRepository.lockForQuiz(items.stream().map(QuizContentResolver.ItemContent::topicItemId).toList()));
+			items = items.stream().filter(item -> live.contains(item.topicItemId())).toList();
+		}
 		Quiz quiz = Quiz.builder()
 				.user(userRepository.getReferenceById(userId))
 				.topicId(topic.getId())
@@ -380,9 +392,10 @@ public class QuizService {
 		quiz.setStatus(QuizStatus.COMPLETED);
 		quiz.setCompletedAt(actionInstant);
 		quizRepository.saveAndFlush(quiz);
-		if (correct > 0) {
+		int creditedWords = newCorrectWords(quiz, userId, missionDate);
+		if (creditedWords > 0) {
 			// Booster is evaluated here, at write time (shop.md §5.4); eventKey makes a replay add nothing.
-			xpService.award(userId, XpSourceType.QUIZ, correct * XP_PER_CORRECT, xpEventKey(quiz.getId()));
+			xpService.award(userId, XpSourceType.QUIZ, creditedWords * XP_PER_CORRECT, xpEventKey(quiz.getId()));
 		}
 
 		eventPublisher.publishEvent(new QuizCompletedEvent(quiz.getId(), userId, quiz.getTopicId(), quiz.getMode(),
@@ -414,6 +427,24 @@ public class QuizService {
 			throw new QuizException(QuizErrorCode.QUIZ_NOT_IN_PROGRESS,
 					"Quiz " + quiz.getId() + " is " + quiz.getStatus(), Map.of("status", quiz.getStatus()));
 		}
+	}
+
+	/**
+	 * Quiz XP counts a word once per day, like review XP: words answered correctly in this quiz minus those already
+	 * correct in another quiz completed today. Caller holds the users lock under READ_COMMITTED, so a concurrent
+	 * completion of the same user has committed before this read.
+	 */
+	private int newCorrectWords(Quiz quiz, Long userId, LocalDate day) {
+		Set<Long> words = new HashSet<>();
+		quiz.getQuestions().stream().filter(q -> q.getOutcome() == QuizOutcome.CORRECT && q.getTopicItemId() != null)
+				.forEach(q -> words.add(q.getTopicItemId()));
+		if (words.isEmpty()) {
+			return 0;
+		}
+		words.removeAll(questionRepository.findWordsCorrectInOtherQuizzes(userId, quiz.getId(), words,
+				day.atStartOfDay(MissionTracker.ZONE).toInstant(),
+				day.plusDays(1).atStartOfDay(MissionTracker.ZONE).toInstant()));
+		return words.size();
 	}
 
 	private void expireIfStale(Long quizId, Long userId) {

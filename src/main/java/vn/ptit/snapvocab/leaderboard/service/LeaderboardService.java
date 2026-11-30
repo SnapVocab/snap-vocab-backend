@@ -75,7 +75,7 @@ public class LeaderboardService {
 			return new AdminLeaderboardDTO.Row(e.rank(), e.tied(), e.userId(),
 					p == null ? FALLBACK_NAME : displayName(p.getFirstName(), p.getLastName()),
 					p == null ? null : p.getEmail(), e.score(), e.reachedAt(), e.reviewXp(), e.quizXp(), e.bonusXp(),
-					e.events(), e.activeDays(), e.peakHourXp(), rankChange(baseline, e));
+					e.events(), e.activeDays(), e.reviewDays(), e.peakHourXp(), rankChange(baseline, e));
 		}).toList();
 		long totalXp = snapshot.entries().stream().mapToLong(LeaderboardSnapshot.Entry::score).sum();
 		return new AdminLeaderboardDTO(window.weekStart(), window.weekEnd(), ProgressService.ZONE.getId(),

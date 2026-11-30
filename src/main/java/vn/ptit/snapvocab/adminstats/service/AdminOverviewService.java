@@ -1,11 +1,10 @@
 package vn.ptit.snapvocab.adminstats.service;
 
+import java.time.Clock;
 import java.time.Instant;
-import java.util.HashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
-import java.util.Set;
 import java.util.function.Function;
 import java.util.stream.Collectors;
 import lombok.RequiredArgsConstructor;
@@ -25,6 +24,7 @@ import vn.ptit.snapvocab.adminstats.dto.StatsDTOs.CoinDay;
 import vn.ptit.snapvocab.adminstats.dto.StatsDTOs.ErrorCount;
 import vn.ptit.snapvocab.adminstats.dto.StatsDTOs.ScanConfig;
 import vn.ptit.snapvocab.adminstats.dto.StatsDTOs.ScanDay;
+import vn.ptit.snapvocab.adminstats.dto.StatsDTOs.Thresholds;
 import vn.ptit.snapvocab.adminstats.repository.AdminStatsRepository;
 import vn.ptit.snapvocab.adminstats.repository.AdminStatsRepository.CoinDayRow;
 import vn.ptit.snapvocab.adminstats.repository.AdminStatsRepository.DayCount;
@@ -32,15 +32,13 @@ import vn.ptit.snapvocab.adminstats.repository.AdminStatsRepository.Percentiles;
 import vn.ptit.snapvocab.adminstats.repository.AdminStatsRepository.ScanDayRow;
 import vn.ptit.snapvocab.adminstats.repository.AdminStatsRepository.ScanRefusals;
 import vn.ptit.snapvocab.adminstats.repository.AdminStatsRepository.TodayRow;
-import vn.ptit.snapvocab.adminstats.repository.AdminStatsRepository.UnmappedRow;
-import vn.ptit.snapvocab.dictionary.repository.WordRepository;
 import vn.ptit.snapvocab.progress.service.ProgressService;
 import vn.ptit.snapvocab.scan.config.ScanProperties;
 import vn.ptit.snapvocab.scan.domain.enumeration.ScanErrorCode;
 
 /**
  * Dashboard numbers, computed per call from the business tables (admin_overview_backend.md §3, KT-S1). Raw counts
- * only: the "Cần xử lý" thresholds live in the client (OQ-DASH-01).
+ * plus the approved reading thresholds (OQ-DASH-01); the client judges the "Cần xử lý" rules with them.
  *
  * <p>ponytail: no cache, ~13 queries per call; add {@code @Cacheable} 60 s if p95 passes §5's 1 s target.
  */
@@ -50,14 +48,14 @@ import vn.ptit.snapvocab.scan.domain.enumeration.ScanErrorCode;
 public class AdminOverviewService {
 
 	static final int SERIES_DAYS = 14;
-	static final int UNMAPPED_LIMIT = 20;
 
 	private final AdminStatsRepository stats;
-	private final WordRepository wordRepository;
 	private final ScanProperties scanProperties;
+	private final Clock clock;
 
 	public AdminOverviewDTO overview() {
-		StatsWindow w = StatsWindow.now(ProgressService.ZONE);
+		Instant now = clock.instant();
+		StatsWindow w = StatsWindow.at(now, ProgressService.ZONE);
 		Instant todayStart = w.start(w.today());
 		Instant todayEnd = w.end(w.today());
 		Instant start7 = w.start(w.from(7));
@@ -68,6 +66,7 @@ public class AdminOverviewService {
 		List<DayActive> activeDaily = days.stream().map(d -> new DayActive(d, active.getOrDefault(d, 0L))).toList();
 		TodayRow t = stats.today(w.today(), todayStart, todayEnd);
 		Learners learners = new Learners(n(stats.countActivated()), n(stats.countActiveLearners(w.from(7), w.today())),
+				n(stats.countActiveLearners(w.from(14), w.from(7).minusDays(1))),
 				activeDaily.get(activeDaily.size() - 1).active(), activeDaily,
 				new Today(n(t.getNewWords()), n(t.getReviews()), n(t.getQuizzes()), n(t.getMissionsCompleted()),
 						n(t.getFullSets())));
@@ -95,33 +94,17 @@ public class AdminOverviewService {
 			return r == null ? new CoinDay(d, 0, 0) : new CoinDay(d, n(r.getCoinIn()), n(r.getCoinOut()));
 		}).toList(), n(stats.avgBalance()));
 
-		return new AdminOverviewDTO(Instant.now(), learners, scan, unmappedLabels(start7, todayEnd), economy,
+		return new AdminOverviewDTO(now, learners, scan, unmappedLabels(start7, todayEnd), economy,
 				stats.missions(w.from(7), w.today()).stream()
 						.map(r -> new MissionStat(r.getCode(), n(r.getAssigned()), n(r.getCompleted()))).toList(),
 				stats.purchasesPerItem(w.start(w.from(30)), todayEnd).stream()
-						.map(r -> new ItemSales(r.getCode(), n(r.getCount()))).toList());
+						.map(r -> new ItemSales(r.getCode(), n(r.getCount()))).toList(),
+				n(stats.countInternal()), Thresholds.APPROVED);
 	}
 
 	private List<UnmappedLabel> unmappedLabels(Instant start, Instant end) {
-		return stillUnmapped(stats.unmappedLabels(start, end), wordRepository).stream()
+		return stats.unmappedLabels(start, end).stream()
 				.map(r -> new UnmappedLabel(r.getLabel(), n(r.getScans()), n(r.getLearners())))
-				.toList();
-	}
-
-	/** Q-UNMAPPED rows still without a word in today's dictionary, top {@value #UNMAPPED_LIMIT} (KT-S5). */
-	static List<UnmappedRow> stillUnmapped(List<UnmappedRow> rows, WordRepository wordRepository) {
-		Set<String> words = new HashSet<>();
-		rows.forEach(r -> {
-			words.add(r.getLabel());
-			if (r.getHeadword() != null) {
-				words.add(r.getHeadword());
-			}
-		});
-		Set<String> known = words.isEmpty() ? Set.of() : new HashSet<>(wordRepository.findExistingEnglish(words));
-		return rows.stream()
-				.filter(r -> !known.contains(r.getLabel().toLowerCase(Locale.ROOT))
-						&& (r.getHeadword() == null || !known.contains(r.getHeadword().toLowerCase(Locale.ROOT))))
-				.limit(UNMAPPED_LIMIT)
 				.toList();
 	}
 

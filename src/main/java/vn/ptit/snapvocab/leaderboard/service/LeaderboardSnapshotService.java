@@ -10,6 +10,7 @@ import java.time.Instant;
 import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
 import java.util.EnumSet;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -21,6 +22,8 @@ import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.TransactionDefinition;
+import org.springframework.transaction.support.TransactionSynchronization;
+import org.springframework.transaction.support.TransactionSynchronizationManager;
 import org.springframework.transaction.support.TransactionTemplate;
 import vn.ptit.snapvocab.leaderboard.domain.LeaderboardSnapshot;
 import vn.ptit.snapvocab.leaderboard.domain.LeaderboardWindow;
@@ -95,27 +98,47 @@ public class LeaderboardSnapshotService {
 				&& !clock.instant().isBefore(window.end().plus(LeaderboardWindow.GRACE));
 	}
 
+	/**
+	 * LB-03: a ban or unban changes who may appear on every window, closed ones included (PO 2026-11-29). Marks the
+	 * cache stale once the caller's transaction commits; the next {@link #refresh} recomputes every window.
+	 */
+	public void eligibilityChanged() {
+		if (TransactionSynchronizationManager.isSynchronizationActive()) {
+			TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
+				@Override
+				public void afterCommit() {
+					markStale();
+				}
+			});
+		} else {
+			markStale();
+		}
+	}
+
+	private void markStale() {
+		try {
+			store.markStale(LeaderboardWindow.previousWeek(clock.instant()).ttl());
+		} catch (RuntimeException e) {
+			// The ban itself stands; the boards keep the old membership until their snapshots expire.
+			log.warn("Could not mark the leaderboard stale", e);
+		}
+	}
+
 	/** Keeps the live snapshot at most one interval old and finalizes closed ones. One instance works per run. */
 	@Scheduled(fixedDelayString = "${leaderboard.refresh-interval-ms:60000}",
 			initialDelayString = "${leaderboard.refresh-interval-ms:60000}")
 	public void refresh() {
 		try {
 			store.withLock(Duration.ZERO, () -> {
-				Instant now = clock.instant();
-				LeaderboardWindow live = LeaderboardWindow.live(now);
-				LeaderboardSnapshot current = store.get(live.key());
-				// Another instance may have refreshed moments ago.
-				if (current == null || current.computedAt().isBefore(now.minus(refreshInterval.dividedBy(2)))) {
-					computeAndStore(live, "job");
-				}
-				List<LeaderboardWindow> closed = new ArrayList<>();
-				LeaderboardWindow.baseline(now).ifPresent(closed::add);
-				closed.add(LeaderboardWindow.previousWeek(now));
-				for (LeaderboardWindow window : closed) {
-					LeaderboardSnapshot snapshot = store.get(window.key());
-					if (snapshot == null || !snapshot.complete()) {
-						computeAndStore(window, "job");
+				// Taken under the lock before any query, so this run sees the ban that set it.
+				boolean stale = store.takeStale();
+				try {
+					refreshDue(clock.instant(), stale);
+				} catch (RuntimeException e) {
+					if (stale) {
+						markStale(); // retried by the next run
 					}
+					throw e;
 				}
 				return null;
 			});
@@ -125,10 +148,40 @@ public class LeaderboardSnapshotService {
 		}
 	}
 
+	private void refreshDue(Instant now, boolean stale) {
+		List<LeaderboardWindow> due = new ArrayList<>();
+		LeaderboardWindow live = LeaderboardWindow.live(now);
+		LeaderboardSnapshot current = store.get(live.key());
+		// Another instance may have refreshed moments ago.
+		if (stale || current == null || current.computedAt().isBefore(now.minus(refreshInterval.dividedBy(2)))) {
+			due.add(live);
+		}
+		List<LeaderboardWindow> closed = new ArrayList<>();
+		LeaderboardWindow.baseline(now).ifPresent(closed::add);
+		closed.add(LeaderboardWindow.previousWeek(now));
+		for (LeaderboardWindow window : closed) {
+			LeaderboardSnapshot snapshot = store.get(window.key());
+			if (stale || snapshot == null || !snapshot.complete()) {
+				due.add(window);
+			}
+		}
+		// Compute all before storing any, so the boards and the trend baseline change together (no ▲/▼ from a ban).
+		Map<LeaderboardWindow, LeaderboardSnapshot> fresh = new LinkedHashMap<>();
+		for (LeaderboardWindow window : due) {
+			fresh.put(window, timedCompute(window, "job"));
+		}
+		fresh.forEach((window, snapshot) -> store.put(window.key(), snapshot, window.ttl()));
+	}
+
 	private LeaderboardSnapshot computeAndStore(LeaderboardWindow window, String trigger) {
+		LeaderboardSnapshot snapshot = timedCompute(window, trigger);
+		store.put(window.key(), snapshot, window.ttl());
+		return snapshot;
+	}
+
+	private LeaderboardSnapshot timedCompute(LeaderboardWindow window, String trigger) {
 		Timer.Sample sample = Timer.start(meterRegistry);
 		LeaderboardSnapshot snapshot = compute(window);
-		store.put(window.key(), snapshot, window.ttl());
 		sample.stop(meterRegistry.timer("leaderboard.refresh", "window", window.live() ? "live" : "closed",
 				"trigger", trigger));
 		log.info("Leaderboard {} computed: {} participants", window.key(), snapshot.entries().size());
@@ -146,7 +199,7 @@ public class LeaderboardSnapshotService {
 					.map(r -> new LeaderboardSnapshot.Entry(r.getUserId(), r.getScore(),
 							Instant.EPOCH.plus(r.getReachedAtMicros(), ChronoUnit.MICROS), 0, false, r.getReviewXp(),
 							r.getQuizXp(), r.getBonusXp(), r.getEvents().intValue(), r.getActiveDays().intValue(),
-							peak.getOrDefault(r.getUserId(), 0L)))
+							r.getReviewDays().intValue(), peak.getOrDefault(r.getUserId(), 0L)))
 					.toList();
 			return new LeaderboardSnapshot(window.weekStart(), window.end(), window.live(), computedAt,
 					window.completeAt(computedAt), repository.countEligibleLearners(), LeaderboardRanking.rank(unranked));

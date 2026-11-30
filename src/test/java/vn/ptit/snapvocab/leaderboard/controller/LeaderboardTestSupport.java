@@ -8,6 +8,7 @@ import java.time.ZoneOffset;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.locks.ReentrantLock;
 import java.util.function.Supplier;
 import org.springframework.boot.test.context.TestConfiguration;
@@ -36,8 +37,8 @@ final class LeaderboardTestSupport {
 
 		@Bean
 		@Primary
-		InMemoryLeaderboardSnapshotStore inMemoryStore() {
-			return new InMemoryLeaderboardSnapshotStore();
+		InMemoryLeaderboardSnapshotStore inMemoryStore(MutableClock clock) {
+			return new InMemoryLeaderboardSnapshotStore(clock);
 		}
 	}
 
@@ -69,23 +70,43 @@ final class LeaderboardTestSupport {
 		}
 	}
 
-	/** Redis stand-in: same contract as the real store, one JVM lock instead of the Redisson one. */
+	/**
+	 * Redis stand-in: same contract as the real store, one JVM lock instead of the Redisson one. Keys expire after
+	 * their TTL on the test clock, as Redis expires them on the wall clock.
+	 */
 	static class InMemoryLeaderboardSnapshotStore extends LeaderboardSnapshotStore {
-		private final Map<String, LeaderboardSnapshot> values = new ConcurrentHashMap<>();
-		private final ReentrantLock lock = new ReentrantLock();
+		private record Stored(LeaderboardSnapshot snapshot, Instant expiresAt) {
+		}
 
-		InMemoryLeaderboardSnapshotStore() {
+		private final Map<String, Stored> values = new ConcurrentHashMap<>();
+		private final ReentrantLock lock = new ReentrantLock();
+		private final Clock clock;
+		private final AtomicBoolean stale = new AtomicBoolean();
+
+		InMemoryLeaderboardSnapshotStore(Clock clock) {
 			super(null, null);
+			this.clock = clock;
 		}
 
 		@Override
 		public LeaderboardSnapshot get(String key) {
-			return values.get(key);
+			Stored stored = values.get(key);
+			return stored == null || !clock.instant().isBefore(stored.expiresAt()) ? null : stored.snapshot();
 		}
 
 		@Override
 		public void put(String key, LeaderboardSnapshot snapshot, Duration ttl) {
-			values.put(key, snapshot);
+			values.put(key, new Stored(snapshot, clock.instant().plus(ttl)));
+		}
+
+		@Override
+		public void markStale(Duration ttl) {
+			stale.set(true);
+		}
+
+		@Override
+		public boolean takeStale() {
+			return stale.getAndSet(false);
 		}
 
 		@Override
@@ -107,6 +128,7 @@ final class LeaderboardTestSupport {
 
 		void clear() {
 			values.clear();
+			stale.set(false);
 		}
 	}
 }

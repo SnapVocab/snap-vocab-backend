@@ -31,7 +31,14 @@ build/
 
 ### VS Code ###
 .vscode/
+
+### Secrets (SEC-03) ###
+# Real environment files never go to git; only the placeholder example does.
 .env
+.env.*
+!.env.example
+# Local-only: production DB dumps (config/db-backups) and local config overrides with passwords.
+/config/
 
 ### Logs ###
 logs/

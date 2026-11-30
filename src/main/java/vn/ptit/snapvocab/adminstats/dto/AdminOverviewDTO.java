@@ -6,12 +6,19 @@ import vn.ptit.snapvocab.adminstats.dto.StatsDTOs.CoinDay;
 import vn.ptit.snapvocab.adminstats.dto.StatsDTOs.ErrorCount;
 import vn.ptit.snapvocab.adminstats.dto.StatsDTOs.ScanConfig;
 import vn.ptit.snapvocab.adminstats.dto.StatsDTOs.ScanDay;
+import vn.ptit.snapvocab.adminstats.dto.StatsDTOs.Thresholds;
 
-/** GET /api/admin/overview; must match snapAdmin/src/domains/admin-overview/types.ts field for field. */
+/**
+ * GET /api/admin/overview; must match snapAdmin/src/domains/admin-overview/types.ts field for field.
+ * internalExcluded: non-admin accounts left out for users.is_internal (PD-ANL-02).
+ */
 public record AdminOverviewDTO(Instant generatedAt, Learners learners, Scan scan, List<UnmappedLabel> unmappedLabels,
-		Economy economy, List<MissionStat> missions, List<ItemSales> shopSales30d) {
+		Economy economy, List<MissionStat> missions, List<ItemSales> shopSales30d, long internalExcluded,
+		Thresholds thresholds) {
 
-	public record Learners(long activated, long active7d, long activeToday, List<DayActive> daily, Today today) {}
+	/** activePrev7d: Q-ACT7 over the 7 days before the last 7, for the trend of active7d. */
+	public record Learners(long activated, long active7d, long activePrev7d, long activeToday, List<DayActive> daily,
+			Today today) {}
 
 	public record DayActive(String date, long active) {}
 

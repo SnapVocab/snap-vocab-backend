@@ -433,6 +433,28 @@ class QuizFlowIntegrationTest extends QuizIntegrationTestBase {
 	}
 
 	@Test
+	void sameWordsCorrectAgainTheSameDayEarnNoQuizXp() {
+		Topic topic = topicWithVocabulary("STANDARD", 5);
+		Long[] quizIds = new Long[2];
+		for (int i = 0; i < 2; i++) {
+			quizIds[i] = create(topic, QuizMode.MCQ, QuizDirection.EN_VI, 5, "grind-" + i).quizId();
+			for (QuizQuestion q : answerKey(quizIds[i])) {
+				quizService.checkQuestion(q.getId(), new CheckQuestionRequest(q.getCorrectOptionKey(), null),
+						"g" + q.getId());
+			}
+		}
+
+		QuizResultDTO first = quizService.complete(quizIds[0]);
+		QuizResultDTO second = quizService.complete(quizIds[1]);
+
+		assertThat(first.xp().baseAmount()).isEqualTo(5 * QuizService.XP_PER_CORRECT);
+		assertThat(second.summary().correctCount()).isEqualTo(5);
+		assertThat(second.xp()).isNull();
+		assertThat(userRepository.findById(user.getId()).orElseThrow().getExp())
+				.isEqualTo(user.getExp() + 5 * QuizService.XP_PER_CORRECT);
+	}
+
+	@Test
 	void cancelIsIdempotentAndBlocksCompletion() {
 		Topic topic = topicWithVocabulary("STANDARD", 6);
 		Long quizId = create(topic, QuizMode.MCQ, QuizDirection.EN_VI, 5, "c").quizId();
