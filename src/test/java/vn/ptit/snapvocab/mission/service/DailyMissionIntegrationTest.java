@@ -924,13 +924,13 @@ class DailyMissionIntegrationTest {
 		seeder.seed(MissionCatalogSeeder.mvpCatalog());
 		// BE-AUD-09: one "Hệ thống" row per seeded template.
 		assertThat(count("SELECT COUNT(*) FROM admin_audit_logs WHERE action = 'MISSION_TEMPLATE_CREATED'"
-				+ " AND actor_id IS NULL")).isEqualTo(12);
+				+ " AND actor_id IS NULL")).isEqualTo(14);
 		MissionTemplate edited = templateRepository.findByCode("KEEP_DAILY_STREAK").orElseThrow();
 		edited.setWeight(9);
 		templateRepository.save(edited);
 		seeder.seed(MissionCatalogSeeder.mvpCatalog());
 
-		assertThat(templateRepository.count()).isEqualTo(12);
+		assertThat(templateRepository.count()).isEqualTo(14);
 		assertThat(templateRepository.findByCode("KEEP_DAILY_STREAK").orElseThrow().getWeight()).isEqualTo(9);
 
 		deactivate("ADD_5_WORDS", "ADD_3_WORDS");
@@ -945,7 +945,8 @@ class DailyMissionIntegrationTest {
 	 */
 	private void catalog() {
 		templateRepository.saveAll(MissionCatalogSeeder.mvpCatalog());
-		deactivate("SCAN_SAVE_3_WORDS", "SCAN_SAVE_5_WORDS", "STUDY_5_CARDS", "STUDY_10_CARDS");
+		deactivate("SCAN_SAVE_3_WORDS", "SCAN_SAVE_5_WORDS", "STUDY_5_CARDS", "STUDY_10_CARDS",
+				"PRONUNCIATION_5_WORDS", "PRONUNCIATION_GOOD_3");
 	}
 
 	private static MissionTemplate template(String code, MissionCategory category, MissionTriggerEvent trigger) {
