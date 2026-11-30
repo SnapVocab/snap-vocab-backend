@@ -85,6 +85,8 @@ class StudyReviewXpTest {
 		((MockHttpServletRequest) ((ServletRequestAttributes) RequestContextHolder.currentRequestAttributes())
 				.getRequest()).addHeader(MissionTracker.TRIGGERS_HEADER, Arrays.stream(MissionTriggerEvent.values())
 						.map(Enum::name).collect(Collectors.joining(",")));
+		// Keep slot 3 focused on SRS review templates for these SRS-review tests.
+		jdbc.update("UPDATE mission_templates SET is_active = 0 WHERE category = 'PRONUNCIATION'");
 	}
 
 	@Test
