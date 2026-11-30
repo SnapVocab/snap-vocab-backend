@@ -74,7 +74,7 @@ public class MissionTracker {
 	static final List<Set<MissionCategory>> SLOTS = List.of(
 			EnumSet.of(MissionCategory.SCAN),
 			EnumSet.of(MissionCategory.VOCABULARY),
-			EnumSet.of(MissionCategory.FLASHCARD, MissionCategory.SRS),
+			EnumSet.of(MissionCategory.FLASHCARD, MissionCategory.SRS, MissionCategory.PRONUNCIATION),
 			EnumSet.of(MissionCategory.QUIZ),
 			EnumSet.of(MissionCategory.RETENTION, MissionCategory.SHOP));
 

@@ -56,7 +56,10 @@ public class UserBadge extends BaseCreatedAtEntity {
 	@Column(name = "reward_item_code", length = 64)
 	private String rewardItemCode;
 
-	/** False when the item could not be granted (already owned or not PUBLISHED); there is no Coin fallback. */
+	/**
+	 * False when the learner already held the frame (frames do not stack); there is no Coin fallback. A frame archived
+	 * after it was attached is still granted (shop.md §7.5); only attaching requires PUBLISHED.
+	 */
 	@Column(name = "reward_item_granted")
 	private Boolean rewardItemGranted;
 

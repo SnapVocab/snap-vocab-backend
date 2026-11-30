@@ -48,6 +48,7 @@ import vn.ptit.snapvocab.quiz.domain.enumeration.QuizDirection;
 import vn.ptit.snapvocab.quiz.domain.enumeration.QuizMode;
 import vn.ptit.snapvocab.quiz.repository.QuizRepository;
 import vn.ptit.snapvocab.quiz.service.QuizContentResolver;
+import vn.ptit.snapvocab.quiz.service.ListeningWordPool;
 import vn.ptit.snapvocab.quiz.service.QuizGenerator;
 import vn.ptit.snapvocab.quiz.service.QuizService;
 import vn.ptit.snapvocab.shop.domain.ShopItem;
@@ -82,7 +83,7 @@ import vn.ptit.snapvocab.xp.service.XpService;
 /** Badges (badges.md §6, §8, AC §12) through real quiz / add-item producers against LOCAL MySQL. */
 @LocalMySqlJpaTest
 @Import({ DataInitializer.class, SemanticBindingMigration.class, QuizService.class, QuizContentResolver.class,
-		QuizGenerator.class, XpService.class, TopicService.class, MissionTracker.class, ProgressService.class,
+		QuizGenerator.class, ListeningWordPool.class, XpService.class, TopicService.class, MissionTracker.class, ProgressService.class,
 		StreakFreezeService.class, ProgressEventListener.class, BadgeService.class, WalletService.class,
 		ShopRewardService.class, ShopMapper.class, BadgeIntegrationTest.Beans.class })
 class BadgeIntegrationTest {
@@ -327,7 +328,27 @@ class BadgeIntegrationTest {
 		assertThat(old.coin()).isZero();
 	}
 
-	// --- Distinct words (§6.2, AC §12.2) ---------------------------------------------------------
+	@Test
+	void aGrantDeletedByHandComesBackWithoutPayingItsCoinTwice() {
+		User user = newUser();
+		Topic topic = topicWithWords(user, 5);
+		completeQuiz(user, topic, 5, 4);
+		badgeService.sync(user.getId());
+		// An operator deletes the QUIZ_1 grant; its BADGE_REWARD ledger row stays.
+		jdbc().update("DELETE FROM user_badges WHERE user_id = ?", user.getId());
+		completeQuiz(user, topic, 5, 5);
+
+		BadgesDTO synced = badgeService.sync(user.getId());
+
+		// QUIZ_1 is granted again unpaid, and PERFECT_1 is not stuck behind it.
+		assertThat(item(synced, "QUIZ_1").earned()).isTrue();
+		assertThat(item(synced, "PERFECT_1").earned()).isTrue();
+		assertThat(synced.coin()).isEqualTo(40);
+		assertThat(count("SELECT COUNT(*) FROM coin_transactions WHERE user_id = ? AND source_type = 'BADGE_REWARD'",
+				user.getId())).isEqualTo(2);
+	}
+
+	// --- Distinct words (§6.2, AC §12.2)---------------------------------------------------------
 
 	@Test
 	void wordCreditsCountEachNormalizedQuizReadyWordOnce() {

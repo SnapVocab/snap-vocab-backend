@@ -21,6 +21,7 @@ import vn.ptit.snapvocab.leaderboard.domain.LeaderboardSnapshot;
 public class LeaderboardSnapshotStore {
 
 	private static final String LOCK_KEY = "leaderboard:v1:lock";
+	private static final String STALE_KEY = "leaderboard:v1:stale";
 	/** Longer than any refresh; Redisson frees the lock after this even if the holder died. */
 	private static final Duration LOCK_LEASE = Duration.ofSeconds(60);
 
@@ -35,6 +36,16 @@ public class LeaderboardSnapshotStore {
 	public void put(String key, LeaderboardSnapshot snapshot, Duration ttl) {
 		redissonClient.<String>getBucket(key, StringCodec.INSTANCE)
 				.set(write(snapshot), ttl.toMillis(), TimeUnit.MILLISECONDS);
+	}
+
+	/** Every cached window is out of date; kept in Redis so whichever instance refreshes next sees it. */
+	public void markStale(Duration ttl) {
+		redissonClient.<String>getBucket(STALE_KEY, StringCodec.INSTANCE).set("1", ttl.toMillis(), TimeUnit.MILLISECONDS);
+	}
+
+	/** Reads and clears the {@link #markStale} mark in one step. */
+	public boolean takeStale() {
+		return redissonClient.<String>getBucket(STALE_KEY, StringCodec.INSTANCE).getAndDelete() != null;
 	}
 
 	/** Runs {@code work} holding the cluster-wide refresh lock; returns null if the lock was not free within {@code wait}. */

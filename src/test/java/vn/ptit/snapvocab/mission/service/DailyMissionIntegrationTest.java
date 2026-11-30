@@ -42,6 +42,7 @@ import org.mockito.stubbing.Answer;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import org.springframework.beans.factory.annotation.Autowired;
 import vn.ptit.snapvocab.audit.service.AdminAuditService;
+import vn.ptit.snapvocab.common.exception.ResourceAlreadyExistException;
 import org.springframework.boot.test.context.TestConfiguration;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Import;
@@ -83,6 +84,7 @@ import vn.ptit.snapvocab.quiz.domain.enumeration.QuizDirection;
 import vn.ptit.snapvocab.quiz.domain.enumeration.QuizMode;
 import vn.ptit.snapvocab.quiz.repository.QuizRepository;
 import vn.ptit.snapvocab.quiz.service.QuizContentResolver;
+import vn.ptit.snapvocab.quiz.service.ListeningWordPool;
 import vn.ptit.snapvocab.quiz.service.QuizGenerator;
 import vn.ptit.snapvocab.quiz.service.QuizService;
 import vn.ptit.snapvocab.shop.domain.ShopItem;
@@ -124,7 +126,7 @@ import vn.ptit.snapvocab.xp.service.XpService;
  */
 @LocalMySqlJpaTest
 @Import({ DataInitializer.class, SemanticBindingMigration.class, QuizService.class, QuizContentResolver.class,
-		QuizGenerator.class, XpService.class, TopicService.class, ShopService.class, InventoryService.class,
+		QuizGenerator.class, ListeningWordPool.class, XpService.class, TopicService.class, ShopService.class, InventoryService.class,
 		WalletService.class, ShopRewardService.class, ShopMapper.class, MissionTracker.class, DailyMissionService.class,
 		ProgressService.class, StreakFreezeService.class, ProgressEventListener.class, BadgeService.class,
 		DailyMissionIntegrationTest.Beans.class })
@@ -423,16 +425,20 @@ class DailyMissionIntegrationTest {
 		User user = newUser(0);
 		Topic topic = userTopic(user);
 		Topic other = userTopic(user);
+		Topic third = userTopic(user);
 		authenticate(user);
 
 		topicService.addTopicItem(topic.getId(), word("Apple", "táo"));
-		topicService.addTopicItem(topic.getId(), word("  aPPLE  ", "quả táo"));
 		topicService.addTopicItem(topic.getId(), word("banana", null));
 		topicService.addTopicItem(topic.getId(), word("New   York", "Niu Oóc"));
 		topicService.addTopicItem(topic.getId(), word("new york", "Niu Oóc"));
 		topicService.addTopicItem(topic.getId(), word("cherry", "anh đào"));
-		topicService.addTopicItem(topic.getId(), word("cherry", "anh đào"));
-		topicService.addTopicItem(other.getId(), word("apple", "táo"));
+		// The same word twice in one topic is refused (WORD_ALREADY_IN_TOPIC); other topics may repeat it.
+		assertThatThrownBy(() -> topicService.addTopicItem(topic.getId(), word("cherry", "anh đào")))
+				.isInstanceOf(ResourceAlreadyExistException.class);
+		topicService.addTopicItem(other.getId(), word("  aPPLE  ", "quả táo"));
+		topicService.addTopicItem(other.getId(), word("cherry", "anh đào"));
+		topicService.addTopicItem(third.getId(), word("apple", "táo"));
 
 		assertThat(count("SELECT COUNT(*) FROM topic_items")).isEqualTo(8);
 		assertThat(progress(user).get("ADD_5_WORDS")).isEqualTo(3);
@@ -457,9 +463,10 @@ class DailyMissionIntegrationTest {
 		topicService.addTopicItem(second.getId(), word("mug", "cái cốc"), scan); // same word, same scan
 		topicService.addTopicItem(topic.getId(), word("laptop", "máy tính"), scan); // label, any case
 		topicService.addTopicItem(topic.getId(), word("banana", "chuối"), scan); // not detected
-		topicService.addTopicItem(topic.getId(), word("laptop", "máy tính xách tay"), foreign);
-		topicService.addTopicItem(topic.getId(), word("laptop", "laptop"), unfinished);
-		topicService.addTopicItem(topic.getId(), word("laptop", "máy xách tay"), "no-such-scan");
+		// One topic holds a word once (WORD_ALREADY_IN_TOPIC), so the uncredited repeats go to other topics.
+		topicService.addTopicItem(second.getId(), word("laptop", "máy tính xách tay"), foreign);
+		topicService.addTopicItem(userTopic(user).getId(), word("laptop", "laptop"), unfinished);
+		topicService.addTopicItem(userTopic(user).getId(), word("laptop", "máy xách tay"), "no-such-scan");
 
 		// Every word is saved; only the two detected ones count, and slot 1 is the Scan mission.
 		assertThat(count("SELECT COUNT(*) FROM topic_items")).isEqualTo(7);

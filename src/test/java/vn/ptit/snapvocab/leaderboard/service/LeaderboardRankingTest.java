@@ -11,7 +11,7 @@ import vn.ptit.snapvocab.leaderboard.domain.LeaderboardSnapshot.Entry;
 class LeaderboardRankingTest {
 
 	private static Entry entry(long userId, long score, String reachedAtVn) {
-		return new Entry(userId, score, Instant.parse(reachedAtVn).minusSeconds(7 * 3600), 0, false, 0, score, 0, 1, 1,
+		return new Entry(userId, score, Instant.parse(reachedAtVn).minusSeconds(7 * 3600), 0, false, 0, score, 0, 1, 1, 0,
 				score);
 	}
 

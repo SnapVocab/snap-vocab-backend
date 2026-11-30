@@ -50,9 +50,9 @@ class LeaderboardWindowTest {
 		LeaderboardWindow live = LeaderboardWindow.live(wednesday);
 		LeaderboardWindow baseline = LeaderboardWindow.baseline(wednesday).orElseThrow();
 		LeaderboardWindow previous = LeaderboardWindow.previousWeek(wednesday);
-		assertThat(live.key()).isEqualTo("leaderboard:v1:2026-10-19:live");
-		assertThat(baseline.key()).isEqualTo("leaderboard:v1:2026-10-19:upto:2026-10-21");
-		assertThat(previous.key()).isEqualTo("leaderboard:v1:2026-10-12:upto:2026-10-19");
+		assertThat(live.key()).isEqualTo("leaderboard:v2:2026-10-19:live");
+		assertThat(baseline.key()).isEqualTo("leaderboard:v2:2026-10-19:upto:2026-10-21");
+		assertThat(previous.key()).isEqualTo("leaderboard:v2:2026-10-12:upto:2026-10-19");
 		assertThat(live.ttl().toMinutes()).isEqualTo(15);
 		assertThat(previous.ttl().toDays()).isEqualTo(8);
 

@@ -1,6 +1,13 @@
 server:
   port: 8080
 
+# J1 SRS reminder + J4 streak warning (notification.md §4.4); set the env var to false to stop them.
+notification:
+  srs-reminder:
+    enabled: ${NOTIFICATION_SRS_REMINDER_ENABLED:true}
+  streak-warning:
+    enabled: ${NOTIFICATION_STREAK_WARNING_ENABLED:true}
+
 spring:
   config:
     import: optional:file:./.env[.properties]

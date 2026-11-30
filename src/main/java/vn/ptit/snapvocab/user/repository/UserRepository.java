@@ -20,6 +20,8 @@ public interface UserRepository extends JpaRepository<User, Long> {
 
 	boolean existsByEmail(String email);
 
+	long countByActivatedTrue();
+
 	/** Economy operations lock the user row first (shop.md §7.1) to serialize coin/item changes per user. */
 	@Lock(LockModeType.PESSIMISTIC_WRITE)
 	@Query("SELECT u FROM User u WHERE u.id = :id")

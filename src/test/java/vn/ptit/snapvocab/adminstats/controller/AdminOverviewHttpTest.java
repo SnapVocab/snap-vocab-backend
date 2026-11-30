@@ -214,6 +214,25 @@ class AdminOverviewHttpTest {
 	}
 
 	@Test
+	void labelsMappedSinceTheScanDoNotHideTheRestBehindTheLimit() { // F4
+		String s1 = scan(a, "DONE", null, 1000);
+		String s2 = scan(a, "DONE", null, 1000);
+		for (int i = 0; i < 50; i++) { // the top 50 by scans, all with a word now
+			String label = "it-ov-mapped-" + i;
+			detection(s1, a, label, false);
+			detection(s2, a, label, false);
+			jdbc.update("INSERT INTO words (word, lang_code, created_at) VALUES (?, 'en', NOW(6))", label);
+		}
+		jdbc.update("INSERT INTO scan_detections (scan_request_id, user_id, created_at, label, headword, reliability,"
+				+ " has_word) VALUES (?, ?, ?, 'it-ov-mugs', 'it-ov-mug', 'HIGH', FALSE)", s1, a.getId(),
+				UTC.format(todayStart));
+		jdbc.update("INSERT INTO words (word, lang_code, created_at) VALUES ('it-ov-mug', 'en', NOW(6))");
+		detection(s1, a, "it-ov-zebra", false);
+
+		assertThat(service.overview().unmappedLabels()).extracting(UnmappedLabel::label).containsExactly("it-ov-zebra");
+	}
+
+	@Test
 	void coinAndSalesUseVietnamDays() { // D-02, D-09
 		AdminOverviewDTO before = service.overview();
 		long boost = shopItem("IT_OV_BOOST");
@@ -226,10 +245,12 @@ class AdminOverviewHttpTest {
 		coin(admin, "SHOP_PURCHASE", -100, frame, todayStart.plusSeconds(13));
 		coin(admin, "SHOP_PURCHASE", -100, frame, todayStart.plusSeconds(14));
 		coin(admin, "MISSION_REWARD", 1000, null, todayStart.plusSeconds(15));
+		coin(b, "BADGE_REWARD", 20, null, todayStart.plusSeconds(16)); // F1: badge Coin is Coin in too
+		coin(admin, "BADGE_REWARD", 20, null, todayStart.plusSeconds(17));
 
 		AdminOverviewDTO after = service.overview();
 		assertThat(delta(after, before, 12, true)).isEqualTo(7);
-		assertThat(delta(after, before, 13, true)).isEqualTo(50);
+		assertThat(delta(after, before, 13, true)).isEqualTo(70);
 		assertThat(delta(after, before, 13, false)).isEqualTo(500);
 		assertThat(after.shopSales30d()).filteredOn(s -> s.code().startsWith(PREFIX))
 				.containsExactly(new ItemSales("IT_OV_BOOST", 2), new ItemSales("IT_OV_FRAME", 1));

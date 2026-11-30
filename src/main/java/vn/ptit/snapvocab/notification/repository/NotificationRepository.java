@@ -5,15 +5,35 @@ import java.time.LocalDate;
 import java.time.LocalTime;
 import java.util.Collection;
 import java.util.List;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 import org.springframework.stereotype.Repository;
 import vn.ptit.snapvocab.notification.domain.Notification;
+import vn.ptit.snapvocab.notification.domain.enumeration.NotificationType;
 
 @Repository
 public interface NotificationRepository extends JpaRepository<Notification, Long> {
+
+	/**
+	 * Admin list query with optional filters: type, status (isRevoked), and search keyword (q).
+	 */
+	@Query("SELECT n FROM Notification n "
+			+ "WHERE (:type IS NULL OR n.type = :type) "
+			+ "AND (:isRevoked IS NULL OR (:isRevoked = true AND n.revokedAt IS NOT NULL) OR (:isRevoked = false AND n.revokedAt IS NULL)) "
+			+ "AND (:q IS NULL OR LOWER(n.title) LIKE :q OR LOWER(n.dedupeKey) LIKE :q OR LOWER(CAST(n.content AS string)) LIKE :q) "
+			+ "ORDER BY n.id DESC")
+	Page<Notification> searchAdmin(@Param("type") NotificationType type, @Param("isRevoked") Boolean isRevoked,
+			@Param("q") String q, Pageable pageable);
+
+	long countByRevokedAtIsNull();
+
+	long countByRevokedAtIsNotNull();
+
+	long countByType(NotificationType type);
 
 	/**
 	 * J1 B1 (notification.md §4.4): activated users whose reminder time (VN time of day) is in

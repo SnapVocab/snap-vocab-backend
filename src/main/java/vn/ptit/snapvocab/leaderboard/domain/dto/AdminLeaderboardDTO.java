@@ -13,6 +13,6 @@ public record AdminLeaderboardDTO(LocalDate weekStart, LocalDate weekEnd, String
 
 	public record Row(int rank, boolean tied, long userId, String displayName, String email, long score,
 			Instant reachedAt, long reviewXp, long quizXp, long bonusXp, int events, int activeDays,
-			long peakHourXp, Integer rankChange) {
+			int reviewDays, long peakHourXp, Integer rankChange) {
 	}
 }

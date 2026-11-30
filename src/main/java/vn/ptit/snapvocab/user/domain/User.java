@@ -124,6 +124,11 @@ public class User extends BaseTimeEntity {
 	@Column(name = "banned_by", length = 254)
 	private String bannedBy;
 
+	/** Team/QA account (PD-ANL-02): statistics only, Admin stats leave it out; not a permission. */
+	@Column(name = "is_internal", nullable = false, columnDefinition = "BOOLEAN NOT NULL DEFAULT FALSE")
+	@Builder.Default
+	private boolean internal = false;
+
 	@Size(max = 200, message = "Bio must not exceed 200 characters")
 	@Column(name = "bio", length = 200)
 	private String bio;

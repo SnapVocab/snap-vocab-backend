@@ -25,9 +25,11 @@ import vn.ptit.snapvocab.badge.repository.UserBadgeRepository;
 import vn.ptit.snapvocab.badge.repository.UserBadgeWordCreditRepository;
 import vn.ptit.snapvocab.common.exception.BadRequestAlertException;
 import vn.ptit.snapvocab.common.exception.ResourceNotFoundException;
+import vn.ptit.snapvocab.pronunciation.repository.UserPronunciationAttemptRepository;
 import vn.ptit.snapvocab.quiz.repository.QuizRepository;
 import vn.ptit.snapvocab.shop.domain.ShopItem;
 import vn.ptit.snapvocab.shop.domain.enumeration.CoinSourceType;
+import vn.ptit.snapvocab.shop.repository.CoinTransactionRepository;
 import vn.ptit.snapvocab.shop.repository.ShopItemRepository;
 import vn.ptit.snapvocab.shop.service.Economy;
 import vn.ptit.snapvocab.shop.service.ShopMapper;
@@ -51,6 +53,7 @@ public class BadgeService {
 
 	private final UserRepository userRepository;
 	private final QuizRepository quizRepository;
+	private final UserPronunciationAttemptRepository pronunciationAttemptRepository;
 	private final BadgeRepository badgeRepository;
 	private final UserBadgeRepository userBadgeRepository;
 	private final UserBadgeWordCreditRepository wordCreditRepository;
@@ -58,6 +61,7 @@ public class BadgeService {
 	private final XpService xpService;
 	private final ShopRewardService shopRewardService;
 	private final ShopItemRepository shopItemRepository;
+	private final CoinTransactionRepository coinTransactionRepository;
 	private final ShopMapper shopMapper;
 
 	/** §8.1: read-only; a badge that is due but not synced yet shows {@code earned = false}. */
@@ -92,10 +96,12 @@ public class BadgeService {
 	 * Pays the badge's current reward and returns the grant carrying its snapshot. One event key per user and badge,
 	 * so the ledgers' UNIQUE event_key backs up UNIQUE(user_id, badge_id). Reward XP is never boosted (BADGE_REWARD).
 	 * A reward item has no Coin fallback: badge frames are never sold, so nobody holds one before earning it.
+	 * A reward already on the ledger is not paid again (XpService.award skips the same way): a grant deleted by hand
+	 * comes back unpaid instead of failing every later sync on the duplicate event_key.
 	 */
 	private UserBadge rewarded(User user, Badge badge) {
 		String eventKey = "BADGE_REWARD:" + user.getId() + ":" + badge.getId();
-		if (badge.getRewardCoin() > 0) {
+		if (badge.getRewardCoin() > 0 && coinTransactionRepository.findByEventKey(eventKey).isEmpty()) {
 			walletService.apply(user, badge.getRewardCoin(), CoinSourceType.BADGE_REWARD, badge.getCode(),
 					badge.getName(), eventKey);
 		}
@@ -147,6 +153,7 @@ public class BadgeService {
 		values.put(BadgeMetric.QUIZ_COMPLETED, quizRepository.countCompleted(user.getId()));
 		values.put(BadgeMetric.PERFECT_QUIZ, quizRepository.countPerfect(user.getId()));
 		values.put(BadgeMetric.DISTINCT_WORDS_ADDED, wordCreditRepository.countByUserId(user.getId()));
+		values.put(BadgeMetric.PRONUNCIATION_PRACTICED, pronunciationAttemptRepository.countPassedByUserId(user.getId()));
 		return values;
 	}
 
