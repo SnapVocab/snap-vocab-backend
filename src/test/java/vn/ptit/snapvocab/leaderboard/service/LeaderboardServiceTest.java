@@ -28,7 +28,7 @@ import vn.ptit.snapvocab.user.service.AvatarUrlService;
 class LeaderboardServiceTest {
 
 	private static Entry ranked(long userId, int rank) {
-		return new Entry(userId, 100 - rank, Instant.EPOCH, rank, false, 0, 0, 0, 1, 1, 0);
+		return new Entry(userId, 100 - rank, Instant.EPOCH, rank, false, 0, 0, 0, 1, 1, 0, 0);
 	}
 
 	@Test
@@ -67,7 +67,7 @@ class LeaderboardServiceTest {
 		LeaderboardSnapshot snapshot = new LeaderboardSnapshot(LocalDate.parse("2026-10-19"),
 				Instant.parse("2026-10-25T17:00:00Z"), true, Instant.parse("2026-10-21T05:00:12.418Z"), false, 140,
 				List.of(new Entry(12, 1240, Instant.parse("2026-10-21T03:41:09.552107Z"), 1, false, 240, 1000, 300, 160,
-						3, 520)));
+						3, 2, 520)));
 		assertThat(mapper.readValue(mapper.writeValueAsString(snapshot), LeaderboardSnapshot.class)).isEqualTo(snapshot);
 	}
 }

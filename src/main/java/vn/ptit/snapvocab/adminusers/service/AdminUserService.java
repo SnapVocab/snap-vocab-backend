@@ -41,6 +41,7 @@ import vn.ptit.snapvocab.common.dto.Meta;
 import vn.ptit.snapvocab.common.exception.BadRequestAlertException;
 import vn.ptit.snapvocab.common.exception.ResourceAlreadyExistException;
 import vn.ptit.snapvocab.common.exception.ResourceNotFoundException;
+import vn.ptit.snapvocab.leaderboard.service.LeaderboardSnapshotService;
 import vn.ptit.snapvocab.progress.domain.dto.ProgressSummaryDTO;
 import vn.ptit.snapvocab.progress.repository.LearningEventRepository;
 import vn.ptit.snapvocab.progress.service.ProgressService;
@@ -75,6 +76,7 @@ public class AdminUserService {
 	private final AdminAuditService auditService;
 	private final RefreshTokenService refreshTokenService;
 	private final AuthenticationService authenticationService;
+	private final LeaderboardSnapshotService leaderboardSnapshots;
 	private final ObjectMapper objectMapper;
 
 	@Transactional(readOnly = true)
@@ -170,6 +172,7 @@ public class AdminUserService {
 		// ponytail: an access token already issued lives out its TTL (15 min); add a per-request ban check if
 		// that window matters.
 		refreshTokenService.revokeAllTokens(user.getEmail());
+		leaderboardSnapshots.eligibilityChanged();
 		return detail(id);
 	}
 
@@ -186,6 +189,7 @@ public class AdminUserService {
 		userRepository.save(user);
 		auditService.record(AuditAction.LEARNER_UNBANNED, target(user), List.of(AuditDiff.change(objectMapper,
 				"accountStatus", "BANNED", user.isActivated() ? "ACTIVE" : "PENDING")), reason, null, null);
+		leaderboardSnapshots.eligibilityChanged();
 		return detail(id);
 	}
 

@@ -9,11 +9,11 @@ public record LeaderboardSnapshot(LocalDate weekStart, Instant windowEnd, boolea
 		boolean complete, long eligibleLearners, List<Entry> entries) {
 
 	public record Entry(long userId, long score, Instant reachedAt, int rank, boolean tied, long reviewXp,
-			long quizXp, long bonusXp, int events, int activeDays, long peakHourXp) {
+			long quizXp, long bonusXp, int events, int activeDays, int reviewDays, long peakHourXp) {
 
 		public Entry ranked(int rank, boolean tied) {
 			return new Entry(userId, score, reachedAt, rank, tied, reviewXp, quizXp, bonusXp, events, activeDays,
-					peakHourXp);
+					reviewDays, peakHourXp);
 		}
 	}
 }

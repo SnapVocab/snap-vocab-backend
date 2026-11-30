@@ -50,7 +50,8 @@ public record LeaderboardWindow(LocalDate weekStart, Instant start, Instant end,
 	}
 
 	public String key() {
-		return "leaderboard:v1:" + weekStart + (live() ? ":live" : ":upto:" + cutoff);
+		// v2: entries carry reviewDays; a v1 snapshot would read it as 0 until its 8-day TTL.
+		return "leaderboard:v2:" + weekStart + (live() ? ":live" : ":upto:" + cutoff);
 	}
 
 	public Duration ttl() {
