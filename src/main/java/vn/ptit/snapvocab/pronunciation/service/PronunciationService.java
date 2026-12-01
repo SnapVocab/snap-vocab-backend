@@ -184,11 +184,11 @@ public class PronunciationService {
 				));
 			}
 			if (!primaryPhoneme.isEmpty()) {
-				hasMore = !itemRepository.findSystemExpansionWords(primaryPhoneme, excluded, 1, 0).isEmpty();
+				hasMore = !itemRepository.findDictionaryExpansionWords(primaryPhoneme, excluded, 1, 0).isEmpty();
 			}
 		} else if (!primaryPhoneme.isEmpty()) {
 			int offset = (page - 1) * clampedSize;
-			List<Object[]> rows = itemRepository.findSystemExpansionWords(
+			List<Object[]> rows = itemRepository.findDictionaryExpansionWords(
 					primaryPhoneme, excluded, clampedSize + 1, offset);
 			hasMore = rows.size() > clampedSize;
 			int limit = Math.min(clampedSize, rows.size());
@@ -316,11 +316,11 @@ public class PronunciationService {
 			}
 		}
 
-		// 4. System words targeting user's weakest phoneme
+		// 4. Dictionary words targeting user's weakest phoneme
 		if (picked.size() < DAILY_TARGET_COUNT && !weakPhonemes.isEmpty()) {
 			String weakest = weakPhonemes.get(0).phoneme();
 			List<String> excluded = picked.isEmpty() ? List.of("") : new ArrayList<>(picked.keySet());
-			for (Object[] row : itemRepository.findSystemExpansionWords(weakest, excluded, DAILY_TARGET_COUNT, 0)) {
+			for (Object[] row : itemRepository.findDictionaryExpansionWords(weakest, excluded, DAILY_TARGET_COUNT, 0)) {
 				if (picked.size() >= DAILY_TARGET_COUNT) {
 					break;
 				}
