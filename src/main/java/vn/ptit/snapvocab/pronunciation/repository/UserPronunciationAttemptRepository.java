@@ -57,7 +57,12 @@ public interface UserPronunciationAttemptRepository extends JpaRepository<UserPr
 	@Query(value = """
 			SELECT LOWER(w.word) AS word, w.id AS wordId,
 			       COALESCE(MIN(p.ipa), '') AS ipa,
-			       COALESCE(MIN(tr.translation), '') AS meaningVi
+			       COALESCE(
+			           NULLIF(MIN(tr.translation), ''),
+			           NULLIF(MIN(CASE WHEN d.definition_lang = 'vi' THEN d.definition END), ''),
+			           NULLIF(MIN(d.definition), ''),
+			           ''
+			       ) AS meaningVi
 			FROM fsrs_records fr
 			JOIN topic_items ti ON ti.id = fr.topic_item_id
 			JOIN topic_item_attribute_groups tiag ON tiag.topic_item_id = ti.id
@@ -66,7 +71,10 @@ public interface UserPronunciationAttemptRepository extends JpaRepository<UserPr
 			JOIN words w ON w.word = LOWER(TRIM(tiav.value)) AND w.lang_code = 'en'
 			LEFT JOIN pronunciations p ON p.word_id = w.id AND p.ipa IS NOT NULL AND p.ipa <> ''
 			LEFT JOIN translations tr ON tr.word_id = w.id AND tr.lang_code = 'vi'
+			LEFT JOIN word_definitions wd ON wd.word_id = w.id
+			LEFT JOIN definitions d ON d.id = wd.definition_id
 			WHERE fr.user_id = :userId
+			  AND w.deleted_at IS NULL
 			  AND (fr.lapses > 0 OR fr.forget_count > 0)
 			  AND LOWER(sa.name) IN ('word', 'term', 'vocab', 'front')
 			  AND w.word REGEXP '^[a-z ]{2,40}$'
@@ -79,12 +87,20 @@ public interface UserPronunciationAttemptRepository extends JpaRepository<UserPr
 	@Query(value = """
 			SELECT LOWER(w.word) AS word, w.id AS wordId,
 			       COALESCE(MIN(p.ipa), '') AS ipa,
-			       COALESCE(MIN(tr.translation), '') AS meaningVi
+			       COALESCE(
+			           NULLIF(MIN(tr.translation), ''),
+			           NULLIF(MIN(CASE WHEN d.definition_lang = 'vi' THEN d.definition END), ''),
+			           NULLIF(MIN(d.definition), ''),
+			           ''
+			       ) AS meaningVi
 			FROM user_words uw
 			JOIN words w ON w.id = uw.word_id AND w.lang_code = 'en'
 			LEFT JOIN pronunciations p ON p.word_id = w.id AND p.ipa IS NOT NULL AND p.ipa <> ''
 			LEFT JOIN translations tr ON tr.word_id = w.id AND tr.lang_code = 'vi'
+			LEFT JOIN word_definitions wd ON wd.word_id = w.id
+			LEFT JOIN definitions d ON d.id = wd.definition_id
 			WHERE uw.user_id = :userId
+			  AND w.deleted_at IS NULL
 			  AND w.word REGEXP '^[a-z ]{2,40}$'
 			GROUP BY uw.id, w.id, w.word
 			ORDER BY uw.created_at DESC, uw.id DESC
@@ -95,11 +111,18 @@ public interface UserPronunciationAttemptRepository extends JpaRepository<UserPr
 	@Query(value = """
 			SELECT w.id AS wordId, LOWER(w.word) AS word,
 			       COALESCE(MIN(p.ipa), '') AS ipa,
-			       COALESCE(MIN(tr.translation), '') AS meaningVi
+			       COALESCE(
+			           NULLIF(MIN(tr.translation), ''),
+			           NULLIF(MIN(CASE WHEN d.definition_lang = 'vi' THEN d.definition END), ''),
+			           NULLIF(MIN(d.definition), ''),
+			           ''
+			       ) AS meaningVi
 			FROM words w
 			LEFT JOIN pronunciations p ON p.word_id = w.id AND p.ipa IS NOT NULL AND p.ipa <> ''
 			LEFT JOIN translations tr ON tr.word_id = w.id AND tr.lang_code = 'vi'
-			WHERE w.lang_code = 'en' AND w.word IN (:words)
+			LEFT JOIN word_definitions wd ON wd.word_id = w.id
+			LEFT JOIN definitions d ON d.id = wd.definition_id
+			WHERE w.deleted_at IS NULL AND w.lang_code = 'en' AND w.word IN (:words)
 			GROUP BY w.id, w.word
 			""", nativeQuery = true)
 	List<Object[]> findDictionaryMetaByWords(@Param("words") List<String> words);
