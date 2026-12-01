@@ -17,6 +17,7 @@ import org.springframework.web.multipart.MultipartFile;
 import vn.ptit.snapvocab.pronunciation.domain.dto.PronunciationDtos.CurriculumResponse;
 import vn.ptit.snapvocab.pronunciation.domain.dto.PronunciationDtos.DailyFocusResponse;
 import vn.ptit.snapvocab.pronunciation.domain.dto.PronunciationDtos.LessonItemsPageResponse;
+import vn.ptit.snapvocab.pronunciation.domain.dto.PronunciationDtos.LessonSetsResponse;
 import vn.ptit.snapvocab.pronunciation.domain.dto.PronunciationDtos.PronunciationAssessResponse;
 import vn.ptit.snapvocab.pronunciation.service.PronunciationService;
 import vn.ptit.snapvocab.security.SecurityUtils;
@@ -33,6 +34,12 @@ public class PronunciationController {
 	@Operation(summary = "List 7 pronunciation units and 36 IPA lessons with user progress")
 	public ResponseEntity<CurriculumResponse> curriculum() {
 		return ResponseEntity.ok(pronunciationService.getCurriculum(requireUserId()));
+	}
+
+	@GetMapping("/lessons/{lessonId}/sets")
+	@Operation(summary = "List structured practice exercise sets with per-set progress for a pronunciation lesson")
+	public ResponseEntity<LessonSetsResponse> lessonSets(@PathVariable Long lessonId) {
+		return ResponseEntity.ok(pronunciationService.getLessonSets(requireUserId(), lessonId));
 	}
 
 	@GetMapping("/lessons/{lessonId}/items")

@@ -40,6 +40,8 @@ import vn.ptit.snapvocab.pronunciation.domain.dto.PronunciationDtos.DailyFocusRe
 import vn.ptit.snapvocab.pronunciation.domain.dto.PronunciationDtos.DailyWordDto;
 import vn.ptit.snapvocab.pronunciation.domain.dto.PronunciationDtos.LessonItemDto;
 import vn.ptit.snapvocab.pronunciation.domain.dto.PronunciationDtos.LessonItemsPageResponse;
+import vn.ptit.snapvocab.pronunciation.domain.dto.PronunciationDtos.LessonSetDto;
+import vn.ptit.snapvocab.pronunciation.domain.dto.PronunciationDtos.LessonSetsResponse;
 import vn.ptit.snapvocab.pronunciation.domain.dto.PronunciationDtos.LessonSummaryDto;
 import vn.ptit.snapvocab.pronunciation.domain.dto.PronunciationDtos.PhonemeScoreDto;
 import vn.ptit.snapvocab.pronunciation.domain.dto.PronunciationDtos.PronunciationAssessResponse;
@@ -64,6 +66,8 @@ public class PronunciationService {
 
 	private static final double PASS_THRESHOLD = 75.0;
 	private static final int DAILY_TARGET_COUNT = 5;
+	private static final int EXERCISE_SET_SIZE = 7;
+	private static final int MAX_EXPANSION_SETS = 3;
 
 	private final CacheManager cacheManager;
 	private final PronunciationUnitRepository unitRepository;
@@ -195,7 +199,7 @@ public class PronunciationService {
 			int offset = (page - 1) * clampedSize;
 			List<ExpansionWordRow> rows = getCachedExpansionWords(
 					primaryPhoneme, excluded, clampedSize + 1, offset);
-			hasMore = rows.size() > clampedSize;
+			hasMore = page < MAX_EXPANSION_SETS && rows.size() > clampedSize;
 			int limit = Math.min(clampedSize, rows.size());
 			for (int i = 0; i < limit; i++) {
 				ExpansionWordRow row = rows.get(i);
@@ -229,6 +233,83 @@ public class PronunciationService {
 				clampedSize,
 				hasMore,
 				items
+		);
+	}
+
+	@Transactional(readOnly = true)
+	public LessonSetsResponse getLessonSets(Long userId, Long lessonId) {
+		PronunciationLesson lesson = lessonRepository.findById(lessonId)
+				.orElseThrow(() -> new ResourceNotFoundException("Pronunciation lesson not found: " + lessonId));
+
+		List<String> targetPhonemes = parsePhonemes(lesson.getTargetPhonemesJson());
+		List<PronunciationLessonItem> curatedItems = itemRepository.findByLessonIdOrderBySortOrderAscIdAsc(lessonId);
+		Map<Long, Integer> bestByItemId = loadBestByItemId(userId);
+		Map<String, Integer> bestByText = loadBestByText(userId);
+
+		List<LessonSetDto> sets = new ArrayList<>();
+		int completedSets = 0;
+
+		if (!curatedItems.isEmpty()) {
+			int curatedDone = 0;
+			List<String> preview = new ArrayList<>();
+			for (PronunciationLessonItem item : curatedItems) {
+				if (preview.size() < 4) {
+					preview.add(item.getText());
+				}
+				Integer best = bestByItemId.get(item.getId());
+				if (best == null) {
+					best = bestByText.get(item.getText().toLowerCase(Locale.ROOT));
+				}
+				if (best != null && best >= PASS_THRESHOLD) {
+					curatedDone++;
+				}
+			}
+			boolean passed = curatedDone == curatedItems.size();
+			if (passed) {
+				completedSets++;
+			}
+			sets.add(new LessonSetDto(0, true, curatedItems.size(), curatedDone, passed, preview));
+		}
+
+		String primaryPhoneme = targetPhonemes.isEmpty() ? "" : normalizePhonemeKey(targetPhonemes.get(0));
+		if (!primaryPhoneme.isEmpty()) {
+			List<String> excluded = buildExcludedTexts(curatedItems);
+			List<ExpansionWordRow> expansionRows = getCachedExpansionWords(
+					primaryPhoneme, excluded, MAX_EXPANSION_SETS * EXERCISE_SET_SIZE, 0);
+
+			int totalExtra = expansionRows.size();
+			for (int start = 0, setIdx = 1; start < totalExtra && setIdx <= MAX_EXPANSION_SETS; start += EXERCISE_SET_SIZE, setIdx++) {
+				int end = Math.min(start + EXERCISE_SET_SIZE, totalExtra);
+				List<ExpansionWordRow> slice = expansionRows.subList(start, end);
+				int done = 0;
+				List<String> preview = new ArrayList<>();
+				for (ExpansionWordRow row : slice) {
+					if (preview.size() < 4) {
+						preview.add(row.text());
+					}
+					Integer best = bestByText.get(row.text().toLowerCase(Locale.ROOT));
+					if (best != null && best >= PASS_THRESHOLD) {
+						done++;
+					}
+				}
+				boolean passed = !slice.isEmpty() && done == slice.size();
+				if (passed) {
+					completedSets++;
+				}
+				sets.add(new LessonSetDto(setIdx, false, slice.size(), done, passed, preview));
+			}
+		}
+
+		return new LessonSetsResponse(
+				lesson.getId(),
+				lesson.getCode(),
+				lesson.getTitle(),
+				lesson.getUnit().getTitle(),
+				targetPhonemes,
+				lesson.getTipVi(),
+				completedSets,
+				sets.size(),
+				sets
 		);
 	}
 
