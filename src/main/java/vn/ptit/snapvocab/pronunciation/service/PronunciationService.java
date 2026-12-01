@@ -3,6 +3,7 @@ package vn.ptit.snapvocab.pronunciation.service;
 import com.fasterxml.jackson.core.type.TypeReference;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import java.io.IOException;
+import java.io.Serializable;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.util.ArrayList;
@@ -15,9 +16,12 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
 import lombok.RequiredArgsConstructor;
+import org.springframework.cache.Cache;
+import org.springframework.cache.CacheManager;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.multipart.MultipartFile;
+import vn.ptit.snapvocab.common.constant.CacheConstants;
 import vn.ptit.snapvocab.common.exception.BadRequestAlertException;
 import vn.ptit.snapvocab.common.exception.ResourceNotFoundException;
 import vn.ptit.snapvocab.mission.domain.enumeration.MissionTriggerEvent;
@@ -61,6 +65,7 @@ public class PronunciationService {
 	private static final double PASS_THRESHOLD = 75.0;
 	private static final int DAILY_TARGET_COUNT = 5;
 
+	private final CacheManager cacheManager;
 	private final PronunciationUnitRepository unitRepository;
 	private final PronunciationLessonRepository lessonRepository;
 	private final PronunciationLessonItemRepository itemRepository;
@@ -184,20 +189,20 @@ public class PronunciationService {
 				));
 			}
 			if (!primaryPhoneme.isEmpty()) {
-				hasMore = !itemRepository.findDictionaryExpansionWords(primaryPhoneme, excluded, 1, 0).isEmpty();
+				hasMore = hasCachedExpansion(primaryPhoneme, excluded);
 			}
 		} else if (!primaryPhoneme.isEmpty()) {
 			int offset = (page - 1) * clampedSize;
-			List<Object[]> rows = itemRepository.findDictionaryExpansionWords(
+			List<ExpansionWordRow> rows = getCachedExpansionWords(
 					primaryPhoneme, excluded, clampedSize + 1, offset);
 			hasMore = rows.size() > clampedSize;
 			int limit = Math.min(clampedSize, rows.size());
 			for (int i = 0; i < limit; i++) {
-				Object[] row = rows.get(i);
-				String text = String.valueOf(row[0]);
-				Long wordId = toLong(row[1]);
-				String ipa = wrapIpa(asString(row[2]));
-				String meaningVi = asString(row[3]);
+				ExpansionWordRow row = rows.get(i);
+				String text = row.text();
+				Long wordId = row.wordId();
+				String ipa = row.ipa();
+				String meaningVi = row.meaningVi();
 				Integer best = bestByText.get(text.toLowerCase(Locale.ROOT));
 				items.add(new LessonItemDto(
 						null,
@@ -320,16 +325,16 @@ public class PronunciationService {
 		if (picked.size() < DAILY_TARGET_COUNT && !weakPhonemes.isEmpty()) {
 			String weakest = weakPhonemes.get(0).phoneme();
 			List<String> excluded = picked.isEmpty() ? List.of("") : new ArrayList<>(picked.keySet());
-			for (Object[] row : itemRepository.findDictionaryExpansionWords(weakest, excluded, DAILY_TARGET_COUNT, 0)) {
+			for (ExpansionWordRow row : getCachedExpansionWords(weakest, excluded, DAILY_TARGET_COUNT, 0)) {
 				if (picked.size() >= DAILY_TARGET_COUNT) {
 					break;
 				}
-				String text = asString(row[0]).trim().toLowerCase(Locale.ROOT);
+				String text = row.text().trim().toLowerCase(Locale.ROOT);
 				if (text.isBlank()) {
 					continue;
 				}
 				picked.putIfAbsent(text, new DailyWordCandidate(
-						text, wrapIpa(asString(row[2])), asString(row[3]), toLong(row[1]),
+						text, row.ipa(), row.meaningVi(), row.wordId(),
 						curatedLessonByText.get(text), "Luyện âm yếu /" + weakest + "/"));
 			}
 		}
@@ -691,6 +696,70 @@ public class PronunciationService {
 			return null;
 		}
 	}
+
+	private boolean hasCachedExpansion(String phoneme, List<String> excluded) {
+		String key = phoneme + "|" + String.join(",", excluded);
+		try {
+			Cache cache = cacheManager.getCache(CacheConstants.PRONUNCIATION_HAS_MORE);
+			Boolean cached = cache == null ? null : cache.get(key, Boolean.class);
+			if (cached != null) {
+				return cached;
+			}
+			boolean exists = !itemRepository.existsDictionaryExpansionWord(phoneme, excluded).isEmpty();
+			if (cache != null) {
+				cache.put(key, exists);
+			}
+			return exists;
+		} catch (RuntimeException ex) {
+			return !itemRepository.existsDictionaryExpansionWord(phoneme, excluded).isEmpty();
+		}
+	}
+
+	private List<ExpansionWordRow> getCachedExpansionWords(
+			String phoneme,
+			List<String> excluded,
+			int limit,
+			int offset
+	) {
+		String key = phoneme + "|" + offset + "|" + limit + "|" + String.join(",", excluded);
+		try {
+			Cache cache = cacheManager.getCache(CacheConstants.PRONUNCIATION_EXPANSION);
+			ExpansionWordRow[] cached = cache == null ? null : cache.get(key, ExpansionWordRow[].class);
+			if (cached != null) {
+				return List.of(cached);
+			}
+			ExpansionWordRow[] fresh = toExpansionRows(
+					itemRepository.findDictionaryExpansionWords(phoneme, excluded, limit, offset));
+			if (cache != null) {
+				cache.put(key, fresh);
+			}
+			return List.of(fresh);
+		} catch (RuntimeException ex) {
+			return List.of(toExpansionRows(
+					itemRepository.findDictionaryExpansionWords(phoneme, excluded, limit, offset)));
+		}
+	}
+
+	private ExpansionWordRow[] toExpansionRows(List<Object[]> rawRows) {
+		ExpansionWordRow[] rows = new ExpansionWordRow[rawRows.size()];
+		for (int i = 0; i < rawRows.size(); i++) {
+			Object[] row = rawRows.get(i);
+			rows[i] = new ExpansionWordRow(
+					asString(row[0]),
+					toLong(row[1]),
+					wrapIpa(asString(row[2])),
+					asString(row[3])
+			);
+		}
+		return rows;
+	}
+
+	public record ExpansionWordRow(
+			String text,
+			Long wordId,
+			String ipa,
+			String meaningVi
+	) implements Serializable {}
 
 	private static int clampPercent(int value) {
 		return Math.max(0, Math.min(100, value));
