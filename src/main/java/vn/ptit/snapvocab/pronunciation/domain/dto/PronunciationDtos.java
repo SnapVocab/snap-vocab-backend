@@ -49,6 +49,27 @@ public final class PronunciationDtos {
 			List<LessonItemDto> items
 	) {}
 
+	public record LessonSetsResponse(
+			Long lessonId,
+			String lessonCode,
+			String lessonTitle,
+			String unitTitle,
+			List<String> targetPhonemes,
+			String tipVi,
+			int completedSets,
+			int totalSets,
+			List<LessonSetDto> sets
+	) {}
+
+	public record LessonSetDto(
+			int setIndex,
+			boolean curated,
+			int totalItems,
+			int completedItems,
+			boolean passed,
+			List<String> previewWords
+	) {}
+
 	public record LessonItemDto(
 			Long itemId,
 			String text,
