@@ -48,7 +48,7 @@ public class LeaderboardService {
 			return new LeaderboardDTO.Row(e.rank(), p == null ? FALLBACK_NAME : displayName(p.getFirstName(), p.getLastName()),
 					p == null ? null : avatarUrlService.resolve(p.getAvatarKey()),
 					p == null ? null : avatarUrlService.resolve(p.getFrameKey()), e.score(), rankChange(baseline, e),
-					e.userId() == userId);
+					e.userId() == userId, p == null ? null : p.getLevel());
 		}).toList();
 
 		int index = eligible ? LeaderboardRanking.indexOf(entries, userId) : -1;

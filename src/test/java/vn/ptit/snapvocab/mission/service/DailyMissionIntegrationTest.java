@@ -118,6 +118,7 @@ import vn.ptit.snapvocab.vocab.repository.SchemaRepository;
 import vn.ptit.snapvocab.vocab.repository.TemplateRepository;
 import vn.ptit.snapvocab.vocab.repository.TopicRepository;
 import vn.ptit.snapvocab.vocab.service.TopicService;
+import vn.ptit.snapvocab.xp.service.LevelUpService;
 import vn.ptit.snapvocab.xp.service.XpService;
 
 /**
@@ -148,6 +149,9 @@ class DailyMissionIntegrationTest {
 	}
 
 	// addTopicItem uses none of the mappers; StorageService is only needed to build ShopMapper.
+	// Levels are empty in these tests; the level-up rewards have their own unit tests (LevelUpServiceTest).
+	@MockitoBean
+	LevelUpService levelUpService;
 	@MockitoBean
 	TopicMapper topicMapper;
 	@MockitoBean
