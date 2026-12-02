@@ -55,6 +55,7 @@ import vn.ptit.snapvocab.shop.repository.UserItemRepository;
 import vn.ptit.snapvocab.support.LocalMySqlJpaTest;
 import vn.ptit.snapvocab.xp.domain.ExperienceLog;
 import vn.ptit.snapvocab.xp.domain.XpSourceType;
+import vn.ptit.snapvocab.xp.service.LevelUpService;
 import vn.ptit.snapvocab.xp.service.XpService;
 import vn.ptit.snapvocab.mission.service.MissionTracker;
 import vn.ptit.snapvocab.progress.service.StreakFreezeService;
@@ -66,6 +67,9 @@ import vn.ptit.snapvocab.progress.service.StreakFreezeService;
 		StreakFreezeService.class, XpService.class, MissionTracker.class })
 class ShopIntegrationTest {
 
+	// Levels are empty in these tests; the level-up rewards have their own unit tests (LevelUpServiceTest).
+	@MockitoBean
+	LevelUpService levelUpService;
 	@MockitoBean
 	StorageService storageService;
 	@MockitoSpyBean

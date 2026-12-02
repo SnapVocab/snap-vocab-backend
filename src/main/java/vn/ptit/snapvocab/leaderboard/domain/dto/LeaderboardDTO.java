@@ -9,8 +9,9 @@ import java.util.List;
 public record LeaderboardDTO(LocalDate weekStart, LocalDate weekEnd, String timezone, Instant endsAt,
 		@JsonProperty("isFinal") boolean isFinal, Instant asOf, int participants, List<Row> entries, Me me) {
 
+	/** {@code level}: the learner's level by total XP (not this week's score); null when levels are not set up. */
 	public record Row(int rank, String displayName, String avatarUrl, String avatarFrameUrl, long score,
-			Integer rankChange, @JsonProperty("isMe") boolean isMe) {
+			Integer rankChange, @JsonProperty("isMe") boolean isMe, Integer level) {
 	}
 
 	public record Me(boolean eligible, Integer rank, long score, Integer rankChange, Long xpToNextRank,

@@ -20,6 +20,9 @@ spring:
 snapvocab:
   semantic-binding:
     fork-mode: REPORT
+  # Integration tests assert exact Coin balances; seeded levels would add level-up rewards to them.
+  levels:
+    seed-on-startup: false
 
 # Test-only placeholders so the full application context can be built locally (SnapvocabApplicationTests).
 # Not real credentials; the MinIO endpoint is local and unused by the JPA slice tests.
