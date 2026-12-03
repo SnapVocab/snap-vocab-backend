@@ -9,7 +9,12 @@ import jakarta.persistence.Table;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
 import lombok.Setter;
+import org.hibernate.annotations.ColumnDefault;
 
+/**
+ * A level milestone: reached once {@code users.exp >= required_exp}. The reward is paid once per learner on the way
+ * up (see LevelUpService); editing a row changes what later level-ups pay, never what was already paid.
+ */
 @Getter
 @Setter
 @NoArgsConstructor
@@ -29,4 +34,18 @@ public class Level {
 
 	@Column(length = 100)
 	private String title;
+
+	/** Coin paid on reaching this level. */
+	@ColumnDefault("0")
+	@Column(name = "reward_coin", nullable = false)
+	private Integer rewardCoin = 0;
+
+	/** Optional Shop item ({@code shop_items.code}) granted on reaching this level. */
+	@Column(name = "reward_item_code", length = 64)
+	private String rewardItemCode;
+
+	/** Coin paid instead of the item when it cannot be granted (a frame already owned, a booster at its cap). */
+	@ColumnDefault("0")
+	@Column(name = "reward_item_fallback_coin", nullable = false)
+	private Integer rewardItemFallbackCoin = 0;
 }

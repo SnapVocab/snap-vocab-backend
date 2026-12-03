@@ -1028,14 +1028,7 @@ public class TopicService {
 	 * it saves as before.
 	 */
 	void rejectDuplicateWord(Topic topic, TopicItem newItem) {
-		if (topic.getActiveTemplate() == null) {
-			return;
-		}
-		Set<Long> targetAttributeIds = templateFieldRepository.findByTemplateId(topic.getActiveTemplate().getId())
-				.stream()
-				.filter(field -> field.getSemanticRole() == SemanticRole.TARGET_WORD && field.getSchemaAttribute() != null)
-				.map(field -> field.getSchemaAttribute().getId())
-				.collect(Collectors.toSet());
+		Set<Long> targetAttributeIds = targetWordAttributeIds(topic);
 		if (targetAttributeIds.isEmpty()) {
 			return;
 		}
@@ -1045,15 +1038,45 @@ public class TopicService {
 				.map(value -> normalizeWord(value.getValue()))
 				.filter(word -> !word.isEmpty())
 				.collect(Collectors.toSet());
-		if (newWords.isEmpty()) {
-			return;
-		}
-		boolean duplicate = topicItemAttributeValueRepository.findItemValues(List.of(topic.getId()), targetAttributeIds)
-				.stream()
-				.anyMatch(row -> newWords.contains(normalizeWord(row.value())));
-		if (duplicate) {
+		if (holdsAnyWord(topic, targetAttributeIds, newWords)) {
 			throw new ResourceAlreadyExistException(WORD_ALREADY_IN_TOPIC);
 		}
+	}
+
+	/**
+	 * AF-07.1 asked before saving, so the app can say "already in this topic" when the word is picked instead of after
+	 * the whole card is filled in. Same rule as {@link #rejectDuplicateWord}: false when the topic cannot tell.
+	 */
+	public boolean containsWord(Long topicId, String word) {
+		Topic topic = readableTopic(topicId);
+		ensureVisible(topic);
+		return topicHoldsWord(topic, word);
+	}
+
+	boolean topicHoldsWord(Topic topic, String word) {
+		String normalized = normalizeWord(word);
+		return !normalized.isEmpty() && holdsAnyWord(topic, targetWordAttributeIds(topic), Set.of(normalized));
+	}
+
+	/** The schema attributes the topic's active template binds to TARGET_WORD; empty when it has none. */
+	private Set<Long> targetWordAttributeIds(Topic topic) {
+		if (topic.getActiveTemplate() == null) {
+			return Set.of();
+		}
+		return templateFieldRepository.findByTemplateId(topic.getActiveTemplate().getId())
+				.stream()
+				.filter(field -> field.getSemanticRole() == SemanticRole.TARGET_WORD && field.getSchemaAttribute() != null)
+				.map(field -> field.getSchemaAttribute().getId())
+				.collect(Collectors.toSet());
+	}
+
+	private boolean holdsAnyWord(Topic topic, Set<Long> targetAttributeIds, Set<String> normalizedWords) {
+		if (targetAttributeIds.isEmpty() || normalizedWords.isEmpty()) {
+			return false;
+		}
+		return topicItemAttributeValueRepository.findItemValues(List.of(topic.getId()), targetAttributeIds)
+				.stream()
+				.anyMatch(row -> normalizedWords.contains(normalizeWord(row.value())));
 	}
 
 	private static String normalizeWord(String value) {
