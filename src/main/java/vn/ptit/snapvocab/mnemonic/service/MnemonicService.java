@@ -12,10 +12,9 @@ import java.util.Optional;
 import java.util.function.Function;
 import java.util.stream.Collectors;
 import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
 import org.redisson.api.RAtomicLong;
 import org.redisson.api.RedissonClient;
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.stereotype.Service;
@@ -41,6 +40,7 @@ import vn.ptit.snapvocab.vocab.domain.enumeration.CardState;
  */
 @Service
 @RequiredArgsConstructor
+@Slf4j
 public class MnemonicService {
 
 	/** "Quên" at least this many times makes a word a leech (product decision 2026-11-26). */
@@ -50,7 +50,6 @@ public class MnemonicService {
 	static final int MAX_LEECH_LIST_SIZE = 200;
 	private static final int GENERATION_ATTEMPTS = 2;
 	private static final ZoneId STUDY_ZONE = ZoneId.of("Asia/Ho_Chi_Minh");
-	private static final Logger LOG = LoggerFactory.getLogger(MnemonicService.class);
 
 	static final String SYSTEM_PROMPT = """
 			Bạn là trợ lý giúp người Việt nhớ từ vựng tiếng Anh mà họ hay quên.
@@ -125,7 +124,7 @@ public class MnemonicService {
 		catch (RuntimeException ex) {
 			// Not the learner's fault: give the generation back.
 			used.decrementAndGet();
-			LOG.warn("Mnemonic generation failed for user {} item {}: {}", userId, topicItemId, ex.getMessage());
+			log.warn("Mnemonic generation failed for user {} item {}: {}", userId, topicItemId, ex.getMessage());
 			throw new MnemonicException(MnemonicErrorCode.AI_UNAVAILABLE, ex.getMessage(), null, ex);
 		}
 
@@ -142,7 +141,7 @@ public class MnemonicService {
 		mnemonic.setProviderName(generation.providerName());
 		mnemonic.setModelName(generation.modelName());
 		WordMnemonic saved = mnemonicRepository.saveAndFlush(mnemonic);
-		LOG.info("Mnemonic for user {} item {} via {} / {}", userId, topicItemId, generation.providerName(),
+		log.info("Mnemonic for user {} item {} via {} / {}", userId, topicItemId, generation.providerName(),
 				generation.modelName());
 		return new MnemonicResultDTO(MnemonicDTO.of(saved), dailyLimit, remaining(afterThis));
 	}
@@ -159,7 +158,7 @@ public class MnemonicService {
 			}
 			catch (RuntimeException ex) {
 				last = ex;
-				LOG.info("Mnemonic attempt {} failed: {}", attempt, ex.getMessage());
+				log.info("Mnemonic attempt {} failed: {}", attempt, ex.getMessage());
 			}
 		}
 		throw last;

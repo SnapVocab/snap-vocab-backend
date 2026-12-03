@@ -20,8 +20,7 @@ import java.util.Set;
 import java.util.function.Supplier;
 import java.util.stream.Collectors;
 import lombok.RequiredArgsConstructor;
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.cache.annotation.CacheEvict;
 import org.springframework.cache.annotation.Cacheable;
 import org.springframework.cache.annotation.Caching;
@@ -106,6 +105,7 @@ import vn.ptit.snapvocab.vocab.repository.TopicRepository;
 @Service
 @RequiredArgsConstructor
 @Transactional(readOnly = true)
+@Slf4j
 public class TopicService {
 
 	private final TopicItemRepository topicItemRepository;
@@ -129,7 +129,6 @@ public class TopicService {
 	private final ProgressService progressService;
 	private final AdminAuditService audit;
 	private final ObjectMapper objectMapper;
-	private final Logger LOG = LoggerFactory.getLogger(TopicService.class);
 
 	private static final List<String> TOPIC_CREATE_FIELDS = List.of("name", "translation", "description", "schema",
 			"template");
@@ -156,11 +155,11 @@ public class TopicService {
 	@Cacheable(cacheNames = "topic-items", key = "#topicId + ':page:' + #pageable.pageNumber + ':size:' + #pageable.pageSize")
 	public PaginationObject<List<TopicItemData>> getTopicItems(Long topicId, Pageable pageable) {
 		this.validateTopicAccess(topicId);
-		LOG.info("Fetching topic items for topic ID: {}", topicId);
+		log.info("Fetching topic items for topic ID: {}", topicId);
 
 		// Step 1: Query paginated IDs for the target topic
 		Page<Long> topicItemIds = this.topicItemRepository.findIdsByTopicId(topicId, pageable);
-		LOG.info("Found {} topic items for topic ID: {}", topicItemIds.getContent().size(), topicId);
+		log.info("Found {} topic items for topic ID: {}", topicItemIds.getContent().size(), topicId);
 
 		Meta meta = Meta.builder()
 				.pages((long) topicItemIds.getTotalPages())
@@ -329,7 +328,7 @@ public class TopicService {
 	@Cacheable(cacheNames = "topic-schema", key = "#topicId")
 	public TopicSchemaDTO getTopicSchema(Long topicId) {
 		readableTopic(topicId); // not ensureVisible: reviews of a hidden topic's cards still draw with this schema
-		LOG.info("Fetching topic schema for topic ID: {}", topicId);
+		log.info("Fetching topic schema for topic ID: {}", topicId);
 		Topic topic = this.topicRepository.findById(topicId)
 				.orElse(null);
 
@@ -592,7 +591,7 @@ public class TopicService {
 	@CacheEvict(cacheNames = "topic-schema", key = "#topicId")
 	public TopicSchemaDTO createTopicSchema(Long topicId,
 			CreateTopicSchemaDTO createTopicSchemaDTO) {
-		LOG.info("Creating schema for topicId: {}", topicId);
+		log.info("Creating schema for topicId: {}", topicId);
 
 		Topic topic = this.topicRepository.findById(topicId)
 				.orElseThrow(() -> new ResourceNotFoundException("Topic not found with id: " + topicId));
@@ -633,7 +632,7 @@ public class TopicService {
 	@Transactional
 	@CacheEvict(cacheNames = "topic-schema", key = "#topicId")
 	public TopicSchemaDTO assignSchemaToTopic(Long topicId, Long schemaId) {
-		LOG.info("Assigning schemaId {} to topicId {}", schemaId, topicId);
+		log.info("Assigning schemaId {} to topicId {}", schemaId, topicId);
 
 		Topic topic = this.topicRepository.findById(topicId)
 				.orElseThrow(() -> new ResourceNotFoundException("Topic not found with id: " + topicId));
@@ -656,7 +655,7 @@ public class TopicService {
 	@Transactional
 	@CacheEvict(cacheNames = "topic-schema", key = "#topicId")
 	public TopicSchemaDTO forkTopicSchema(Long topicId) {
-		LOG.info("Forking schema for topicId: {}", topicId);
+		log.info("Forking schema for topicId: {}", topicId);
 
 		Topic topic = this.topicRepository.findById(topicId)
 				.orElseThrow(() -> new ResourceNotFoundException("Topic not found with id: " + topicId));
@@ -670,7 +669,7 @@ public class TopicService {
 		long usageCount = this.topicRepository.countBySchemaId(originalSchema.getId());
 
 		if (usageCount <= 1) {
-			LOG.info("Schema {} is already dedicated to topicId {}, no fork needed",
+			log.info("Schema {} is already dedicated to topicId {}, no fork needed",
 					originalSchema.getId(), topicId);
 			return getTopicSchema(topicId);
 		}
@@ -813,7 +812,7 @@ public class TopicService {
 			}
 		}
 
-		LOG.info("Successfully forked schema {} to {} for topicId {}", originalSchema.getId(),
+		log.info("Successfully forked schema {} to {} for topicId {}", originalSchema.getId(),
 				savedForkedSchema.getId(), topicId);
 		return getTopicSchema(topicId);
 	}
@@ -821,7 +820,7 @@ public class TopicService {
 	@Transactional
 	@Caching(evict = {@CacheEvict(cacheNames = "topic-tree", allEntries = true)})
 	public TopicDTO setActiveTemplate(Long topicId, Long templateId) {
-		LOG.info("Setting active template {} for topicId {}", templateId, topicId);
+		log.info("Setting active template {} for topicId {}", templateId, topicId);
 
 		Topic topic = this.topicRepository.findById(topicId)
 				.orElseThrow(() -> new ResourceNotFoundException("Topic not found with id: " + topicId));
@@ -1104,7 +1103,7 @@ public class TopicService {
 				.filter(s -> s.getStatus() == ScanStatus.DONE)
 				.orElse(null);
 		if (scan == null) {
-			LOG.warn("Ignored scanRequestId={} for topic {}", scanRequestId, topic.getId());
+			log.warn("Ignored scanRequestId={} for topic {}", scanRequestId, topic.getId());
 		}
 		return scan;
 	}

@@ -11,8 +11,7 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 import lombok.RequiredArgsConstructor;
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.security.access.AccessDeniedException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -49,6 +48,7 @@ import vn.ptit.snapvocab.common.exception.ResourceNotFoundException;
 @Service
 @RequiredArgsConstructor
 @Transactional(readOnly = true)
+@Slf4j
 public class SchemaService {
 
 	private final SchemaRepository schemaRepository;
@@ -61,11 +61,10 @@ public class SchemaService {
 	private final UserRepository userRepository;
 	private final SchemaMapper schemaMapper;
 	private final TemplateMapper templateMapper;
-	private final Logger LOG = LoggerFactory.getLogger(SchemaService.class);
 
 	@Transactional
 	public SchemaDTO createSchema(CreateSchemaDTO createSchemaDTO, Long userId) {
-		LOG.info("Creating new independent schema: {} for userId: {}", createSchemaDTO.getName(), userId);
+		log.info("Creating new independent schema: {} for userId: {}", createSchemaDTO.getName(), userId);
 
 		Schema schema = this.schemaMapper.toEntity(createSchemaDTO);
 		if (userId != null) {
@@ -84,7 +83,7 @@ public class SchemaService {
 	}
 
 	public SchemaDTO getSchemaById(Long schemaId, Long userId) {
-		LOG.info("Fetching schema by id: {} for userId: {}", schemaId, userId);
+		log.info("Fetching schema by id: {} for userId: {}", schemaId, userId);
 		Schema schema = this.schemaRepository.findById(schemaId)
 				.orElseThrow(() -> new ResourceNotFoundException("Schema not found with id: " + schemaId));
 
@@ -99,7 +98,7 @@ public class SchemaService {
 	}
 
 	public List<SchemaDTO> getAllSchemas(Long userId) {
-		LOG.info("Fetching accessible schemas for userId: {}", userId);
+		log.info("Fetching accessible schemas for userId: {}", userId);
 		boolean isAdmin = SecurityUtils.hasCurrentUserThisAuthority(AuthoritiesConstants.ADMIN);
 		List<Schema> schemas;
 		if (isAdmin) {
@@ -124,7 +123,7 @@ public class SchemaService {
 
 	@Transactional
 	public SchemaDTO updateSchema(Long schemaId, CreateSchemaDTO createSchemaDTO, Long userId) {
-		LOG.info("Updating schema with id: {} by userId: {}", schemaId, userId);
+		log.info("Updating schema with id: {} by userId: {}", schemaId, userId);
 		Schema schema = this.schemaRepository.findById(schemaId)
 				.orElseThrow(() -> new ResourceNotFoundException("Schema not found with id: " + schemaId));
 
@@ -177,7 +176,7 @@ public class SchemaService {
 
 	@Transactional
 	public void deleteSchema(Long schemaId, Long userId) {
-		LOG.info("Deleting schema with id: {} by userId: {}", schemaId, userId);
+		log.info("Deleting schema with id: {} by userId: {}", schemaId, userId);
 		Schema schema = this.schemaRepository.findById(schemaId)
 				.orElseThrow(() -> new ResourceNotFoundException("Schema not found with id: " + schemaId));
 
@@ -216,7 +215,7 @@ public class SchemaService {
 
 	@Transactional
 	public TemplateDTO createTemplate(Long schemaId, CreateTemplateDTO dto, Long userId) {
-		LOG.info("Creating new template '{}' on schema {} for userId {}", dto.getName(), schemaId, userId);
+		log.info("Creating new template '{}' on schema {} for userId {}", dto.getName(), schemaId, userId);
 		if (userId == null) {
 			throw new AccessDeniedException("Authentication required to create a template");
 		}
@@ -278,7 +277,7 @@ public class SchemaService {
 		}
 
 		Template saved = this.templateRepository.save(template);
-		LOG.info("Created template {} on schema {} for userId {}", saved.getId(), targetSchema.getId(), userId);
+		log.info("Created template {} on schema {} for userId {}", saved.getId(), targetSchema.getId(), userId);
 		return this.templateMapper.toDto(saved);
 	}
 
@@ -305,7 +304,7 @@ public class SchemaService {
 		Template saved = this.templateRepository.saveAndFlush(template);
 		// Moves it to the top of "Mẫu thẻ của tôi" even when only its fields changed.
 		this.templateRepository.touch(saved.getId(), Instant.now());
-		LOG.info("Updated template {} on schema {} for userId {}", saved.getId(), schema.getId(), userId);
+		log.info("Updated template {} on schema {} for userId {}", saved.getId(), schema.getId(), userId);
 		return this.templateMapper.toDto(saved);
 	}
 
@@ -317,7 +316,7 @@ public class SchemaService {
 			throw new ResourceAlreadyExistException(TEMPLATE_IN_USE);
 		}
 		this.templateRepository.delete(template);
-		LOG.info("Deleted template {} for userId {}", templateId, userId);
+		log.info("Deleted template {} for userId {}", templateId, userId);
 	}
 
 	/**

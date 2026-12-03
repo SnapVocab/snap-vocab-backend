@@ -13,10 +13,13 @@ import vn.ptit.snapvocab.user.domain.User;
 @Repository
 public interface UserRepository extends JpaRepository<User, Long> {
 
+	// Rely on MariaDB/MySQL case-insensitive (_ci) collation so queries seek the unique `email` B-Tree index instead of scanning with LOWER(email).
 	@EntityGraph(attributePaths = "authorities")
-	Optional<User> findOneWithAuthoritiesByEmailIgnoreCase(String email);
+	@Query("SELECT u FROM User u WHERE u.email = :email")
+	Optional<User> findOneWithAuthoritiesByEmailIgnoreCase(@Param("email") String email);
 
-	Optional<User> findOneByEmailIgnoreCase(String email);
+	@Query("SELECT u FROM User u WHERE u.email = :email")
+	Optional<User> findOneByEmailIgnoreCase(@Param("email") String email);
 
 	boolean existsByEmail(String email);
 

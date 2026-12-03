@@ -3,8 +3,7 @@ package vn.ptit.snapvocab.vocab.service;
 import java.util.ArrayList;
 import java.util.Optional;
 import lombok.RequiredArgsConstructor;
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.cache.annotation.CacheEvict;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -30,6 +29,7 @@ import vn.ptit.snapvocab.vocab.repository.TopicRepository;
  */
 @Service
 @RequiredArgsConstructor
+@Slf4j
 public class DefaultTopicService {
 
 	/** Accounts that got their default topic before sign-up created "Bộ từ của tôi" keep using this collection. */
@@ -37,8 +37,6 @@ public class DefaultTopicService {
 	static final String TOPIC_NAME = "New words";
 	static final String TOPIC_TRANSLATION = "Từ mới";
 	static final String DEFAULT_SCHEMA_CODE = "DEFAULT_ENGLISH";
-
-	private final Logger LOG = LoggerFactory.getLogger(DefaultTopicService.class);
 
 	private final UserRepository userRepository;
 	private final CollectionRepository collectionRepository;
@@ -92,7 +90,7 @@ public class DefaultTopicService {
 
 		user.setDefaultTopicId(topic.getId());
 		userRepository.save(user);
-		LOG.info("Created default topic {} in collection {} for userId {}", topic.getId(), collection.getId(), userId);
+		log.info("Created default topic {} in collection {} for userId {}", topic.getId(), collection.getId(), userId);
 		return toDto(topic);
 	}
 

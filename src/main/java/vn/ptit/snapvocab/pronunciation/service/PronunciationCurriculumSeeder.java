@@ -5,8 +5,7 @@ import java.io.IOException;
 import java.io.InputStream;
 import java.util.List;
 import lombok.RequiredArgsConstructor;
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.boot.ApplicationArguments;
 import org.springframework.boot.ApplicationRunner;
 import org.springframework.core.io.ClassPathResource;
@@ -26,9 +25,8 @@ import vn.ptit.snapvocab.pronunciation.repository.PronunciationUnitRepository;
  */
 @Component
 @RequiredArgsConstructor
+@Slf4j
 public class PronunciationCurriculumSeeder implements ApplicationRunner {
-
-	private static final Logger LOG = LoggerFactory.getLogger(PronunciationCurriculumSeeder.class);
 
 	private final PronunciationUnitRepository unitRepository;
 	private final PronunciationLessonRepository lessonRepository;
@@ -40,7 +38,7 @@ public class PronunciationCurriculumSeeder implements ApplicationRunner {
 	public void run(ApplicationArguments args) {
 		ClassPathResource resource = new ClassPathResource("pronunciation-curriculum.json");
 		if (!resource.exists()) {
-			LOG.warn("pronunciation-curriculum.json not found on classpath; skipping pronunciation seed.");
+			log.warn("pronunciation-curriculum.json not found on classpath; skipping pronunciation seed.");
 			return;
 		}
 		SeedRoot root;
@@ -119,7 +117,7 @@ public class PronunciationCurriculumSeeder implements ApplicationRunner {
 		}
 
 		if (unitsInserted > 0 || lessonsInserted > 0 || itemsInserted > 0) {
-			LOG.info("Pronunciation curriculum seeded: {} units, {} lessons, {} items.",
+			log.info("Pronunciation curriculum seeded: {} units, {} lessons, {} items.",
 					unitsInserted, lessonsInserted, itemsInserted);
 		}
 	}

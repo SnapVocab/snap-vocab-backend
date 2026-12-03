@@ -16,8 +16,7 @@ import com.webauthn4j.verifier.exception.VerificationException;
 import java.time.Instant;
 import java.util.List;
 import lombok.RequiredArgsConstructor;
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import vn.ptit.snapvocab.common.exception.BadRequestAlertException;
@@ -39,9 +38,8 @@ import vn.ptit.snapvocab.webauthn.service.WebAuthnChallengeService.LoginChalleng
 
 @Service
 @RequiredArgsConstructor
+@Slf4j
 public class WebAuthnAuthenticationService {
-
-	private static final Logger LOG = LoggerFactory.getLogger(WebAuthnAuthenticationService.class);
 
 	private final UserRepository userRepository;
 	private final WebAuthnCredentialRepository credentialRepository;
@@ -162,7 +160,7 @@ public class WebAuthnAuthenticationService {
 		try {
 			return webAuthnManager.verify(authRequest, authParams);
 		} catch (DataConversionException | VerificationException e) {
-			LOG.warn("WebAuthn login verification failed for userId={}: {}", user.getId(), e.getMessage());
+			log.warn("WebAuthn login verification failed for userId={}: {}", user.getId(), e.getMessage());
 			securityAuditLogger.failure("WEBAUTHN_LOGIN", user.getEmail(), "INVALID_ASSERTION");
 			throw new BadRequestAlertException("Invalid WebAuthn login assertion: " + e.getMessage());
 		}

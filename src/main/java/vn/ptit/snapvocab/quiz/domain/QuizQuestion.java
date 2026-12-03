@@ -9,6 +9,7 @@ import jakarta.persistence.FetchType;
 import jakarta.persistence.GeneratedValue;
 import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
+import jakarta.persistence.Index;
 import jakarta.persistence.JoinColumn;
 import jakarta.persistence.ManyToOne;
 import jakarta.persistence.OneToMany;
@@ -29,6 +30,8 @@ import vn.ptit.snapvocab.quiz.domain.enumeration.QuizOutcome;
 @Table(name = "quiz_questions", uniqueConstraints = {
 		@UniqueConstraint(name = "uk_quiz_question_position", columnNames = { "quiz_id", "position" }),
 		@UniqueConstraint(name = "uk_quiz_question_left_key", columnNames = { "quiz_id", "left_key" })
+}, indexes = {
+		@Index(name = "idx_quiz_questions_topic_item", columnList = "topic_item_id, outcome, quiz_id")
 })
 @Getter
 @Setter

@@ -5,17 +5,15 @@ import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
 import java.util.HexFormat;
 import java.util.Locale;
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Component;
 
+@Slf4j(topic = "SECURITY_AUDIT")
 @Component
 public class SecurityAuditLogger {
 
-	private static final Logger AUDIT_LOG = LoggerFactory.getLogger("SECURITY_AUDIT");
-
 	public void success(String event, Long userId) {
-		AUDIT_LOG.atInfo()
+		log.atInfo()
 				.addKeyValue("event", event)
 				.addKeyValue("outcome", "SUCCESS")
 				.addKeyValue("userId", userId)
@@ -23,7 +21,7 @@ public class SecurityAuditLogger {
 	}
 
 	public void failure(String event, String subject, String reason) {
-		AUDIT_LOG.atWarn()
+		log.atWarn()
 				.addKeyValue("event", event)
 				.addKeyValue("outcome", "FAILURE")
 				.addKeyValue("subjectHash", hashSubject(subject))
@@ -32,7 +30,7 @@ public class SecurityAuditLogger {
 	}
 
 	public void unauthorizedAccess(String method, String path, String remoteAddress) {
-		AUDIT_LOG.atWarn()
+		log.atWarn()
 				.addKeyValue("event", "UNAUTHORIZED_ACCESS")
 				.addKeyValue("outcome", "FAILURE")
 				.addKeyValue("method", method)

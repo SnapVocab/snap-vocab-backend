@@ -25,7 +25,8 @@ import vn.ptit.snapvocab.user.domain.User;
 		indexes = {
 				@Index(name = "idx_upa_user_created", columnList = "user_id, created_at"),
 				@Index(name = "idx_upa_user_item", columnList = "user_id, lesson_item_id"),
-				@Index(name = "idx_upa_user_word", columnList = "user_id, word_id")
+				@Index(name = "idx_upa_user_word", columnList = "user_id, word_id"),
+				@Index(name = "idx_upa_user_score", columnList = "user_id, accuracy_score")
 		}
 )
 @Getter

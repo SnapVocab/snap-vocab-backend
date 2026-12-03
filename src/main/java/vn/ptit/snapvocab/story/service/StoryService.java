@@ -18,11 +18,10 @@ import java.util.Set;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
 import vn.ptit.snapvocab.common.exception.ResourceNotFoundException;
 import vn.ptit.snapvocab.security.AuthoritiesConstants;
 import vn.ptit.snapvocab.security.SecurityUtils;
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.stereotype.Service;
@@ -51,9 +50,9 @@ import vn.ptit.snapvocab.vocab.repository.TopicRepository;
 
 @Service
 @RequiredArgsConstructor
+@Slf4j
 public class StoryService {
 
-	private static final Logger LOG = LoggerFactory.getLogger(StoryService.class);
 	private static final Pattern BLANK_PATTERN = Pattern.compile("\\[\\[([^\\[\\]]+)\\]\\]");
 	private static final Pattern BOLD_MARKER_PATTERN = Pattern.compile("\\*\\*([^*\\[\\]\\n]{1,50})\\*\\*");
 	private static final int DEFAULT_TOPIC_AUTO_PICK = 6;
@@ -591,10 +590,10 @@ public class StoryService {
 
 			return new ParsedStory(title, targetWords, sentences, blankCounter);
 		} catch (RuntimeException ex) {
-			LOG.warn("Failed to parse LLM story JSON: {}", ex.getMessage());
+			log.warn("Failed to parse LLM story JSON: {}", ex.getMessage());
 			throw ex;
 		} catch (Exception ex) {
-			LOG.warn("Malformed LLM story JSON: {}", ex.getMessage());
+			log.warn("Malformed LLM story JSON: {}", ex.getMessage());
 			throw new IllegalStateException("AI returned malformed story format: " + ex.getMessage(), ex);
 		}
 	}
@@ -688,7 +687,7 @@ public class StoryService {
 		try {
 			return objectMapper.readValue(json, typeRef);
 		} catch (Exception ex) {
-			LOG.warn("Failed to deserialize story JSON: {}", ex.getMessage());
+			log.warn("Failed to deserialize story JSON: {}", ex.getMessage());
 			return Collections.emptyList();
 		}
 	}

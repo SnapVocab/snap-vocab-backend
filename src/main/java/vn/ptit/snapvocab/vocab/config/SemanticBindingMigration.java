@@ -8,8 +8,8 @@ import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
+
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Transactional;
@@ -50,9 +50,8 @@ import vn.ptit.snapvocab.vocab.repository.TemplateRepository;
  * change and writes nothing.
  */
 @Component
+@Slf4j
 public class SemanticBindingMigration {
-
-	private static final Logger LOG = LoggerFactory.getLogger(SemanticBindingMigration.class);
 
 	static final String DEFAULT_SCHEMA_CODE = "DEFAULT_ENGLISH";
 	static final Set<String> SYSTEM_TEMPLATE_CODES = Set.of("STANDARD", "LISTENING", "REVERSE");
@@ -98,7 +97,7 @@ public class SemanticBindingMigration {
 		List<Entry> report = new ArrayList<>();
 		Optional<Schema> defaultSchema = schemaRepository.findByCode(DEFAULT_SCHEMA_CODE);
 		if (defaultSchema.isEmpty()) {
-			LOG.warn("Semantic binding migration skipped: schema {} not found", DEFAULT_SCHEMA_CODE);
+			log.warn("Semantic binding migration skipped: schema {} not found", DEFAULT_SCHEMA_CODE);
 			return report;
 		}
 
@@ -121,7 +120,7 @@ public class SemanticBindingMigration {
 		}
 
 		for (Entry e : report) {
-			LOG.info("Semantic binding migration [{}] schema={} default={} eligible={} added={} planned={} {}",
+			log.info("Semantic binding migration [{}] schema={} default={} eligible={} added={} planned={} {}",
 					mode, e.schemaId(), e.defaultSchema(), e.eligible(), e.bindingsAdded(),
 					e.bindingsPlanned(), e.reason() == null ? "" : "reason=" + e.reason());
 		}
