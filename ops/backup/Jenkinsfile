@@ -1,0 +1,168 @@
+pipeline {
+    agent { label 'spring' }
+
+    options {
+        skipDefaultCheckout(true)
+        disableConcurrentBuilds()
+        timeout(time: 70, unit: 'MINUTES')
+        buildDiscarder(logRotator(numToKeepStr: '30'))
+    }
+
+    triggers { cron('TZ=Asia/Ho_Chi_Minh\n0 7 * * *') }
+
+    stages {
+        stage('Prepare backup') {
+            steps {
+                script {
+                    env.BACKUP_TIMESTAMP = sh(script: 'date -u +%Y-%m-%dT%H-%M-%SZ',
+                        returnStdout: true).trim()
+                    env.BACKUP_DIR = "/var/backups/snapvocab/${env.BACKUP_TIMESTAMP}"
+                }
+                withCredentials([
+                    sshUserPrivateKey(credentialsId: 'oracle-db-backup-ssh',
+                        keyFileVariable: 'SSH_KEY', usernameVariable: 'SSH_USER'),
+                    string(credentialsId: 'oracle-db-backup-known-hosts',
+                        variable: 'ORACLE_KNOWN_HOSTS')
+                ]) {
+                    sh '''
+                        set -eu
+                        set +x
+                        known_hosts=$(mktemp)
+                        trap 'rm -f "$known_hosts"' EXIT
+                        chmod 600 "$known_hosts"
+                        printf '%s\\n' "$ORACLE_KNOWN_HOSTS" > "$known_hosts"
+
+                        ssh -i "$SSH_KEY" -l "$SSH_USER" \
+                          -o BatchMode=yes -o IdentitiesOnly=yes \
+                          -o StrictHostKeyChecking=yes \
+                          -o UserKnownHostsFile="$known_hosts" \
+                          -o ConnectTimeout=15 \
+                          -o ServerAliveInterval=30 -o ServerAliveCountMax=3 \
+                          140.245.123.111 \
+                          'sudo -n timeout --signal=TERM --kill-after=30s 3600 bash -se --' \
+                          "$BACKUP_DIR" "$BACKUP_TIMESTAMP" <<'REMOTE_BACKUP'
+                        set -Eeuo pipefail
+                        set +x
+                        umask 077
+                        folder=$1
+                        timestamp=$2
+                        trap 'result=$?; if [ "$result" -ne 0 ]; then echo "Backup step failed; local files retained in $folder"; fi' EXIT
+
+                        command -v mariadb-dump gzip flock jq docker >/dev/null
+                        test -x /usr/local/bin/mc
+                        mkdir -p /var/backups/snapvocab
+                        mkdir -m 700 "$folder"
+                        echo "Backup folder: $folder"
+                        REMOTE_BACKUP
+                        '''.stripIndent()
+                }
+            }
+        }
+
+        stage('Dump MariaDB and compress') {
+            steps {
+                withCredentials([
+                    sshUserPrivateKey(credentialsId: 'oracle-db-backup-ssh',
+                        keyFileVariable: 'SSH_KEY', usernameVariable: 'SSH_USER'),
+                    string(credentialsId: 'oracle-db-backup-known-hosts',
+                        variable: 'ORACLE_KNOWN_HOSTS')
+                ]) {
+                    sh '''
+                        set -eu
+                        set +x
+                        known_hosts=$(mktemp)
+                        trap 'rm -f "$known_hosts"' EXIT
+                        chmod 600 "$known_hosts"
+                        printf '%s\\n' "$ORACLE_KNOWN_HOSTS" > "$known_hosts"
+
+                        ssh -i "$SSH_KEY" -l "$SSH_USER" \
+                          -o BatchMode=yes -o IdentitiesOnly=yes \
+                          -o StrictHostKeyChecking=yes \
+                          -o UserKnownHostsFile="$known_hosts" \
+                          -o ConnectTimeout=15 \
+                          -o ServerAliveInterval=30 -o ServerAliveCountMax=3 \
+                          140.245.123.111 \
+                          'sudo -n timeout --signal=TERM --kill-after=30s 3600 bash -se --' \
+                          "$BACKUP_DIR" "$BACKUP_TIMESTAMP" <<'REMOTE_BACKUP'
+                        set -Eeuo pipefail
+                        set +x
+                        umask 077
+                        folder=$1
+                        timestamp=$2
+                        trap 'result=$?; if [ "$result" -ne 0 ]; then echo "Backup step failed; local files retained in $folder"; fi' EXIT
+
+                        # Share the manual backup's lock while dumping the database.
+                        exec 9>/var/backups/snapvocab/.backup.lock
+                        flock -n 9 || { echo 'Another database dump is running.'; exit 1; }
+                        mariadb-dump --protocol=SOCKET --user=root \\
+                          --single-transaction --quick --routines --events --triggers \\
+                          --hex-blob --default-character-set=utf8mb4 --databases snapvocab \\
+                          2>"$folder/dump.stderr" | gzip >"$folder/snapvocab.sql.gz.partial"
+                        mv "$folder/snapvocab.sql.gz.partial" "$folder/snapvocab.sql.gz"
+                        echo 'MariaDB dump and gzip completed.'
+                        REMOTE_BACKUP
+                        '''.stripIndent()
+                }
+            }
+        }
+
+        stage('Upload to MinIO') {
+            steps {
+                withCredentials([
+                    sshUserPrivateKey(credentialsId: 'oracle-db-backup-ssh',
+                        keyFileVariable: 'SSH_KEY', usernameVariable: 'SSH_USER'),
+                    string(credentialsId: 'oracle-db-backup-known-hosts',
+                        variable: 'ORACLE_KNOWN_HOSTS')
+                ]) {
+                    sh '''
+                        set -eu
+                        set +x
+                        known_hosts=$(mktemp)
+                        trap 'rm -f "$known_hosts"' EXIT
+                        chmod 600 "$known_hosts"
+                        printf '%s\\n' "$ORACLE_KNOWN_HOSTS" > "$known_hosts"
+
+                        ssh -i "$SSH_KEY" -l "$SSH_USER" \
+                          -o BatchMode=yes -o IdentitiesOnly=yes \
+                          -o StrictHostKeyChecking=yes \
+                          -o UserKnownHostsFile="$known_hosts" \
+                          -o ConnectTimeout=15 \
+                          -o ServerAliveInterval=30 -o ServerAliveCountMax=3 \
+                          140.245.123.111 \
+                          'sudo -n timeout --signal=TERM --kill-after=30s 3600 bash -se --' \
+                          "$BACKUP_DIR" "$BACKUP_TIMESTAMP" <<'REMOTE_BACKUP'
+                        set -Eeuo pipefail
+                        set +x
+                        umask 077
+                        folder=$1
+                        timestamp=$2
+                        trap 'result=$?; if [ "$result" -ne 0 ]; then echo "Backup step failed; local files retained in $folder"; fi' EXIT
+
+                        # Read MinIO credentials locally on Oracle; never log their values.
+                        minio_env=$(docker inspect --format '{{json .Config.Env}}' minio)
+                        minio_user=$(printf '%s' "$minio_env" | jq -er \\
+                          '.[] | select(startswith("MINIO_ROOT_USER=")) | ltrimstr("MINIO_ROOT_USER=") | @uri')
+                        minio_password=$(printf '%s' "$minio_env" | jq -er \\
+                          '.[] | select(startswith("MINIO_ROOT_PASSWORD=")) | ltrimstr("MINIO_ROOT_PASSWORD=") | @uri')
+                        MC_HOST_backup="http://$minio_user:$minio_password@127.0.0.1:9000"
+                        unset minio_env minio_user minio_password
+                        export MC_HOST_backup
+                        destination="backup/snapvocab/backups/$timestamp"
+                        /usr/local/bin/mc cp "$folder/snapvocab.sql.gz" "$destination/snapvocab.sql.gz" \\
+                          >/dev/null 2>>"$folder/mc.stderr"
+                        unset MC_HOST_backup
+                        printf '%s\\n' "$destination/" > "$folder/uploaded.ok"
+                        echo "Backup uploaded: snapvocab/backups/$timestamp/snapvocab.sql.gz"
+                        REMOTE_BACKUP
+                        '''.stripIndent()
+                }
+            }
+        }
+
+    }
+
+    post {
+        success { echo 'Database backup uploaded successfully.' }
+        failure { echo 'Backup failed. Check the failed stage and local diagnostic files on Oracle.' }
+    }
+}
