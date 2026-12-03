@@ -1,4 +1,4 @@
-package vn.ptit.snapvocab.user.config;
+package vn.ptit.snapvocab.config;
 
 import java.util.Properties;
 import org.springframework.beans.factory.annotation.Value;
