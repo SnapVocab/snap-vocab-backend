@@ -20,7 +20,7 @@ import lombok.Setter;
 import vn.ptit.snapvocab.common.domain.BaseCreatedAtEntity;
 
 @Entity
-@Table(name = "translations", indexes = @Index(name = "idx_translations_word_id", columnList = "word_id"))
+@Table(name = "translations", indexes = @Index(name = "idx_translations_word_lang", columnList = "word_id, lang_code"))
 @Getter
 @Setter
 @NoArgsConstructor

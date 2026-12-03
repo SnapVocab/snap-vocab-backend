@@ -31,7 +31,8 @@ import vn.ptit.snapvocab.user.domain.User;
 		uniqueConstraints = @UniqueConstraint(name = "uq_learning_events_source_key", columnNames = "source_key"),
 		indexes = {
 				@Index(name = "idx_learning_events_user_date", columnList = "user_id, learning_date"),
-				@Index(name = "idx_learning_events_date_type", columnList = "learning_date, event_type")
+				@Index(name = "idx_learning_events_date_type", columnList = "learning_date, event_type"),
+				@Index(name = "idx_learning_events_user_type_created", columnList = "user_id, event_type, created_at")
 		}
 )
 @Getter

@@ -34,7 +34,8 @@ import vn.ptit.snapvocab.notification.domain.enumeration.NotificationType;
 		uniqueConstraints = @UniqueConstraint(name = "uq_notifications_dedupe_key", columnNames = "dedupe_key"),
 		indexes = {
 				@Index(name = "idx_notifications_created_at", columnList = "created_at"),
-				@Index(name = "idx_notifications_revoked_at", columnList = "revoked_at")
+				@Index(name = "idx_notifications_revoked_at", columnList = "revoked_at"),
+				@Index(name = "idx_notifications_type_created", columnList = "type, created_at")
 		})
 public class Notification extends BaseCreatedAtEntity {
 

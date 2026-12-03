@@ -34,7 +34,9 @@ import vn.ptit.snapvocab.vocab.domain.enumeration.CardState;
 		@UniqueConstraint(name = "uq_fsrs_user_topic_item", columnNames = { "user_id", "topic_item_id" })
 }, indexes = {
 		@Index(name = "idx_fsrs_user_due_state", columnList = "user_id, due, state"),
-		@Index(name = "idx_fsrs_state_stability", columnList = "state, stability")
+		@Index(name = "idx_fsrs_state_stability", columnList = "state, stability"),
+		@Index(name = "idx_fsrs_user_state_stability", columnList = "user_id, state, stability"),
+		@Index(name = "idx_fsrs_user_created", columnList = "user_id, created_at")
 })
 public class FsrsRecord extends BaseTimeEntity {
 

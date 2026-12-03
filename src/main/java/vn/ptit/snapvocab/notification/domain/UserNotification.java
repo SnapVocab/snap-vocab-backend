@@ -36,7 +36,8 @@ import vn.ptit.snapvocab.user.domain.User;
 		},
 		indexes = {
 				@Index(name = "idx_un_user_id", columnList = "user_id, id"),
-				@Index(name = "idx_un_user_read", columnList = "user_id, is_read")
+				@Index(name = "idx_un_user_read", columnList = "user_id, is_read"),
+				@Index(name = "idx_un_notif_read", columnList = "notification_id, is_read")
 		}
 )
 public class UserNotification {

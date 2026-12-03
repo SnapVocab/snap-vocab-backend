@@ -21,7 +21,6 @@ import vn.ptit.snapvocab.common.domain.BaseCreatedAtEntity;
 
 @Entity
 @Table(name = "word_relations", indexes = {
-		@Index(name = "idx_word_relations_word_id", columnList = "word_id"),
 		@Index(name = "idx_word_relations_unique", columnList = "word_id, related_word, relation_type", unique = true)
 })
 @Getter

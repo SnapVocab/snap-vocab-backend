@@ -38,7 +38,8 @@ import vn.ptit.snapvocab.scan.domain.enumeration.ScanStatus;
 		indexes = {
 				@Index(name = "idx_scan_requests_user_created", columnList = "user_id, created_at"),
 				@Index(name = "idx_scan_requests_status", columnList = "status"),
-				@Index(name = "idx_scan_requests_created", columnList = "created_at")
+				@Index(name = "idx_scan_requests_created", columnList = "created_at"),
+				@Index(name = "idx_scan_requests_status_created", columnList = "status, created_at, id")
 		}
 )
 public class ScanRequest extends BaseTimeEntity {
