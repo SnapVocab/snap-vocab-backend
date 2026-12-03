@@ -78,6 +78,7 @@ import vn.ptit.snapvocab.vocab.repository.SchemaRepository;
 import vn.ptit.snapvocab.vocab.repository.TemplateRepository;
 import vn.ptit.snapvocab.vocab.repository.TopicRepository;
 import vn.ptit.snapvocab.vocab.service.TopicService;
+import vn.ptit.snapvocab.xp.service.LevelUpService;
 import vn.ptit.snapvocab.xp.service.XpService;
 
 /** Badges (badges.md §6, §8, AC §12) through real quiz / add-item producers against LOCAL MySQL. */
@@ -102,6 +103,9 @@ class BadgeIntegrationTest {
 	}
 
 	// addTopicItem uses none of the mappers.
+	// Levels are empty in these tests; the level-up rewards have their own unit tests (LevelUpServiceTest).
+	@MockitoBean
+	LevelUpService levelUpService;
 	@MockitoBean
 	TopicMapper topicMapper;
 	@MockitoBean

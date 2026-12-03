@@ -18,6 +18,8 @@ import vn.ptit.snapvocab.notification.domain.enumeration.NotificationType;
 @Repository
 public interface NotificationRepository extends JpaRepository<Notification, Long> {
 
+	boolean existsByDedupeKey(String dedupeKey);
+
 	/**
 	 * Admin list query with optional filters: type, status (isRevoked), and search keyword (q).
 	 */

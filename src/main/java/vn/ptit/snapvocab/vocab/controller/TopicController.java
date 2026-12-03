@@ -61,6 +61,15 @@ public class TopicController {
 		return ResponseEntity.ok(topicService.getTopicItems(topicId, pageable));
 	}
 
+	/** Whether the topic already holds this word (AF-07.1), so the app warns when the word is picked, not on save. */
+	@GetMapping("/{topicId}/items/contains")
+	public ResponseEntity<WordInTopicDTO> containsWord(@PathVariable Long topicId, @RequestParam String word) {
+		return ResponseEntity.ok(new WordInTopicDTO(topicService.containsWord(topicId, word)));
+	}
+
+	public record WordInTopicDTO(boolean exists) {
+	}
+
 	@GetMapping("/{topicId}/items/{itemId}")
 	public ResponseEntity<TopicItemData> getTopicItem(
 			@PathVariable Long topicId, @PathVariable Long itemId) {
