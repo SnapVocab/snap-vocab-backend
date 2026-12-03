@@ -6,8 +6,7 @@ import java.time.Instant;
 import java.time.LocalDate;
 import java.util.List;
 import java.util.Map;
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.stereotype.Service;
@@ -36,9 +35,8 @@ import vn.ptit.snapvocab.shop.repository.BoosterActivationRepository;
 import vn.ptit.snapvocab.shop.repository.UserItemRepository;
 
 @Service
+@Slf4j
 public class InventoryService {
-
-	private static final Logger LOG = LoggerFactory.getLogger(InventoryService.class);
 
 	private final UserRepository userRepository;
 	private final UserItemRepository userItemRepository;
@@ -157,7 +155,7 @@ public class InventoryService {
 		try {
 			result = transaction.execute(status -> doActivate(userId, itemId, key));
 		} catch (DataIntegrityViolationException e) {
-			LOG.info("Activation {}:{} hit a constraint, re-evaluating: {}", userId, key,
+			log.info("Activation {}:{} hit a constraint, re-evaluating: {}", userId, key,
 					e.getMostSpecificCause().getMessage());
 			entityManager.clear();
 			result = transaction.execute(status -> doActivate(userId, itemId, key));
@@ -210,7 +208,7 @@ public class InventoryService {
 		userItemRepository.saveAndFlush(owned);
 		missionTracker.apply(userId, missionDate, MissionTriggerEvent.BOOSTER_USED, "BOOSTER_USED:" + activation.getId(),
 				MissionFacts.NONE, actionInstant);
-		LOG.info("User {} activated booster item {} until {}", userId, itemId, activation.getExpiresAt());
+		log.info("User {} activated booster item {} until {}", userId, itemId, activation.getExpiresAt());
 		return new ActivationResultDTO(ShopMapper.toActiveBooster(activation), owned.getQuantity(), actionInstant, false);
 	}
 

@@ -16,8 +16,7 @@ import com.webauthn4j.verifier.exception.VerificationException;
 import java.util.List;
 import java.util.Set;
 import lombok.RequiredArgsConstructor;
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import vn.ptit.snapvocab.common.exception.BadRequestAlertException;
@@ -41,9 +40,8 @@ import vn.ptit.snapvocab.webauthn.repository.WebAuthnCredentialRepository;
 
 @Service
 @RequiredArgsConstructor
+@Slf4j
 public class WebAuthnRegistrationService {
-
-	private static final Logger LOG = LoggerFactory.getLogger(WebAuthnRegistrationService.class);
 
 	private static final List<PublicKeyCredentialParameters> SUPPORTED_ALGORITHMS = List.of(
 			new PublicKeyCredentialParameters(PublicKeyCredentialType.PUBLIC_KEY, COSEAlgorithmIdentifier.ES256),
@@ -163,7 +161,7 @@ public class WebAuthnRegistrationService {
 		try {
 			return webAuthnManager.verify(registrationRequest, registrationParameters);
 		} catch (DataConversionException | VerificationException e) {
-			LOG.warn("WebAuthn registration verification failed for userId={}: {}", user.getId(), e.getMessage());
+			log.warn("WebAuthn registration verification failed for userId={}: {}", user.getId(), e.getMessage());
 			securityAuditLogger.failure("WEBAUTHN_REGISTER", user.getEmail(), "INVALID_ATTESTATION");
 			throw new BadRequestAlertException("Invalid WebAuthn registration response: " + e.getMessage());
 		}

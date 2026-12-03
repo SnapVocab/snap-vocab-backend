@@ -3,8 +3,7 @@ package vn.ptit.snapvocab.vocab.controller;
 import jakarta.validation.Valid;
 import java.util.List;
 import lombok.RequiredArgsConstructor;
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.data.domain.Pageable;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
@@ -33,9 +32,8 @@ import vn.ptit.snapvocab.vocab.service.TopicService;
 @RestController
 @RequiredArgsConstructor
 @RequestMapping("/api/topics")
+@Slf4j
 public class TopicController {
-
-	private final Logger LOG = LoggerFactory.getLogger(TopicController.class);
 
 	private final TopicService topicService;
 	private final DefaultTopicService defaultTopicService;
@@ -49,14 +47,14 @@ public class TopicController {
 	public ResponseEntity<DefaultTopicDTO> getOrCreateDefaultTopic() {
 		Long userId = userService.getCurrentUserId()
 				.orElseThrow(() -> new AccessDeniedException("Authentication required"));
-		LOG.info("[POST: /default] Resolving default topic for userId: {}", userId);
+		log.info("[POST: /default] Resolving default topic for userId: {}", userId);
 		return ResponseEntity.ok(defaultTopicService.getOrCreate(userId));
 	}
 
 	@GetMapping("/{topicId}")
 	public ResponseEntity<PaginationObject<List<TopicItemData>>> getTopicItems(
 			@PathVariable Long topicId, Pageable pageable) {
-		LOG.info("[GET: /{}/items] Fetching topic items for topicId: {}", topicId, topicId);
+		log.info("[GET: /{}/items] Fetching topic items for topicId: {}", topicId, topicId);
 		topicService.ensureVisible(topicId); // outside the cache: a cached page must not reach learners once hidden
 		return ResponseEntity.ok(topicService.getTopicItems(topicId, pageable));
 	}
@@ -73,14 +71,14 @@ public class TopicController {
 	@GetMapping("/{topicId}/items/{itemId}")
 	public ResponseEntity<TopicItemData> getTopicItem(
 			@PathVariable Long topicId, @PathVariable Long itemId) {
-		LOG.info("[GET: /{}/items/{}] Fetching topic item", topicId, itemId);
+		log.info("[GET: /{}/items/{}] Fetching topic item", topicId, itemId);
 		topicService.ensureVisible(topicId); // outside the cache: a cached page must not reach learners once hidden
 		return ResponseEntity.ok(topicService.getTopicItem(topicId, itemId));
 	}
 
 	@GetMapping("/{topicId}/schema")
 	public ResponseEntity<TopicSchemaDTO> getTopicSchema(@PathVariable Long topicId) {
-		LOG.info("[GET: /{}/schema] Fetching topic schema for topicId: {}", topicId, topicId);
+		log.info("[GET: /{}/schema] Fetching topic schema for topicId: {}", topicId, topicId);
 		// No ensureVisible: the study screen draws every card with its topic's schema, and cards learners already
 		// studied in a hidden topic stay due (OQ-CNT-01). The schema is layout only, no topic content.
 		return ResponseEntity.ok(topicService.getTopicSchema(topicId));
@@ -91,7 +89,7 @@ public class TopicController {
 			@PathVariable Long topicId,
 			@Valid @RequestBody CreateTopicSchemaDTO createTopicSchemaDTO
 	) {
-		LOG.info("[POST: /{}/schema] Creating topic schema for topicId: {}", topicId, topicId);
+		log.info("[POST: /{}/schema] Creating topic schema for topicId: {}", topicId, topicId);
 		return ResponseEntity.ok(topicService.createTopicSchema(topicId, createTopicSchemaDTO));
 	}
 
@@ -100,14 +98,14 @@ public class TopicController {
 			@PathVariable Long topicId,
 			@PathVariable Long schemaId
 	) {
-		LOG.info("[PUT: /{}/schema/{}}] Assigning schema to topic for topicId: {}, schemaId: {}",
+		log.info("[PUT: /{}/schema/{}}] Assigning schema to topic for topicId: {}, schemaId: {}",
 				topicId, schemaId, topicId, schemaId);
 		return ResponseEntity.ok(topicService.assignSchemaToTopic(topicId, schemaId));
 	}
 
 	@PostMapping("/{topicId}/schema/fork")
 	public ResponseEntity<TopicSchemaDTO> forkTopicSchema(@PathVariable Long topicId) {
-		LOG.info("[POST: /{}/schema/fork] Forking topic schema for topicId: {}", topicId, topicId);
+		log.info("[POST: /{}/schema/fork] Forking topic schema for topicId: {}", topicId, topicId);
 		return ResponseEntity.ok(topicService.forkTopicSchema(topicId));
 	}
 
@@ -116,7 +114,7 @@ public class TopicController {
 			@PathVariable Long topicId,
 			@PathVariable Long templateId
 	) {
-		LOG.info(
+		log.info(
 				"[PUT: /{}/active-template/{}}] Setting active template for topicId: {}, templateId: {}",
 				topicId, templateId, topicId, templateId);
 		return ResponseEntity.ok(topicService.setActiveTemplate(topicId, templateId));
@@ -128,7 +126,7 @@ public class TopicController {
 			@Valid @RequestBody CreateTopicItemDTO createTopicItemDTO,
 			@RequestParam(required = false) String scanRequestId
 	) {
-		LOG.info("[POST: /{}/items] Adding topic item with topicId: {}, createTopicItemDTO: {}",
+		log.info("[POST: /{}/items] Adding topic item with topicId: {}, createTopicItemDTO: {}",
 				topicId, topicId, createTopicItemDTO);
 		return ResponseEntity.status(HttpStatus.CREATED)
 				.body(topicService.addTopicItem(topicId, createTopicItemDTO, scanRequestId));
@@ -140,14 +138,14 @@ public class TopicController {
 			@PathVariable Long itemId,
 			@Valid @RequestBody CreateTopicItemDTO updateTopicItemDTO
 	) {
-		LOG.info("[PUT: /{}/items/{}] Updating topic item", topicId, itemId);
+		log.info("[PUT: /{}/items/{}] Updating topic item", topicId, itemId);
 		return ResponseEntity.ok(topicService.updateTopicItem(topicId, itemId, updateTopicItemDTO));
 	}
 
 	@DeleteMapping("/{topicId}/items/{itemId}")
 	public ResponseEntity<Void> deleteTopicItem(
 			@PathVariable Long topicId, @PathVariable Long itemId) {
-		LOG.info("[DELETE: /{}/items/{}] Deleting topic item", topicId, itemId);
+		log.info("[DELETE: /{}/items/{}] Deleting topic item", topicId, itemId);
 		topicService.deleteTopicItem(topicId, itemId);
 		return ResponseEntity.noContent().build();
 	}
@@ -156,7 +154,7 @@ public class TopicController {
 	public ResponseEntity<CursorPaginationResponse<List<TopicItemData>>> getTopicItemsByCursor(
 			@PathVariable Long topicId, @RequestParam(required = false) Long cursor,
 			@RequestParam(defaultValue = "20") Long limit) {
-		LOG.info(
+		log.info(
 				"[GET: /{}/cursor] Fetching topic items by cursor for topicId: {}, cursor: {}, limit: {}",
 				topicId, topicId, cursor, limit);
 		topicService.ensureVisible(topicId); // outside the cache: a cached page must not reach learners once hidden

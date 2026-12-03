@@ -8,8 +8,7 @@ import java.util.Map;
 import java.util.Set;
 import java.util.stream.Collectors;
 import lombok.RequiredArgsConstructor;
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.cache.Cache;
 import org.springframework.cache.CacheManager;
 import org.springframework.cache.annotation.Cacheable;
@@ -47,9 +46,8 @@ import vn.ptit.snapvocab.common.exception.ResourceNotFoundException;
 @Service
 @RequiredArgsConstructor
 @Transactional(readOnly = true)
+@Slf4j
 public class CollectionService {
-
-	private static final Logger LOG = LoggerFactory.getLogger(CollectionService.class);
 
 	public static final String DEFAULT_USER_COLLECTION_NAME = "Bộ từ của tôi";
 	public static final String DEFAULT_USER_COLLECTION_TRANSLATION = "My Vocabulary";
@@ -98,7 +96,7 @@ public class CollectionService {
 			key = "#userId != null ? #userId.toString() : 'public'"
 	)
 	public List<CollectionDTO> getAllCollections(Long userId) {
-		LOG.info("Fetching all collections for userId: {}", userId);
+		log.info("Fetching all collections for userId: {}", userId);
 		List<Collection> collections;
 		if (userId != null) {
 			collections = this.collectionRepository.findByTypeOrOwnerId(CollectionType.SYSTEM, userId);
@@ -165,7 +163,7 @@ public class CollectionService {
 				.build();
 		Collection saved = this.collectionRepository.save(collection);
 		evictUserCollectionsCache(user.getId());
-		LOG.info("Created default personal collection ID={} for user ID={}", saved.getId(), user.getId());
+		log.info("Created default personal collection ID={} for user ID={}", saved.getId(), user.getId());
 		return collectionMapper.toDto(saved);
 	}
 
@@ -209,7 +207,7 @@ public class CollectionService {
 			audit.record(AuditAction.COLLECTION_CREATED, target(saved), AuditDiff.of(objectMapper, null, dto, AUDIT_FIELDS),
 					null, null, null);
 			evictAllUserCollectionsCache();
-			LOG.info("Created system collection ID: {}", saved.getId());
+			log.info("Created system collection ID: {}", saved.getId());
 			return dto;
 		} else {
 			if (this.collectionRepository.existsByNameAndOwnerId(createCollectionDTO.getName(), userId)) {
@@ -226,7 +224,7 @@ public class CollectionService {
 
 			Collection saved = this.collectionRepository.save(collection);
 			evictUserCollectionsCache(userId);
-			LOG.info("Created user collection ID: {} for userId: {}", saved.getId(), userId);
+			log.info("Created user collection ID: {} for userId: {}", saved.getId(), userId);
 			return collectionMapper.toDto(saved);
 		}
 	}
@@ -338,13 +336,13 @@ public class CollectionService {
             this.collectionRepository.delete(collection);
 			evictAllUserCollectionsCache();
 			evictTopicTreeCache(collectionId);
-			LOG.info("Deleted system collection ID: {}", collectionId);
+			log.info("Deleted system collection ID: {}", collectionId);
 		} else {
 			Long ownerId = collection.getOwner() != null ? collection.getOwner().getId() : userId;
 			this.collectionRepository.delete(collection);
 			evictUserCollectionsCache(ownerId);
 			evictTopicTreeCache(collectionId);
-			LOG.info("Deleted user collection ID: {} for userId: {}", collectionId, ownerId);
+			log.info("Deleted user collection ID: {} for userId: {}", collectionId, ownerId);
 		}
 	}
 
@@ -359,7 +357,7 @@ public class CollectionService {
 		if (cache != null) {
 			cache.evict(userId.toString());
 			cache.evict(userId);
-			LOG.info("Evicted collections cache for user ID: {}", userId);
+			log.info("Evicted collections cache for user ID: {}", userId);
 		}
 	}
 
@@ -370,7 +368,7 @@ public class CollectionService {
 		Cache cache = this.cacheManager.getCache(CacheConstants.USER_COLLECTIONS);
 		if (cache != null) {
 			cache.clear();
-			LOG.info("Cleared all collections cache due to system collection modification");
+			log.info("Cleared all collections cache due to system collection modification");
 		}
 	}
 
@@ -385,7 +383,7 @@ public class CollectionService {
 		if (cache != null) {
 			cache.evict(collectionId);
 			cache.evict(collectionId.toString());
-			LOG.info("Evicted topic tree cache for collection ID: {}", collectionId);
+			log.info("Evicted topic tree cache for collection ID: {}", collectionId);
 		}
 	}
 

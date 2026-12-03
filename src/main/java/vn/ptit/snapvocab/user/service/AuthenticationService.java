@@ -11,8 +11,7 @@ import java.util.Optional;
 import java.util.Set;
 import java.util.stream.Collectors;
 import lombok.RequiredArgsConstructor;
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.config.annotation.authentication.builders.AuthenticationManagerBuilder;
@@ -60,9 +59,9 @@ import vn.ptit.snapvocab.vocab.service.CollectionService;
 
 @Service
 @RequiredArgsConstructor
+@Slf4j
 public class AuthenticationService {
 
-	private final Logger LOG = LoggerFactory.getLogger(AuthenticationService.class);
 	private final RefreshTokenService refreshTokenService;
 	private final OTPService otpService;
 	private final UserRepository userRepository;
@@ -81,7 +80,7 @@ public class AuthenticationService {
 	private long accessTokenValidityInSeconds;
 
 	public ResponseLoginDTO login(RequestLoginDTO requestLoginDTO) {
-		LOG.info("Login attempt");
+		log.info("Login attempt");
 
 		UsernamePasswordAuthenticationToken authenticationToken = new UsernamePasswordAuthenticationToken(
 				requestLoginDTO.getEmail(),
@@ -173,7 +172,7 @@ public class AuthenticationService {
 
 	@Transactional
 	public ResponseRegisterDTO register(RequestRegisterDTO requestRegisterDTO) {
-		LOG.debug("Registration attempt");
+		log.debug("Registration attempt");
 
 		if (userRepository.existsByEmail(requestRegisterDTO.getEmail())) {
 			securityAuditLogger.failure(
@@ -210,12 +209,12 @@ public class AuthenticationService {
 				.createdAt(createdUser.getCreatedAt())
 				.build();
 
-		LOG.debug("Creating registration verification code");
+		log.debug("Creating registration verification code");
 		String code = otpService.saveOtp(createdUser.getEmail(), OtpPurpose.SIGNUP_VERIFY);
 		try {
 			mailService.sendVerificationEmail(createdUser.getEmail(), code, Duration.ofMinutes(5));
 		} catch (MessagingException e) {
-			LOG.warn("Failed to send registration verification email: {}", e.getMessage());
+			log.warn("Failed to send registration verification email: {}", e.getMessage());
 			securityAuditLogger.failure(
 					"REGISTRATION_EMAIL_DELIVERY", createdUser.getEmail(), "EMAIL_DELIVERY_FAILED");
 		}
@@ -274,7 +273,7 @@ public class AuthenticationService {
 			this.mailService.sendVerificationEmail(resendCodeRequest.email(), code,
 					Duration.ofMinutes(5));
 		} catch (MessagingException e) {
-			LOG.warn("Failed to resend registration verification email: {}", e.getMessage());
+			log.warn("Failed to resend registration verification email: {}", e.getMessage());
 			securityAuditLogger.failure(
 					"VERIFICATION_CODE_EMAIL_DELIVERY", u.getEmail(), "EMAIL_DELIVERY_FAILED");
 		}
@@ -283,7 +282,7 @@ public class AuthenticationService {
 	}
 
 	public void forgotPassword(ForgotPasswordRequest forgotPasswordRequest) {
-		LOG.debug("Forgot-password request");
+		log.debug("Forgot-password request");
 
 		User u = userRepository.findOneByEmailIgnoreCase(forgotPasswordRequest.email())
 				.orElseThrow(() -> {
@@ -306,7 +305,7 @@ public class AuthenticationService {
 			mailService.sendPasswordResetEmail(forgotPasswordRequest.email(), code,
 					Duration.ofMinutes(5));
 		} catch (MessagingException e) {
-			LOG.warn("Failed to send password reset email: {}", e.getMessage());
+			log.warn("Failed to send password reset email: {}", e.getMessage());
 			securityAuditLogger.failure(
 					"PASSWORD_RESET_EMAIL_DELIVERY", u.getEmail(), "EMAIL_DELIVERY_FAILED");
 		}
@@ -327,7 +326,7 @@ public class AuthenticationService {
 
 	@Transactional
 	public void resetPassword(ResetPasswordRequest resetPasswordRequest) {
-		LOG.info("Reset password attempt");
+		log.info("Reset password attempt");
 
 		boolean valid = otpService.verifyOtp(resetPasswordRequest.email(),
 				resetPasswordRequest.code(), OtpPurpose.FORGOT_PASSWORD);

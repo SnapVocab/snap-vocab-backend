@@ -2,8 +2,7 @@ package vn.ptit.snapvocab.user.controller;
 
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
@@ -27,16 +26,14 @@ import vn.ptit.snapvocab.user.service.AuthenticationService;
 @RestController
 @RequestMapping("/api/auth")
 @RequiredArgsConstructor
+@Slf4j
 public class AuthenticationController {
-
-	private final Logger LOG = LoggerFactory.getLogger(AuthenticationController.class);
-
 	private final AuthenticationService authenticationService;
 
 	@PostMapping("/login")
 	public ResponseEntity<ResponseLoginDTO> login(
 			@Valid @RequestBody RequestLoginDTO requestLoginDTO) {
-		LOG.info("POST /auth/login");
+		log.info("POST /auth/login");
 
 		return ResponseEntity.ok(this.authenticationService.login(requestLoginDTO));
 	}
@@ -44,7 +41,7 @@ public class AuthenticationController {
 	@PostMapping("/register")
 	public ResponseEntity<ResponseRegisterDTO> register(
 			@Valid @RequestBody RequestRegisterDTO requestRegisterDTO) {
-		LOG.info("POST /auth/register");
+		log.info("POST /auth/register");
 
 		return ResponseEntity.ok(this.authenticationService.register(requestRegisterDTO));
 	}
@@ -52,14 +49,14 @@ public class AuthenticationController {
 	@PostMapping("/verify")
 	public ResponseEntity<ResponseLoginDTO> verifyCode(
 			@Valid @RequestBody VerifyMailRequest verifyMailRequest) {
-		LOG.info("POST /auth/verify");
+		log.info("POST /auth/verify");
 
 		return ResponseEntity.ok(this.authenticationService.verifyCode(verifyMailRequest));
 	}
 
 	@PostMapping("/resend-code")
 	public ResponseEntity<?> resendCode(@Valid @RequestBody ResendCodeRequest resendCodeRequest) {
-		LOG.info("POST /auth/resend-code");
+		log.info("POST /auth/resend-code");
 
 		this.authenticationService.resendCode(resendCodeRequest);
 		return ResponseEntity.ok().build();
@@ -68,7 +65,7 @@ public class AuthenticationController {
 	@PostMapping("/forgot-password")
 	public ResponseEntity<?> forgotPassword(
 			@Valid @RequestBody ForgotPasswordRequest forgotPasswordRequest) {
-		LOG.info("POST /auth/forgot-password");
+		log.info("POST /auth/forgot-password");
 
 		this.authenticationService.forgotPassword(forgotPasswordRequest);
 		return ResponseEntity.ok().build();
@@ -77,7 +74,7 @@ public class AuthenticationController {
 	/** Checks a reset code without consuming it: 200 when valid, 400 INVALID_OR_EXPIRED_CODE otherwise. */
 	@PostMapping("/verify-reset-code")
 	public ResponseEntity<?> verifyResetCode(@Valid @RequestBody VerifyResetCodeRequest request) {
-		LOG.info("POST /auth/verify-reset-code");
+		log.info("POST /auth/verify-reset-code");
 
 		this.authenticationService.verifyResetCode(request);
 		return ResponseEntity.ok().build();
@@ -86,7 +83,7 @@ public class AuthenticationController {
 	@PostMapping("/reset-password")
 	public ResponseEntity<?> resetPassword(
 			@Valid @RequestBody ResetPasswordRequest resetPasswordRequest) {
-		LOG.info("POST /auth/reset-password");
+		log.info("POST /auth/reset-password");
 
 		this.authenticationService.resetPassword(resetPasswordRequest);
 		return ResponseEntity.ok().build();
@@ -95,14 +92,14 @@ public class AuthenticationController {
 	@PostMapping("/refresh")
 	public ResponseEntity<ResponseLoginDTO> refresh(
 			@Valid @RequestBody RefreshTokenRequest refreshTokenRequest) {
-		LOG.info("POST /auth/refresh");
+		log.info("POST /auth/refresh");
 
 		return ResponseEntity.ok(this.authenticationService.refreshToken(refreshTokenRequest));
 	}
 
 	@PostMapping("/logout")
 	public ResponseEntity<Void> logout(@Valid @RequestBody RefreshTokenRequest request) {
-		LOG.info("POST /auth/logout");
+		log.info("POST /auth/logout");
 		this.authenticationService.logout(request.refreshToken());
 
 		return ResponseEntity.noContent().build();
@@ -112,7 +109,7 @@ public class AuthenticationController {
 	@PostMapping("/change-password")
 	public ResponseEntity<ResponseLoginDTO> changePassword(
 			@Valid @RequestBody ChangePasswordRequest request) {
-		LOG.info("POST /auth/change-password");
+		log.info("POST /auth/change-password");
 		String email = SecurityUtils.getCurrentUserLogin()
 				.orElseThrow(() -> new ResourceNotFoundException("Not authenticated"));
 

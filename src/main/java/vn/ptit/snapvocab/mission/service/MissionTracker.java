@@ -25,8 +25,7 @@ import java.util.concurrent.atomic.AtomicLong;
 import java.util.function.Function;
 import java.util.function.Predicate;
 import java.util.stream.Collectors;
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
@@ -63,9 +62,8 @@ import vn.ptit.snapvocab.study.service.StudyService;
  * and assume the caller already holds the {@code users} row lock, which serializes every writer of one learner.
  */
 @Service
+@Slf4j
 public class MissionTracker {
-
-	private static final Logger LOG = LoggerFactory.getLogger(MissionTracker.class);
 
 	/** Same day boundary as Progress (daily_mission.md §3.1). */
 	public static final ZoneId ZONE = ProgressService.ZONE;
@@ -172,7 +170,7 @@ public class MissionTracker {
 		List<MissionTemplate> chosen = choose(eligible, new HashSet<>(missionRepository.findCodes(userId, date.minusDays(1))));
 		if (chosen == null) {
 			poolInsufficient.increment();
-			LOG.error("MISSION_POOL_INSUFFICIENT user={} date={}: active catalog cannot fill 5 slots", userId, date);
+			log.error("MISSION_POOL_INSUFFICIENT user={} date={}: active catalog cannot fill 5 slots", userId, date);
 			alertOps(userId, date, System.currentTimeMillis());
 			return Assignment.POOL_INSUFFICIENT;
 		}

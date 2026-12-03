@@ -4,8 +4,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.function.Function;
 import lombok.RequiredArgsConstructor;
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 import vn.ptit.snapvocab.story.config.StoryProperties;
 import vn.ptit.snapvocab.story.domain.AiProviderConfig;
@@ -16,9 +15,9 @@ import vn.ptit.snapvocab.story.repository.AiProviderConfigRepository;
 
 @Service
 @RequiredArgsConstructor
+@Slf4j
 public class LlmGatewayService {
 
-	private static final Logger LOG = LoggerFactory.getLogger(LlmGatewayService.class);
 	private static final int MIN_STORY_MAX_TOKENS = 4096;
 	private static final int MIN_STORY_TIMEOUT_MS = 30000;
 
@@ -66,12 +65,12 @@ public class LlmGatewayService {
 				String content = adapter.generateJson(provider, systemPrompt, userPrompt);
 				T parsed = parser.apply(content);
 				long latency = System.currentTimeMillis() - start;
-				LOG.info("LLM generation & validation succeeded via provider='{}' model='{}' in {}ms",
+				log.info("LLM generation & validation succeeded via provider='{}' model='{}' in {}ms",
 						provider.name(), provider.modelName(), latency);
 				return new ValidatedGeneration<>(parsed, provider.name(), provider.modelName(), latency);
 			} catch (RuntimeException ex) {
 				long latency = System.currentTimeMillis() - start;
-				LOG.warn("LLM provider '{}' ({}) failed after {}ms: {} — falling back if available",
+				log.warn("LLM provider '{}' ({}) failed after {}ms: {} — falling back if available",
 						provider.name(), provider.modelName(), latency, ex.getMessage());
 				lastError = ex;
 			}

@@ -8,8 +8,7 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
 import lombok.RequiredArgsConstructor;
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
@@ -34,9 +33,8 @@ import vn.ptit.snapvocab.common.exception.ResourceNotFoundException;
 @Service
 @Transactional
 @RequiredArgsConstructor
+@Slf4j
 public class WordService {
-
-	private final Logger LOG = LoggerFactory.getLogger(WordService.class);
 
 	private final WordRepository wordRepository;
 	private final LookupResultMapper lookupResultMapper;
@@ -45,7 +43,7 @@ public class WordService {
 	private final TopicItemAttributeValueRepository topicItemAttributeValueRepository;
 
 	public LookupResultDTO getWordByEnglish(String englishWord) {
-		LOG.info("Fetching word by english text: {}", englishWord);
+		log.info("Fetching word by english text: {}", englishWord);
 		Word word = wordRepository.findByWordAndLangCodeEn(englishWord)
 				.orElseThrow(() -> new ResourceNotFoundException("Word not found: " + englishWord));
 		return convertToLookupResult(word);

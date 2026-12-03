@@ -7,10 +7,9 @@ import java.time.ZoneOffset;
 import java.time.format.DateTimeFormatter;
 import java.util.List;
 import java.util.Map;
+import lombok.extern.slf4j.Slf4j;
 import org.redisson.api.RAtomicLong;
 import org.redisson.api.RedissonClient;
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Isolation;
@@ -40,9 +39,8 @@ import vn.ptit.snapvocab.vocab.service.CollectionService;
  * learners who imported before keep their copies. Importing copies the collection as it is at that moment.
  */
 @Service
+@Slf4j
 public class CollectionShareService {
-
-	private static final Logger LOG = LoggerFactory.getLogger(CollectionShareService.class);
 
 	/** Biggest collection copied in one request. */
 	public static final int MAX_CARDS = 5000;
@@ -107,7 +105,7 @@ public class CollectionShareService {
 			share.setCollection(collection);
 			share.setCode(newCode());
 			share.setIncludeImages(Boolean.TRUE.equals(includeImages));
-			LOG.info("User {} shares collection {}", userId, collectionId);
+			log.info("User {} shares collection {}", userId, collectionId);
 		} else if (includeImages != null) {
 			share.setIncludeImages(includeImages);
 		}
@@ -133,7 +131,7 @@ public class CollectionShareService {
 		shareRepository.findFirstByCollectionIdAndActiveTrue(collectionId).ifPresent(share -> {
 			share.setActive(false);
 			share.setRevokedAt(clock.instant());
-			LOG.info("User {} stops sharing collection {} (code used {} times)", userId, collectionId,
+			log.info("User {} stops sharing collection {} (code used {} times)", userId, collectionId,
 					share.getImportCount());
 		});
 	}
@@ -195,7 +193,7 @@ public class CollectionShareService {
 		importRepository.save(record);
 		shareRepository.incrementImportCount(share.getId());
 		collectionService.evictUserCollectionsCache(userId);
-		LOG.info("User {} imported collection {} as {} ({} topics, {} cards)", userId, source.getId(),
+		log.info("User {} imported collection {} as {} ({} topics, {} cards)", userId, source.getId(),
 				copy.collection().getId(), copy.topicCount(), copy.cardCount());
 		return new ShareImportResultDTO(copy.collection().getId(), copy.collection().getName(), copy.topicCount(),
 				copy.cardCount());

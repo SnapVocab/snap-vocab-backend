@@ -22,8 +22,7 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.concurrent.TimeUnit;
 import lombok.RequiredArgsConstructor;
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Component;
 import org.springframework.web.multipart.MultipartFile;
 import vn.ptit.snapvocab.common.exception.BadRequestAlertException;
@@ -33,16 +32,15 @@ import vn.ptit.snapvocab.pronunciation.domain.dto.PronunciationDtos.WordResultDt
 
 @Component
 @RequiredArgsConstructor
+@Slf4j
 public class AzureSpeechClient {
 
-	private static final Logger LOG = LoggerFactory.getLogger(AzureSpeechClient.class);
 	private static final int PCM_16K_BYTES_PER_SEC = 16000 * 2;
 	private static final int WAV_HEADER_SIZE = 44;
 
 	private final AzureSpeechProperties properties;
 	private final ObjectMapper objectMapper;
-
-	private volatile HttpClient httpClient;
+	private final HttpClient httpClient;
 
 	public AzureAssessmentResult assess(MultipartFile audioFile, String referenceText) {
 		if (properties.getKey() == null || properties.getKey().isBlank()) {
@@ -89,38 +87,22 @@ public class AzureSpeechClient {
 
 		HttpResponse<String> response;
 		try {
-			response = getHttpClient(timeoutMs).send(request, HttpResponse.BodyHandlers.ofString(StandardCharsets.UTF_8));
+			response = httpClient.send(request, HttpResponse.BodyHandlers.ofString(StandardCharsets.UTF_8));
 		} catch (InterruptedException ex) {
 			Thread.currentThread().interrupt();
 			throw new BadRequestAlertException("Azure Speech request was interrupted.");
 		} catch (IOException ex) {
-			LOG.warn("Azure Speech request failed: {}", ex.getMessage());
+			log.warn("Azure Speech request failed: {}", ex.getMessage());
 			throw new BadRequestAlertException("Could not reach Azure Speech service. Please try again.");
 		}
 
 		if (response.statusCode() < 200 || response.statusCode() >= 300) {
-			LOG.warn("Azure Speech returned status {} body={}", response.statusCode(), truncate(response.body(), 300));
+			log.warn("Azure Speech returned status {} body={}", response.statusCode(), truncate(response.body(), 300));
 			throw new BadRequestAlertException(
 					"Azure Speech returned status " + response.statusCode() + ". Please try recording again.");
 		}
 
 		return parseAzureResponse(response.body(), referenceText);
-	}
-
-	private HttpClient getHttpClient(int timeoutMs) {
-		HttpClient client = httpClient;
-		if (client == null) {
-			synchronized (this) {
-				client = httpClient;
-				if (client == null) {
-					client = HttpClient.newBuilder()
-							.connectTimeout(Duration.ofMillis(Math.min(timeoutMs, 10000)))
-							.build();
-					httpClient = client;
-				}
-			}
-		}
-		return client;
 	}
 
 	private URI buildRequestUri() {
@@ -189,7 +171,7 @@ public class AzureSpeechClient {
 			}
 			String ffmpegLog = new String(proc.getInputStream().readAllBytes(), StandardCharsets.UTF_8);
 			if (proc.exitValue() != 0) {
-				LOG.warn("ffmpeg exit={} output={}", proc.exitValue(), truncate(ffmpegLog, 300));
+				log.warn("ffmpeg exit={} output={}", proc.exitValue(), truncate(ffmpegLog, 300));
 				throw new BadRequestAlertException("Unsupported or corrupted audio file.");
 			}
 			return Files.readAllBytes(outFile);
@@ -197,7 +179,7 @@ public class AzureSpeechClient {
 			Thread.currentThread().interrupt();
 			throw new BadRequestAlertException("Audio conversion was interrupted.");
 		} catch (IOException ex) {
-			LOG.warn("ffmpeg invocation failed: {}", ex.getMessage());
+			log.warn("ffmpeg invocation failed: {}", ex.getMessage());
 			throw new BadRequestAlertException("Audio conversion unavailable on server.");
 		} finally {
 			deleteQuietly(inFile);

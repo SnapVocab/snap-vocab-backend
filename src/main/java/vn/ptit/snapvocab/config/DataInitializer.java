@@ -4,8 +4,7 @@ import java.util.ArrayList;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Set;
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.boot.CommandLineRunner;
 import org.springframework.core.env.Environment;
 import org.springframework.core.env.Profiles;
@@ -32,9 +31,8 @@ import vn.ptit.snapvocab.vocab.domain.enumeration.TemplateElementType;
 import vn.ptit.snapvocab.vocab.repository.SchemaRepository;
 
 @Component
+@Slf4j
 public class DataInitializer implements CommandLineRunner {
-
-	private static final Logger LOG = LoggerFactory.getLogger(DataInitializer.class);
 
 	private final AuthorityRepository authorityRepository;
 	private final UserRepository userRepository;
@@ -78,7 +76,7 @@ public class DataInitializer implements CommandLineRunner {
 			Authority authority = new Authority();
 			authority.setName(name);
 			authorityRepository.save(authority);
-			LOG.info("Created authority: {}", name);
+			log.info("Created authority: {}", name);
 		}
 	}
 
@@ -97,7 +95,7 @@ public class DataInitializer implements CommandLineRunner {
 					.build();
 
 			userRepository.save(admin);
-			LOG.info("Created default admin user: {}", adminEmail);
+			log.info("Created default admin user: {}", adminEmail);
 		}
 	}
 
@@ -298,7 +296,7 @@ public class DataInitializer implements CommandLineRunner {
 		}
 
 		schemaRepository.save(schema);
-		LOG.info("{} DEFAULT_ENGLISH system schema.", isNew ? "Created" : "Synchronized");
+		log.info("{} DEFAULT_ENGLISH system schema.", isNew ? "Created" : "Synchronized");
 	}
 
 	private boolean hasTemplate(Schema schema, String code) {

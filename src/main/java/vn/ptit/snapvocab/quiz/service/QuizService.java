@@ -10,8 +10,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.data.domain.Page;
@@ -65,9 +64,9 @@ import vn.ptit.snapvocab.mission.service.MissionTracker;
 import vn.ptit.snapvocab.shop.service.Economy;
 
 @Service
+@Slf4j
 public class QuizService {
 
-	private static final Logger LOG = LoggerFactory.getLogger(QuizService.class);
 	private static final int MAX_KEY_LENGTH = 128;
 	private static final int MAX_PAGE_SIZE = 100;
 	public static final Duration SESSION_TTL = Duration.ofHours(24);
@@ -169,7 +168,7 @@ public class QuizService {
 					request.requestedCount());
 		}
 		Quiz saved = quizRepository.saveAndFlush(quiz);
-		LOG.info("Created quiz {} for user {} (topic {}, {}, {} units)", saved.getId(), userId, topic.getId(),
+		log.info("Created quiz {} for user {} (topic {}, {}, {} units)", saved.getId(), userId, topic.getId(),
 				request.mode(), saved.getQuestions().size());
 		return toPlay(saved);
 	}
