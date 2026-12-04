@@ -114,6 +114,9 @@ class StudyTodayTest {
 		assertThat(summary.totalWords()).isEqualTo(today.totalWords());
 		assertThat(summary.learnedCount()).isEqualTo(2).isLessThanOrEqualTo(summary.totalWords());
 		assertThat(progressService.getHomeWidget(user.getId()).totalWords()).isEqualTo(4);
+		// "Từ đã lưu" is only what the learner saved: the started system collection is not theirs.
+		assertThat(summary.savedWords()).isEqualTo(2);
+		assertThat(progressService.getHomeWidget(user.getId()).savedWords()).isEqualTo(2);
 
 		assertThat(studyService.getTodayQueue(user.getId()).cards()).extracting(StudyCardDTO::collectionName)
 				.containsExactlyInAnyOrder("own", "started system");
