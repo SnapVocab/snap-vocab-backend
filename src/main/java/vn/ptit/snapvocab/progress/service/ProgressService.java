@@ -68,7 +68,8 @@ public class ProgressService {
 				dueCount(userId),
 				accuracy,
 				learningEventRepository.countByUserIdAndEventType(userId, LearningEventType.SRS_REVIEW_COMPLETED),
-				quiz.getQuizCount());
+				quiz.getQuizCount(),
+				topicItemRepository.countOwnedBy(userId));
 	}
 
 	/** Read-only: a pending Streak Freeze settlement is shown, not written (streak_freeze.md §3.2). */
@@ -103,7 +104,8 @@ public class ProgressService {
 				learnedCount(userId),
 				masteredCount(userId),
 				dueCount(userId),
-				streakFreezeService.preview(user, today).shownStreak(user.getStreakDays(), today));
+				streakFreezeService.preview(user, today).shownStreak(user.getStreakDays(), today),
+				topicItemRepository.countOwnedBy(userId));
 	}
 
 	/** {@link #record(Long, LearningEventType, String, Map, Instant)} at the current server time. */
