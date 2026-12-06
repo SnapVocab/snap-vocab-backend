@@ -29,6 +29,7 @@ import vn.ptit.snapvocab.notification.repository.NotificationRepository.StreakWa
 import vn.ptit.snapvocab.notification.repository.UserNotificationRepository;
 import vn.ptit.snapvocab.progress.service.ProgressService;
 import vn.ptit.snapvocab.progress.service.StreakFreezeService;
+import vn.ptit.snapvocab.study.service.CollectionStudyPlanner;
 import vn.ptit.snapvocab.user.domain.User;
 import vn.ptit.snapvocab.user.repository.UserRepository;
 import vn.ptit.snapvocab.vocab.domain.enumeration.CardState;
@@ -121,11 +122,15 @@ public class NotificationJobs {
 		}
 		LocalDate today = nowVn.toLocalDate();
 		LocalDateTime nowUtc = LocalDateTime.ofInstant(now, ZoneOffset.UTC); // fsrs_records.due is UTC (TD-NOTIF-01)
+		LocalDateTime dayStartUtc = today.atStartOfDay(ProgressService.ZONE).withZoneSameInstant(ZoneOffset.UTC)
+				.toLocalDateTime();
+		LocalDateTime dayEndUtc = today.plusDays(1).atStartOfDay(ProgressService.ZONE)
+				.withZoneSameInstant(ZoneOffset.UTC).toLocalDateTime();
 		int created = 0;
 		for (SrsReminderCandidate c : notificationRepository.findSrsReminderCandidates(start, end, today)) {
 			try {
-				long due = fsrsRecordRepository.countByUserIdAndStateNotAndDueLessThanEqual(c.getUserId(),
-						CardState.SUSPENDED, nowUtc);
+				long due = fsrsRecordRepository.countDueToday(c.getUserId(), CardState.SUSPENDED,
+						CollectionStudyPlanner.LEARNING_STATES, nowUtc, dayStartUtc, dayEndUtc);
 				if (due == 0) {
 					continue; // B3: nothing written; a later scan in the window counts again
 				}

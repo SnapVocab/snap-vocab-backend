@@ -31,7 +31,7 @@ class CollectionStudyPlannerTest {
     @Test
     void defaultsAndQuotasAreIndependentForEachCollectionAndResetOnVietnamDayBoundary() {
         var rows = List.of(stats(11, 3, 80, 400, 0, 5), stats(22, 4, 80, 400, 0, 1));
-        when(queue.topicStudyStats(eq(7L), anyList(), any(), any(), any(), any(), anyList(), anyList()))
+        when(queue.topicStudyStats(eq(7L), anyList(), any(), any(), any(), any(), any(), anyList(), anyList()))
                 .thenReturn(rows);
         var used = mock(StudyDailyCardRepository.ReviewUsage.class);
         when(used.getCollectionId()).thenReturn(3L);
@@ -42,6 +42,14 @@ class CollectionStudyPlannerTest {
         assertThat(snapshot.budgets().get(3L).reviewRemaining()).isEqualTo(2);
         assertThat(snapshot.budgets().get(4L).newRemaining()).isEqualTo(19);
         assertThat(snapshot.budgets().get(4L).reviewRemaining()).isEqualTo(200);
+        verify(queue).topicStudyStats(eq(7L), eq(List.of(3L, 4L)),
+                eq(LocalDateTime.ofInstant(NOW, ZoneOffset.UTC)),
+                eq(LocalDateTime.of(2026, 11, 7, 17, 0)),
+                eq(LocalDateTime.of(2026, 11, 8, 17, 0)),
+                eq(Instant.parse("2026-11-07T17:00:00Z")),
+                eq(Instant.parse("2026-11-08T17:00:00Z")),
+                eq(CollectionStudyPlanner.DUE_STATES),
+                eq(CollectionStudyPlanner.LEARNING_STATES));
         verify(cards).reviewUsage(7L, List.of(3L, 4L), LocalDate.of(2026, 11, 8),
                 Instant.parse("2026-11-07T17:00:00Z"));
     }
@@ -54,7 +62,7 @@ class CollectionStudyPlannerTest {
         preference.setReviewCardsPerDay(0);
         when(settings.findByUserIdAndCollectionIdIn(7L, List.of(3L))).thenReturn(List.of(preference));
         var rows = List.of(stats(11, 3, 50, 50, 3, 0));
-        when(queue.topicStudyStats(eq(7L), anyList(), any(), any(), any(), any(), anyList(), anyList()))
+        when(queue.topicStudyStats(eq(7L), anyList(), any(), any(), any(), any(), any(), anyList(), anyList()))
                 .thenReturn(rows);
         var snapshot = planner.snapshot(7L, List.of(3L), NOW);
         var counts = snapshot.budgets().get(3L).counts(3L, null, snapshot.collections().get(3L));
@@ -72,7 +80,7 @@ class CollectionStudyPlannerTest {
         var grandchild = Topic.builder().id(13L).parent(a).build();
         when(topics.findByCollectionId(3L)).thenReturn(List.of(root, a, b, grandchild));
         var rows = List.of(stats(11, 3, 2, 0, 0, 18), stats(12, 3, 5, 0, 0, 0), stats(13, 3, 5, 0, 0, 0));
-        when(queue.topicStudyStats(eq(7L), anyList(), any(), any(), any(), any(), anyList(), anyList()))
+        when(queue.topicStudyStats(eq(7L), anyList(), any(), any(), any(), any(), any(), anyList(), anyList()))
                 .thenReturn(rows);
         var overview = planner.overview(7L, 3L);
         assertThat(overview.collection().newCount()).isEqualTo(2);
