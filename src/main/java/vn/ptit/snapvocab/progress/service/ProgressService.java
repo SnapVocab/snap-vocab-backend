@@ -30,6 +30,7 @@ import vn.ptit.snapvocab.progress.domain.enumeration.LearningEventType;
 import vn.ptit.snapvocab.progress.repository.LearningEventRepository;
 import vn.ptit.snapvocab.quiz.repository.QuizRepository;
 import vn.ptit.snapvocab.shop.service.Economy;
+import vn.ptit.snapvocab.study.service.CollectionStudyPlanner;
 import vn.ptit.snapvocab.user.domain.User;
 import vn.ptit.snapvocab.user.repository.UserRepository;
 import vn.ptit.snapvocab.vocab.domain.enumeration.CardState;
@@ -208,8 +209,13 @@ public class ProgressService {
 
 	/** Workload, not a learning state; suspended cards are never due. {@code due} is stored in UTC (TD-NOTIF-01). */
 	private long dueCount(Long userId) {
-		return fsrsRecordRepository.countByUserIdAndStateNotAndDueLessThanEqual(userId, CardState.SUSPENDED,
-				LocalDateTime.now(ZoneOffset.UTC));
+		Instant now = Instant.now();
+		LocalDate today = LocalDate.ofInstant(now, ZONE);
+		return fsrsRecordRepository.countDueToday(userId, CardState.SUSPENDED,
+				CollectionStudyPlanner.LEARNING_STATES,
+				LocalDateTime.ofInstant(now, ZoneOffset.UTC),
+				today.atStartOfDay(ZONE).withZoneSameInstant(ZoneOffset.UTC).toLocalDateTime(),
+				today.plusDays(1).atStartOfDay(ZONE).withZoneSameInstant(ZoneOffset.UTC).toLocalDateTime());
 	}
 
 	private User findUser(Long userId) {
