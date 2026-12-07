@@ -19,6 +19,7 @@ pipeline {
         IMAGE_REPO = 'ghcr.io/thanhthbm/snapvocab-backend'
         DEPLOY_DIR = '/opt/snapvocab'
         AGENT_WORKSPACE_VOLUME = 'jenkins_agent_home'
+        CI_NETWORK = 'jenkins_default'
     }
 
     stages {
@@ -43,6 +44,7 @@ pipeline {
                     docker compose version
                     test -r "$DEPLOY_DIR/.env.prod"
                     docker volume inspect "$AGENT_WORKSPACE_VOLUME" >/dev/null
+                    docker network inspect "$CI_NETWORK" >/dev/null
                     docker compose -p snapvocab -f "$DEPLOY_DIR/docker-compose.yml" config --quiet
                     docker pull maven:3.9-eclipse-temurin-17
                     docker pull curlimages/curl:latest
@@ -57,6 +59,7 @@ pipeline {
                 sh '''
                     set -eu
                     docker run --rm --name "$CI_NAME-build" \
+                      --network "$CI_NETWORK" \
                       --user "$(id -u):$(id -g)" \
                       --mount "type=volume,src=$AGENT_WORKSPACE_VOLUME,dst=/home/jenkins/agent" \
                       -w "$WORKSPACE" -e MAVEN_CONFIG=/tmp/.m2 \
