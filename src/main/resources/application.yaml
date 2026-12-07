@@ -25,6 +25,10 @@ leaderboard:
 mission:
   alert-email: ${MISSION_ALERT_EMAIL:}
 
+story:
+  # Keep the configured secret stable across deployments so stored API keys remain readable.
+  encryption-secret: ${STORY_ENCRYPTION_SECRET:snapvocab-ai-provider-default-secret-32b}
+
 notification:
   srs-reminder:
     enabled: ${NOTIFICATION_SRS_REMINDER_ENABLED:false}
