@@ -57,8 +57,8 @@ root so Spring can load `.env`. Jenkins gets production values from
 Run `sh ./mvnw test` on macOS/Linux or `.\mvnw.cmd test` on Windows. For
 database-backed integration tests, use a dedicated test database and set
 `SNAPVOCAB_TEST_DB_URL`, `SNAPVOCAB_TEST_DB_USERNAME`, and
-`SNAPVOCAB_TEST_DB_PASSWORD`. See the [Jenkinsfile](Jenkinsfile) for the MySQL
-and MariaDB test commands used in CI.
+`SNAPVOCAB_TEST_DB_PASSWORD`. The [deployment pipeline](Jenkinsfile) packages
+the application without running the Maven test suite.
 
 Pushes that change `prod` trigger Jenkins. See the
 [production deployment guide](ops/jenkins/README.md) and the

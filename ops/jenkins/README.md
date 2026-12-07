@@ -39,11 +39,12 @@ Runpod Serverless requires a remote `AI_SERVICE_URL` and a `RUNPOD_API_KEY`.
 
 ## Pipeline and recovery
 
-The [Jenkinsfile](../../Jenkinsfile) checks the deployment inputs, runs Maven on
-Java 17 against temporary MySQL 8 and MariaDB 10.11 databases, and pushes an image
-to GHCR tagged `build-<number>-<commit>`. When `DEPLOY_PRODUCTION` is enabled,
-Jenkins updates the backend and checks `/api/collections/system`. If the check
-fails, Jenkins restores the previous image when one is available.
+The [Jenkinsfile](../../Jenkinsfile) checks the deployment inputs, packages the
+application with Maven on Java 17 without running the test suite, and pushes an
+image to GHCR tagged `build-<number>-<commit>`. When `DEPLOY_PRODUCTION` is
+enabled, Jenkins updates the backend and checks `/api/collections/system`. If
+the update or check fails, Jenkins attempts to restore the previous image when
+one is available.
 
 To check the running service, connect with `ssh oracle` and run:
 
