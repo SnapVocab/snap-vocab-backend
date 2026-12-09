@@ -33,7 +33,10 @@ public interface StudyQueueRepository extends JpaRepository<FsrsRecord, Long> {
     @Query("""
             SELECT ti.topic.id AS topicId, ti.topic.collection.id AS collectionId,
               SUM(CASE WHEN fr.id IS NULL AND ti.topic.hiddenAt IS NULL THEN 1 ELSE 0 END) AS newCount,
-              SUM(CASE WHEN fr.due <= :now AND fr.state IN :states THEN 1 ELSE 0 END) AS dueCount,
+              SUM(CASE WHEN fr.state IN :states AND (
+                  (fr.state IN :learningStates AND fr.lastReview >= :dayStart AND fr.due <= :now)
+                  OR ((fr.state NOT IN :learningStates OR fr.lastReview IS NULL OR fr.lastReview < :dayStart) AND fr.due < :dayEnd)
+              ) THEN 1 ELSE 0 END) AS dueCount,
               SUM(CASE WHEN fr.due <= :now AND fr.state IN :learningStates
                         AND fr.lastReview >= :dayStart THEN 1 ELSE 0 END) AS learningCount,
               SUM(CASE WHEN fr.createdAt >= :from AND fr.createdAt < :to THEN 1 ELSE 0 END) AS newStarted,
@@ -43,7 +46,8 @@ public interface StudyQueueRepository extends JpaRepository<FsrsRecord, Long> {
             GROUP BY ti.topic.id, ti.topic.collection.id
             """)
     List<TopicStudyStats> topicStudyStats(Long userId, List<Long> collectionIds, LocalDateTime now,
-            LocalDateTime dayStart, Instant from, Instant to, List<CardState> states, List<CardState> learningStates);
+            LocalDateTime dayStart, LocalDateTime dayEnd, Instant from, Instant to, List<CardState> states,
+            List<CardState> learningStates);
 
     @Query("""
             SELECT fr FROM FsrsRecord fr
@@ -57,11 +61,11 @@ public interface StudyQueueRepository extends JpaRepository<FsrsRecord, Long> {
     @Query("""
             SELECT fr FROM FsrsRecord fr
             WHERE fr.user.id = :userId AND fr.topicItem.topic.id IN :topicIds
-              AND fr.due <= :now AND fr.state IN :states
+              AND fr.due < :dayEnd AND fr.state IN :states
               AND (fr.state NOT IN :learningStates OR fr.lastReview IS NULL OR fr.lastReview < :dayStart)
             ORDER BY fr.due, fr.id
             """)
-    List<FsrsRecord> findQuotaReviews(Long userId, List<Long> topicIds, LocalDateTime now,
+    List<FsrsRecord> findQuotaReviews(Long userId, List<Long> topicIds, LocalDateTime dayEnd,
             LocalDateTime dayStart, List<CardState> states, List<CardState> learningStates, Pageable pageable);
 
 	@Modifying(flushAutomatically = true)
@@ -105,13 +109,13 @@ public interface StudyQueueRepository extends JpaRepository<FsrsRecord, Long> {
 			SELECT COUNT(fr) FROM FsrsRecord fr
 			WHERE fr.user.id = :userId
 			  AND fr.topicItem.topic.id IN :topicIds
-			  AND fr.due <= :now
+			  AND fr.due < :until
 			  AND fr.state IN :states
 			""")
 	long countDue(
 			@Param("userId") Long userId,
 			@Param("topicIds") List<Long> topicIds,
-			@Param("now") LocalDateTime now,
+			@Param("until") LocalDateTime until,
 			@Param("states") List<CardState> states);
 
 	@Query("""

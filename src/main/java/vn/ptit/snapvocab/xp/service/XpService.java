@@ -28,6 +28,7 @@ public class XpService {
 	private final ExperienceLogRepository experienceLogRepository;
 	private final BoosterActivationRepository activationRepository;
 	private final LevelRepository levelRepository;
+	private final LevelUpService levelUpService;
 
 	/** Level = highest {@code levels.required_exp <= users.exp}; null if no level is configured that low. */
 	@Transactional(readOnly = true)
@@ -86,7 +87,9 @@ public class XpService {
 				.eventKey(eventKey)
 				.createdAt(now)
 				.build());
-		user.setExp(user.getExp() + log.getAmount());
+		long before = user.getExp();
+		user.setExp(before + log.getAmount());
+		levelUpService.onExpGained(user, before, user.getExp());
 		return log;
 	}
 }

@@ -155,7 +155,7 @@ public class StudyService {
 	@Transactional(readOnly = true)
 	public List<StudyCollectionDTO> getLibrary(Long userId) {
 		Map<Long, StudyQueueRepository.StudiedCollection> studied = studyQueueRepository
-				.findStudiedCollections(userId, nowUtc(), REVIEWABLE_STATES).stream()
+				.findStudiedCollections(userId, endOfTodayUtc(), REVIEWABLE_STATES).stream()
 				.collect(Collectors.toMap(StudyQueueRepository.StudiedCollection::getCollectionId, Function.identity()));
 		List<Collection> collections = activeLibraryCollections(userId);
 		if (collections.isEmpty()) {
@@ -187,8 +187,9 @@ public class StudyService {
         int limit = STUDY_QUEUE_BATCH_SIZE;
         Instant instant = Instant.now();
         LocalDateTime now = LocalDateTime.ofInstant(instant, FSRS_ZONE);
-        LocalDateTime dayStart = LocalDate.now(STUDY_ZONE).atStartOfDay(STUDY_ZONE)
-                .withZoneSameInstant(FSRS_ZONE).toLocalDateTime();
+        LocalDate today = LocalDate.ofInstant(instant, STUDY_ZONE);
+        LocalDateTime dayStart = today.atStartOfDay(STUDY_ZONE).withZoneSameInstant(FSRS_ZONE).toLocalDateTime();
+        LocalDateTime dayEnd = today.plusDays(1).atStartOfDay(STUDY_ZONE).withZoneSameInstant(FSRS_ZONE).toLocalDateTime();
         var snapshot = collectionPlanner.snapshot(userId, new ArrayList<>(scopes.keySet()), instant);
         List<FsrsRecord> dueRecords = new ArrayList<>();
         List<TopicItem> newItems = new ArrayList<>();
@@ -198,7 +199,7 @@ public class StudyService {
             dueRecords.addAll(studyQueueRepository.findIntradayLearning(userId, scope.getValue(), now,
                     dayStart, CollectionStudyPlanner.LEARNING_STATES, PageRequest.of(0, limit)));
             if (budget.reviewRemaining() > 0) {
-                dueRecords.addAll(studyQueueRepository.findQuotaReviews(userId, scope.getValue(), now, dayStart,
+                dueRecords.addAll(studyQueueRepository.findQuotaReviews(userId, scope.getValue(), dayEnd, dayStart,
                         REVIEWABLE_STATES, CollectionStudyPlanner.LEARNING_STATES,
                         PageRequest.of(0, Math.min(limit, budget.reviewRemaining()))));
             }
@@ -266,7 +267,7 @@ public class StudyService {
     }
 
     private List<Collection> activeLibraryCollections(Long userId) {
-        Set<Long> ids = studyQueueRepository.findStudiedCollections(userId, nowUtc(), REVIEWABLE_STATES)
+        Set<Long> ids = studyQueueRepository.findStudiedCollections(userId, endOfTodayUtc(), REVIEWABLE_STATES)
                 .stream().map(StudyQueueRepository.StudiedCollection::getCollectionId)
                 .collect(Collectors.toCollection(java.util.HashSet::new));
         ids.addAll(collectionSettingsRepository.findCollectionIdsByUserId(userId));
@@ -285,6 +286,11 @@ public class StudyService {
 
 	private static LocalDateTime nowUtc() {
 		return LocalDateTime.ofInstant(Instant.now(), FSRS_ZONE);
+	}
+
+	private static LocalDateTime endOfTodayUtc() {
+		return LocalDate.now(STUDY_ZONE).plusDays(1).atStartOfDay(STUDY_ZONE)
+				.withZoneSameInstant(FSRS_ZONE).toLocalDateTime();
 	}
 
 	private List<TopicItem> findNewItems(Long userId, List<Long> topicIds, int limit) {

@@ -11,6 +11,7 @@ import jakarta.persistence.FetchType;
 import jakarta.persistence.GeneratedValue;
 import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
+import jakarta.persistence.Index;
 import jakarta.persistence.JoinColumn;
 import jakarta.persistence.ManyToOne;
 import jakarta.persistence.OneToMany;
@@ -27,7 +28,7 @@ import vn.ptit.snapvocab.vocab.domain.enumeration.CollectionType;
 
 @Setter
 @Entity
-@Table(name = "collections")
+@Table(name = "collections", indexes = @Index(name = "idx_collections_type", columnList = "type"))
 @Getter
 @AllArgsConstructor
 @NoArgsConstructor

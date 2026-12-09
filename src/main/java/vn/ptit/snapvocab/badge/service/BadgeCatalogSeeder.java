@@ -58,7 +58,13 @@ public class BadgeCatalogSeeder implements ApplicationRunner {
 				badge(41, "WORDS_100", BadgeMetric.DISTINCT_WORDS_ADDED, 100, "Kho Từ Trăm Chữ",
 						"Tự thêm 100 từ khác nhau vào bộ sưu tập của bạn"),
 				badge(42, "WORDS_500", BadgeMetric.DISTINCT_WORDS_ADDED, 500, "Thư Viện Sống",
-						"Tự thêm 500 từ khác nhau vào bộ sưu tập của bạn"));
+						"Tự thêm 500 từ khác nhau vào bộ sưu tập của bạn"),
+				badge(50, "PRON_5", BadgeMetric.PRONUNCIATION_PRACTICED, 5, "Mở Lời Tự Tin",
+						"Luyện phát âm đạt chuẩn (≥ 75%) 5 lần cùng AI Speech"),
+				badge(51, "PRON_30", BadgeMetric.PRONUNCIATION_PRACTICED, 30, "Giọng Đọc Chuẩn Xác",
+						"Luyện phát âm đạt chuẩn (≥ 75%) 30 lần cùng AI Speech"),
+				badge(52, "PRON_100", BadgeMetric.PRONUNCIATION_PRACTICED, 100, "Bậc Thầy Phát Âm",
+						"Luyện phát âm đạt chuẩn (≥ 75%) 100 lần cùng AI Speech"));
 	}
 
 	/** PD-BDG-14 by tier (sort order ends in 0, 1, 2): Coin + XP for the first two, XP (plus a frame) for the last. */

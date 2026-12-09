@@ -2,8 +2,7 @@ package vn.ptit.snapvocab.mission.service;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
 import java.util.List;
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.boot.ApplicationArguments;
 import org.springframework.boot.ApplicationRunner;
 import org.springframework.stereotype.Component;
@@ -30,9 +29,8 @@ import vn.ptit.snapvocab.mission.repository.MissionTemplateRepository;
  * </ul>
  */
 @Component
+@Slf4j
 public class MissionCatalogSeeder implements ApplicationRunner {
-
-	private static final Logger LOG = LoggerFactory.getLogger(MissionCatalogSeeder.class);
 
 	private final MissionTemplateRepository templateRepository;
 	private final AdminAuditService audit;
@@ -67,7 +65,7 @@ public class MissionCatalogSeeder implements ApplicationRunner {
 		}
 		List<MissionTemplate> active = templateRepository.findByActiveTrueOrderById();
 		if (active.isEmpty()) {
-			LOG.warn("Daily Mission not activated: no active mission template; GET /api/me/daily-missions answers 503");
+			log.warn("Daily Mission not activated: no active mission template; GET /api/me/daily-missions answers 503");
 		} else if (!MissionTracker.satisfiesInvariant(active)) {
 			throw new IllegalStateException("Active mission catalog (" + active.size()
 					+ " templates) violates the daily_mission.md §4.2 invariant");
@@ -109,7 +107,13 @@ public class MissionCatalogSeeder implements ApplicationRunner {
 						MissionTriggerEvent.SCAN_WORD_SAVED, null, null, 5, 10, 30, MissionEligibilityRule.NONE),
 				template("STUDY_10_CARDS", "Ôn Thẻ Chăm Chỉ", "Học hoặc ôn 10 thẻ", MissionCategory.SRS,
 						MissionTriggerEvent.SRS_REVIEW_COMPLETED, null, null, 10, 15, 40,
-						MissionEligibilityRule.HAS_STUDY_CARDS_FOR_TARGET));
+						MissionEligibilityRule.HAS_STUDY_CARDS_FOR_TARGET),
+				template("PRONUNCIATION_5_WORDS", "Luyện Giọng Mỗi Ngày", "Luyện phát âm 5 từ đạt ≥ 70%",
+						MissionCategory.PRONUNCIATION, MissionTriggerEvent.PRONUNCIATION_PRACTICED, 70, null, 5, 15, 30,
+						MissionEligibilityRule.NONE),
+				template("PRONUNCIATION_GOOD_3", "Phát Âm Chuẩn Bản Xứ", "Đạt ≥ 85% cho 3 lượt luyện phát âm",
+						MissionCategory.PRONUNCIATION, MissionTriggerEvent.PRONUNCIATION_PRACTICED, 85, null, 3, 15, 40,
+						MissionEligibilityRule.NONE));
 	}
 
 	private static MissionTemplate inactive(MissionTemplate template) {

@@ -10,6 +10,7 @@ notification:
 
 spring:
   config:
+    # Used for local prod runs. Jenkins supplies .env.prod via Compose's env_file.
     import: optional:file:./.env[.properties]
 
   datasource:

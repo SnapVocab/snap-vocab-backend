@@ -7,6 +7,7 @@ import jakarta.persistence.FetchType;
 import jakarta.persistence.GeneratedValue;
 import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
+import jakarta.persistence.Index;
 import jakarta.persistence.JoinColumn;
 import jakarta.persistence.ManyToOne;
 import jakarta.persistence.OneToMany;
@@ -27,7 +28,7 @@ import vn.ptit.snapvocab.common.domain.BaseTimeEntity;
 @NoArgsConstructor
 @AllArgsConstructor
 @Builder
-@Table(name = "topics")
+@Table(name = "topics", indexes = @Index(name = "idx_topics_coll_parent_hidden", columnList = "collection_id, parent_id, hidden_at"))
 @Entity
 public class Topic extends BaseTimeEntity {
 

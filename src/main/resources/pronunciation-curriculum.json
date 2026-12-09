@@ -1,0 +1,2523 @@
+{
+  "version": 2,
+  "units": [
+    {
+      "code": "monophthongs",
+      "title": "Nguyên âm đơn (12 âm)",
+      "description": "Làm chủ độ căng, độ mở hàm và trường độ của 12 nguyên âm đơn tiếng Anh.",
+      "sortOrder": 1,
+      "lessons": [
+        {
+          "code": "i-long-short",
+          "title": "Cặp âm /iː/ và /ɪ/",
+          "targetPhonemes": [
+            "iː",
+            "ɪ"
+          ],
+          "tipVi": "Với /iː/, kéo nhẹ khóe miệng sang hai bên như mỉm cười và giữ hơi dài. Với /ɪ/, thả lỏng môi, miệng hơi hé và phát âm ngắn gọn.",
+          "sortOrder": 1,
+          "items": [
+            {
+              "text": "sheep",
+              "ipa": "/ʃiːp/",
+              "meaningVi": "con cừu",
+              "itemType": "WORD",
+              "wordId": 23771350,
+              "sortOrder": 1
+            },
+            {
+              "text": "ship",
+              "ipa": "/ʃɪp/",
+              "meaningVi": "con tàu",
+              "itemType": "WORD",
+              "wordId": 21317350,
+              "sortOrder": 2
+            },
+            {
+              "text": "seat",
+              "ipa": "/siːt/",
+              "meaningVi": "chỗ ngồi",
+              "itemType": "WORD",
+              "wordId": 19579950,
+              "sortOrder": 3
+            },
+            {
+              "text": "sit",
+              "ipa": "/sɪt/",
+              "meaningVi": "ngồi xuống",
+              "itemType": "WORD",
+              "wordId": 24634700,
+              "sortOrder": 4
+            },
+            {
+              "text": "leave",
+              "ipa": "/liːv/",
+              "meaningVi": "rời đi",
+              "itemType": "WORD",
+              "wordId": 21292750,
+              "sortOrder": 5
+            },
+            {
+              "text": "live",
+              "ipa": "/lɪv/",
+              "meaningVi": "sống",
+              "itemType": "WORD",
+              "wordId": 21293950,
+              "sortOrder": 6
+            },
+            {
+              "text": "Please sit in this seat.",
+              "ipa": "/pliːz sɪt ɪn ðɪs siːt/",
+              "meaningVi": "Xin mời ngồi vào chỗ này.",
+              "itemType": "SENTENCE",
+              "wordId": null,
+              "sortOrder": 7
+            }
+          ]
+        },
+        {
+          "code": "u-long-short",
+          "title": "Cặp âm /uː/ và /ʊ/",
+          "targetPhonemes": [
+            "uː",
+            "ʊ"
+          ],
+          "tipVi": "Với /uː/, chu tròn môi rõ về phía trước và kéo hơi dài. Với /ʊ/, môi chỉ hơi tròn, hàm thả lỏng và bật âm thật ngắn.",
+          "sortOrder": 2,
+          "items": [
+            {
+              "text": "food",
+              "ipa": "/fuːd/",
+              "meaningVi": "thức ăn",
+              "itemType": "WORD",
+              "wordId": 21280700,
+              "sortOrder": 1
+            },
+            {
+              "text": "foot",
+              "ipa": "/fʊt/",
+              "meaningVi": "bàn chân",
+              "itemType": "WORD",
+              "wordId": 24626750,
+              "sortOrder": 2
+            },
+            {
+              "text": "pool",
+              "ipa": "/puːl/",
+              "meaningVi": "hồ bơi",
+              "itemType": "WORD",
+              "wordId": 18868200,
+              "sortOrder": 3
+            },
+            {
+              "text": "pull",
+              "ipa": "/pʊl/",
+              "meaningVi": "kéo",
+              "itemType": "WORD",
+              "wordId": 18900600,
+              "sortOrder": 4
+            },
+            {
+              "text": "fool",
+              "ipa": "/fuːl/",
+              "meaningVi": "kẻ ngốc",
+              "itemType": "WORD",
+              "wordId": 24626600,
+              "sortOrder": 5
+            },
+            {
+              "text": "full",
+              "ipa": "/fʊl/",
+              "meaningVi": "đầy, no",
+              "itemType": "WORD",
+              "wordId": 21482150,
+              "sortOrder": 6
+            },
+            {
+              "text": "The pool is full near our good food shop.",
+              "ipa": "/ðə puːl ɪz fʊl nɪr aʊr ɡʊd fuːd ʃɑːp/",
+              "meaningVi": "Hồ bơi rất đông cạnh quán ăn ngon của chúng tôi.",
+              "itemType": "SENTENCE",
+              "wordId": null,
+              "sortOrder": 7
+            }
+          ]
+        },
+        {
+          "code": "ae-vs-e",
+          "title": "Cặp âm /æ/ và /e/",
+          "targetPhonemes": [
+            "æ",
+            "e"
+          ],
+          "tipVi": "Âm /æ/ (e bẹt) cần hạ hàm dưới mở rộng và ép nhẹ đầu lưỡi sau răng dưới. Âm /e/ mở miệng vừa phải như 'e' và đọc dứt khoát.",
+          "sortOrder": 3,
+          "items": [
+            {
+              "text": "bad",
+              "ipa": "/bæd/",
+              "meaningVi": "tệ, xấu",
+              "itemType": "WORD",
+              "wordId": 24717550,
+              "sortOrder": 1
+            },
+            {
+              "text": "bed",
+              "ipa": "/bed/",
+              "meaningVi": "cái giường",
+              "itemType": "WORD",
+              "wordId": 16835500,
+              "sortOrder": 2
+            },
+            {
+              "text": "man",
+              "ipa": "/mæn/",
+              "meaningVi": "người đàn ông",
+              "itemType": "WORD",
+              "wordId": 16833250,
+              "sortOrder": 3
+            },
+            {
+              "text": "men",
+              "ipa": "/men/",
+              "meaningVi": "những người đàn ông",
+              "itemType": "WORD",
+              "wordId": 18125300,
+              "sortOrder": 4
+            },
+            {
+              "text": "hat",
+              "ipa": "/hæt/",
+              "meaningVi": "cái mũ",
+              "itemType": "WORD",
+              "wordId": 21285950,
+              "sortOrder": 5
+            },
+            {
+              "text": "head",
+              "ipa": "/hed/",
+              "meaningVi": "cái đầu",
+              "itemType": "WORD",
+              "wordId": 23741150,
+              "sortOrder": 6
+            },
+            {
+              "text": "The man put his hat near the bed.",
+              "ipa": "/ðə mæn pʊt hɪz hæt nɪr ðə bed/",
+              "meaningVi": "Người đàn ông đặt mũ cạnh chiếc giường.",
+              "itemType": "SENTENCE",
+              "wordId": null,
+              "sortOrder": 7
+            }
+          ]
+        },
+        {
+          "code": "wedge-vs-open-a",
+          "title": "Cặp âm /ʌ/ và /ɑː/",
+          "targetPhonemes": [
+            "ʌ",
+            "ɑː"
+          ],
+          "tipVi": "Âm /ʌ/ đặt lưỡi ở giữa miệng, bật ngắn như 'ă' gọn. Âm /ɑː/ hạ sâu hàm dưới, mở rộng cuống họng như khi bác sĩ bảo há miệng đọc 'a'.",
+          "sortOrder": 4,
+          "items": [
+            {
+              "text": "cup",
+              "ipa": "/kʌp/",
+              "meaningVi": "cái cốc",
+              "itemType": "WORD",
+              "wordId": 21269400,
+              "sortOrder": 1
+            },
+            {
+              "text": "car",
+              "ipa": "/kɑːr/",
+              "meaningVi": "xe hơi",
+              "itemType": "WORD",
+              "wordId": 17212100,
+              "sortOrder": 2
+            },
+            {
+              "text": "luck",
+              "ipa": "/lʌk/",
+              "meaningVi": "sự may mắn",
+              "itemType": "WORD",
+              "wordId": 17743150,
+              "sortOrder": 3
+            },
+            {
+              "text": "lock",
+              "ipa": "/lɑːk/",
+              "meaningVi": "ổ khóa, khóa lại",
+              "itemType": "WORD",
+              "wordId": 16813800,
+              "sortOrder": 4
+            },
+            {
+              "text": "hut",
+              "ipa": "/hʌt/",
+              "meaningVi": "túp lều",
+              "itemType": "WORD",
+              "wordId": 19638550,
+              "sortOrder": 5
+            },
+            {
+              "text": "hot",
+              "ipa": "/hɑːt/",
+              "meaningVi": "nóng",
+              "itemType": "WORD",
+              "wordId": 18576450,
+              "sortOrder": 6
+            },
+            {
+              "text": "She left a hot cup in her car.",
+              "ipa": "/ʃiː left ə hɑːt kʌp ɪn hɜːr kɑːr/",
+              "meaningVi": "Cô ấy để một cốc nước nóng trong xe hơi.",
+              "itemType": "SENTENCE",
+              "wordId": null,
+              "sortOrder": 7
+            }
+          ]
+        },
+        {
+          "code": "open-o-vs-open-a",
+          "title": "Cặp âm /ɔː/ và /ɑː/",
+          "targetPhonemes": [
+            "ɔː",
+            "ɑː"
+          ],
+          "tipVi": "Âm /ɔː/ thu tròn môi vừa phải và hơi đẩy ra trước (như 'o' sâu). Âm /ɑː/ mở rộng hàm theo chiều dọc và không chu môi.",
+          "sortOrder": 5,
+          "items": [
+            {
+              "text": "law",
+              "ipa": "/lɔː/",
+              "meaningVi": "luật pháp",
+              "itemType": "WORD",
+              "wordId": 21292500,
+              "sortOrder": 1
+            },
+            {
+              "text": "lot",
+              "ipa": "/lɑːt/",
+              "meaningVi": "nhiều, lô đất",
+              "itemType": "WORD",
+              "wordId": 18451150,
+              "sortOrder": 2
+            },
+            {
+              "text": "caught",
+              "ipa": "/kɔːt/",
+              "meaningVi": "đã bắt được",
+              "itemType": "WORD",
+              "wordId": 24612350,
+              "sortOrder": 3
+            },
+            {
+              "text": "cot",
+              "ipa": "/kɑːt/",
+              "meaningVi": "giường xếp",
+              "itemType": "WORD",
+              "wordId": 19556500,
+              "sortOrder": 4
+            },
+            {
+              "text": "walk",
+              "ipa": "/wɔːk/",
+              "meaningVi": "đi bộ",
+              "itemType": "WORD",
+              "wordId": 23974600,
+              "sortOrder": 5
+            },
+            {
+              "text": "clock",
+              "ipa": "/klɑːk/",
+              "meaningVi": "đồng hồ treo tường",
+              "itemType": "WORD",
+              "wordId": 21263050,
+              "sortOrder": 6
+            },
+            {
+              "text": "We walk past the big clock every morning.",
+              "ipa": "/wiː wɔːk pæst ðə bɪɡ klɑːk ˈevri ˈmɔːrnɪŋ/",
+              "meaningVi": "Chúng tôi đi bộ ngang qua chiếc đồng hồ lớn mỗi sáng.",
+              "itemType": "SENTENCE",
+              "wordId": null,
+              "sortOrder": 7
+            }
+          ]
+        },
+        {
+          "code": "er-and-schwa",
+          "title": "Âm /ɜːr/ và Âm giảm /ə/ (Schwa)",
+          "targetPhonemes": [
+            "ɜː",
+            "ə"
+          ],
+          "tipVi": "Âm /ɜːr/ nhấn trọng âm: hơi chu môi và cong nhẹ đầu lưỡi vào trong. Âm /ə/ không bao giờ mang trọng âm: thả lỏng hoàn toàn, đọc lướt nhẹ như 'ơ' ngắn.",
+          "sortOrder": 6,
+          "items": [
+            {
+              "text": "bird",
+              "ipa": "/bɜːrd/",
+              "meaningVi": "con chim",
+              "itemType": "WORD",
+              "wordId": 21252750,
+              "sortOrder": 1
+            },
+            {
+              "text": "work",
+              "ipa": "/wɜːrk/",
+              "meaningVi": "làm việc",
+              "itemType": "WORD",
+              "wordId": 24608450,
+              "sortOrder": 2
+            },
+            {
+              "text": "world",
+              "ipa": "/wɜːrld/",
+              "meaningVi": "thế giới",
+              "itemType": "WORD",
+              "wordId": 23885650,
+              "sortOrder": 3
+            },
+            {
+              "text": "about",
+              "ipa": "/əˈbaʊt/",
+              "meaningVi": "về, khoảng",
+              "itemType": "WORD",
+              "wordId": 18157800,
+              "sortOrder": 4
+            },
+            {
+              "text": "sofa",
+              "ipa": "/ˈsoʊfə/",
+              "meaningVi": "ghế sô pha",
+              "itemType": "WORD",
+              "wordId": 18041550,
+              "sortOrder": 5
+            },
+            {
+              "text": "banana",
+              "ipa": "/bəˈnænə/",
+              "meaningVi": "quả chuối",
+              "itemType": "WORD",
+              "wordId": 17101800,
+              "sortOrder": 6
+            },
+            {
+              "text": "This bird travels around the world.",
+              "ipa": "/ðɪs bɜːrd ˈtrævəlz əˈraʊnd ðə wɜːrld/",
+              "meaningVi": "Chú chim này bay vòng quanh thế giới.",
+              "itemType": "SENTENCE",
+              "wordId": null,
+              "sortOrder": 7
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "code": "diphthongs",
+      "title": "Nguyên âm đôi (8 âm)",
+      "description": "Luyện chuyển khẩu hình mượt mà từ âm gốc sang âm trượt để nói có độ vang bản xứ.",
+      "sortOrder": 2,
+      "lessons": [
+        {
+          "code": "diphthong-ei",
+          "title": "Nguyên âm đôi /eɪ/",
+          "targetPhonemes": [
+            "eɪ"
+          ],
+          "tipVi": "Bắt đầu ở khẩu hình /e/ rồi lướt nhanh lên /ɪ/ bằng cách hơi nâng lưỡi và kéo nhẹ khóe miệng. Tránh đọc phẳng thành 'ê' tiếng Việt.",
+          "sortOrder": 1,
+          "items": [
+            {
+              "text": "rain",
+              "ipa": "/reɪn/",
+              "meaningVi": "cơn mưa",
+              "itemType": "WORD",
+              "wordId": 21310400,
+              "sortOrder": 1
+            },
+            {
+              "text": "day",
+              "ipa": "/deɪ/",
+              "meaningVi": "ban ngày",
+              "itemType": "WORD",
+              "wordId": 18122800,
+              "sortOrder": 2
+            },
+            {
+              "text": "name",
+              "ipa": "/neɪm/",
+              "meaningVi": "tên gọi",
+              "itemType": "WORD",
+              "wordId": 21298600,
+              "sortOrder": 3
+            },
+            {
+              "text": "make",
+              "ipa": "/meɪk/",
+              "meaningVi": "làm, chế tạo",
+              "itemType": "WORD",
+              "wordId": 21294900,
+              "sortOrder": 4
+            },
+            {
+              "text": "late",
+              "ipa": "/leɪt/",
+              "meaningVi": "muộn",
+              "itemType": "WORD",
+              "wordId": 23757700,
+              "sortOrder": 5
+            },
+            {
+              "text": "train",
+              "ipa": "/treɪn/",
+              "meaningVi": "tàu hỏa",
+              "itemType": "WORD",
+              "wordId": 19075100,
+              "sortOrder": 6
+            },
+            {
+              "text": "The train arrived late on a rainy day.",
+              "ipa": "/ðə treɪn əˈraɪvd leɪt ɑːn ə ˈreɪni deɪ/",
+              "meaningVi": "Chuyến tàu đến muộn vào một ngày mưa.",
+              "itemType": "SENTENCE",
+              "wordId": null,
+              "sortOrder": 7
+            }
+          ]
+        },
+        {
+          "code": "diphthong-ai",
+          "title": "Nguyên âm đôi /aɪ/",
+          "targetPhonemes": [
+            "aɪ"
+          ],
+          "tipVi": "Mở miệng rộng ở âm /ɑ/ rồi khép dần lên /ɪ/. Chú ý giữ đầy đủ âm cuối sau /aɪ/ như /t/, /m/, /v/ để không bị cụt.",
+          "sortOrder": 2,
+          "items": [
+            {
+              "text": "time",
+              "ipa": "/taɪm/",
+              "meaningVi": "thời gian",
+              "itemType": "WORD",
+              "wordId": 24174450,
+              "sortOrder": 1
+            },
+            {
+              "text": "light",
+              "ipa": "/laɪt/",
+              "meaningVi": "ánh sáng",
+              "itemType": "WORD",
+              "wordId": 24642200,
+              "sortOrder": 2
+            },
+            {
+              "text": "night",
+              "ipa": "/naɪt/",
+              "meaningVi": "ban đêm",
+              "itemType": "WORD",
+              "wordId": 17811400,
+              "sortOrder": 3
+            },
+            {
+              "text": "buy",
+              "ipa": "/baɪ/",
+              "meaningVi": "mua",
+              "itemType": "WORD",
+              "wordId": 24680850,
+              "sortOrder": 4
+            },
+            {
+              "text": "smile",
+              "ipa": "/smaɪl/",
+              "meaningVi": "nụ cười, mỉm cười",
+              "itemType": "WORD",
+              "wordId": 23727000,
+              "sortOrder": 5
+            },
+            {
+              "text": "five",
+              "ipa": "/faɪv/",
+              "meaningVi": "số năm",
+              "itemType": "WORD",
+              "wordId": 17491900,
+              "sortOrder": 6
+            },
+            {
+              "text": "I like to see bright lights at night.",
+              "ipa": "/aɪ laɪk tə siː braɪt laɪts æt naɪt/",
+              "meaningVi": "Tôi thích ngắm ánh đèn rực rỡ vào ban đêm.",
+              "itemType": "SENTENCE",
+              "wordId": null,
+              "sortOrder": 7
+            }
+          ]
+        },
+        {
+          "code": "diphthong-oi",
+          "title": "Nguyên âm đôi /ɔɪ/",
+          "targetPhonemes": [
+            "ɔɪ"
+          ],
+          "tipVi": "Chu tròn môi ở âm /ɔː/ rồi giãn nhanh sang hai bên để trượt lên /ɪ/. Luôn kết thúc rõ phụ âm đi sau nếu có.",
+          "sortOrder": 3,
+          "items": [
+            {
+              "text": "boy",
+              "ipa": "/bɔɪ/",
+              "meaningVi": "cậu bé",
+              "itemType": "WORD",
+              "wordId": 18348300,
+              "sortOrder": 1
+            },
+            {
+              "text": "voice",
+              "ipa": "/vɔɪs/",
+              "meaningVi": "giọng nói",
+              "itemType": "WORD",
+              "wordId": 19528100,
+              "sortOrder": 2
+            },
+            {
+              "text": "choice",
+              "ipa": "/tʃɔɪs/",
+              "meaningVi": "sự lựa chọn",
+              "itemType": "WORD",
+              "wordId": 21261450,
+              "sortOrder": 3
+            },
+            {
+              "text": "coin",
+              "ipa": "/kɔɪn/",
+              "meaningVi": "đồng xu",
+              "itemType": "WORD",
+              "wordId": 18512850,
+              "sortOrder": 4
+            },
+            {
+              "text": "enjoy",
+              "ipa": "/ɪnˈdʒɔɪ/",
+              "meaningVi": "tận hưởng",
+              "itemType": "WORD",
+              "wordId": 21146050,
+              "sortOrder": 5
+            },
+            {
+              "text": "noise",
+              "ipa": "/nɔɪz/",
+              "meaningVi": "tiếng ồn",
+              "itemType": "WORD",
+              "wordId": 18303850,
+              "sortOrder": 6
+            },
+            {
+              "text": "The boy enjoyed the music with his clear voice.",
+              "ipa": "/ðə bɔɪ ɪnˈdʒɔɪd ðə ˈmjuːzɪk wɪð hɪz klɪr vɔɪs/",
+              "meaningVi": "Cậu bé tận hưởng âm nhạc bằng giọng hát trong trẻo.",
+              "itemType": "SENTENCE",
+              "wordId": null,
+              "sortOrder": 7
+            }
+          ]
+        },
+        {
+          "code": "diphthong-ou",
+          "title": "Nguyên âm đôi /oʊ/",
+          "targetPhonemes": [
+            "oʊ"
+          ],
+          "tipVi": "Không đọc cứng thành 'ô'. Hãy bắt đầu từ /o/ hơi thả lỏng rồi khép dần môi tròn nhỏ lại sang âm /ʊ/ ở cuối.",
+          "sortOrder": 4,
+          "items": [
+            {
+              "text": "go",
+              "ipa": "/ɡoʊ/",
+              "meaningVi": "đi",
+              "itemType": "WORD",
+              "wordId": 18904650,
+              "sortOrder": 1
+            },
+            {
+              "text": "home",
+              "ipa": "/hoʊm/",
+              "meaningVi": "nhà, tổ ấm",
+              "itemType": "WORD",
+              "wordId": 18579750,
+              "sortOrder": 2
+            },
+            {
+              "text": "phone",
+              "ipa": "/foʊn/",
+              "meaningVi": "điện thoại",
+              "itemType": "WORD",
+              "wordId": 18841100,
+              "sortOrder": 3
+            },
+            {
+              "text": "cold",
+              "ipa": "/koʊld/",
+              "meaningVi": "lạnh lẽo",
+              "itemType": "WORD",
+              "wordId": 21263800,
+              "sortOrder": 4
+            },
+            {
+              "text": "road",
+              "ipa": "/roʊd/",
+              "meaningVi": "con đường",
+              "itemType": "WORD",
+              "wordId": 21313250,
+              "sortOrder": 5
+            },
+            {
+              "text": "hope",
+              "ipa": "/hoʊp/",
+              "meaningVi": "hy vọng",
+              "itemType": "WORD",
+              "wordId": 21287750,
+              "sortOrder": 6
+            },
+            {
+              "text": "I hope to go home along this cold road.",
+              "ipa": "/aɪ hoʊp tə ɡoʊ hoʊm əˈlɔːŋ ðɪs koʊld roʊd/",
+              "meaningVi": "Tôi hy vọng được về nhà dọc theo con đường lạnh này.",
+              "itemType": "SENTENCE",
+              "wordId": null,
+              "sortOrder": 7
+            }
+          ]
+        },
+        {
+          "code": "diphthong-au",
+          "title": "Nguyên âm đôi /aʊ/",
+          "targetPhonemes": [
+            "aʊ"
+          ],
+          "tipVi": "Hạ hàm mở rộng như chữ /a/ rồi nhanh chóng chu tròn môi khép về /ʊ/. Giữ rõ âm cuối /s/, /d/, /n/ sau âm trượt.",
+          "sortOrder": 5,
+          "items": [
+            {
+              "text": "house",
+              "ipa": "/haʊs/",
+              "meaningVi": "ngôi nhà",
+              "itemType": "WORD",
+              "wordId": 23843850,
+              "sortOrder": 1
+            },
+            {
+              "text": "sound",
+              "ipa": "/saʊnd/",
+              "meaningVi": "âm thanh",
+              "itemType": "WORD",
+              "wordId": 19668550,
+              "sortOrder": 2
+            },
+            {
+              "text": "mouth",
+              "ipa": "/maʊθ/",
+              "meaningVi": "cái miệng",
+              "itemType": "WORD",
+              "wordId": 23814250,
+              "sortOrder": 3
+            },
+            {
+              "text": "cloud",
+              "ipa": "/klaʊd/",
+              "meaningVi": "đám mây",
+              "itemType": "WORD",
+              "wordId": 24613750,
+              "sortOrder": 4
+            },
+            {
+              "text": "brown",
+              "ipa": "/braʊn/",
+              "meaningVi": "màu nâu",
+              "itemType": "WORD",
+              "wordId": 21256300,
+              "sortOrder": 5
+            },
+            {
+              "text": "town",
+              "ipa": "/taʊn/",
+              "meaningVi": "thị trấn",
+              "itemType": "WORD",
+              "wordId": 24502100,
+              "sortOrder": 6
+            },
+            {
+              "text": "We heard a loud sound in the brown house.",
+              "ipa": "/wiː hɜːrd ə laʊd saʊnd ɪn ðə braʊn haʊs/",
+              "meaningVi": "Chúng tôi nghe thấy tiếng động lớn trong ngôi nhà màu nâu.",
+              "itemType": "SENTENCE",
+              "wordId": null,
+              "sortOrder": 7
+            }
+          ]
+        },
+        {
+          "code": "r-colored-diphthongs",
+          "title": "Nhóm nguyên âm lướt /ɪr, er, ʊr/",
+          "targetPhonemes": [
+            "ɪ",
+            "e",
+            "ʊ",
+            "r"
+          ],
+          "tipVi": "Sau nguyên âm chính (/ɪ/, /e/, /ʊ/), hãy uốn nhẹ đầu lưỡi về phía sau để tạo độ vang /r/ mượt mà (đặc trưng Anh-Mỹ).",
+          "sortOrder": 6,
+          "items": [
+            {
+              "text": "near",
+              "ipa": "/nɪr/",
+              "meaningVi": "gần",
+              "itemType": "WORD",
+              "wordId": 24643950,
+              "sortOrder": 1
+            },
+            {
+              "text": "hear",
+              "ipa": "/hɪr/",
+              "meaningVi": "nghe thấy",
+              "itemType": "WORD",
+              "wordId": 24664300,
+              "sortOrder": 2
+            },
+            {
+              "text": "care",
+              "ipa": "/ker/",
+              "meaningVi": "chăm sóc, quan tâm",
+              "itemType": "WORD",
+              "wordId": 21258900,
+              "sortOrder": 3
+            },
+            {
+              "text": "hair",
+              "ipa": "/her/",
+              "meaningVi": "mái tóc",
+              "itemType": "WORD",
+              "wordId": 21285200,
+              "sortOrder": 4
+            },
+            {
+              "text": "tour",
+              "ipa": "/tʊr/",
+              "meaningVi": "chuyến du lịch",
+              "itemType": "WORD",
+              "wordId": 19083300,
+              "sortOrder": 5
+            },
+            {
+              "text": "sure",
+              "ipa": "/ʃʊr/",
+              "meaningVi": "chắc chắn",
+              "itemType": "WORD",
+              "wordId": 24299800,
+              "sortOrder": 6
+            },
+            {
+              "text": "Are you sure you can hear me near here?",
+              "ipa": "/ɑːr juː ʃʊr juː kæn hɪr miː nɪr hɪr/",
+              "meaningVi": "Bạn có chắc là nghe rõ tôi nói từ gần đây không?",
+              "itemType": "SENTENCE",
+              "wordId": null,
+              "sortOrder": 7
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "code": "stops-fricatives",
+      "title": "Phụ âm bật & xát (14 âm)",
+      "description": "Phân biệt chuẩn xác cặp phụ âm vô thanh (bật gió/xì hơi) và hữu thanh (rung cổ họng).",
+      "sortOrder": 3,
+      "lessons": [
+        {
+          "code": "p-vs-b",
+          "title": "Cặp âm bật môi /p/ và /b/",
+          "targetPhonemes": [
+            "p",
+            "b"
+          ],
+          "tipVi": "Mím hai môi rồi bật mở đột ngột: /p/ đẩy một luồng gió mạnh (đưa giấy trước miệng sẽ bay) và không rung cổ; /b/ bật nhẹ hơn kèm rung cổ họng.",
+          "sortOrder": 1,
+          "items": [
+            {
+              "text": "pack",
+              "ipa": "/pæk/",
+              "meaningVi": "đóng gói",
+              "itemType": "WORD",
+              "wordId": 18249150,
+              "sortOrder": 1
+            },
+            {
+              "text": "back",
+              "ipa": "/bæk/",
+              "meaningVi": "lưng, quay lại",
+              "itemType": "WORD",
+              "wordId": 21249550,
+              "sortOrder": 2
+            },
+            {
+              "text": "pen",
+              "ipa": "/pen/",
+              "meaningVi": "cái bút",
+              "itemType": "WORD",
+              "wordId": 21304700,
+              "sortOrder": 3
+            },
+            {
+              "text": "big",
+              "ipa": "/bɪɡ/",
+              "meaningVi": "to lớn",
+              "itemType": "WORD",
+              "wordId": 21252700,
+              "sortOrder": 4
+            },
+            {
+              "text": "cup",
+              "ipa": "/kʌp/",
+              "meaningVi": "cái cốc",
+              "itemType": "WORD",
+              "wordId": 21269400,
+              "sortOrder": 5
+            },
+            {
+              "text": "cab",
+              "ipa": "/kæb/",
+              "meaningVi": "xe taxi",
+              "itemType": "WORD",
+              "wordId": 18375500,
+              "sortOrder": 6
+            },
+            {
+              "text": "Please pack a big pen in my bag.",
+              "ipa": "/pliːz pæk ə bɪɡ pen ɪn maɪ bæɡ/",
+              "meaningVi": "Làm ơn bỏ cây bút lớn vào túi giúp tôi.",
+              "itemType": "SENTENCE",
+              "wordId": null,
+              "sortOrder": 7
+            }
+          ]
+        },
+        {
+          "code": "t-vs-d-flap",
+          "title": "Cặp âm /t/, /d/ và Flap T (/ɾ/)",
+          "targetPhonemes": [
+            "t",
+            "d"
+          ],
+          "tipVi": "Đặt đầu lưỡi chạm lợi sau răng trên rồi bật xuống: /t/ bật gió không rung, /d/ rung cổ. Trong giọng Mỹ, chữ 't' đứng giữa hai nguyên âm (water, better) đọc lướt nhẹ như 'đ'.",
+          "sortOrder": 2,
+          "items": [
+            {
+              "text": "time",
+              "ipa": "/taɪm/",
+              "meaningVi": "thời gian",
+              "itemType": "WORD",
+              "wordId": 24174450,
+              "sortOrder": 1
+            },
+            {
+              "text": "dime",
+              "ipa": "/daɪm/",
+              "meaningVi": "đồng 10 xu",
+              "itemType": "WORD",
+              "wordId": 23802100,
+              "sortOrder": 2
+            },
+            {
+              "text": "ten",
+              "ipa": "/ten/",
+              "meaningVi": "số mười",
+              "itemType": "WORD",
+              "wordId": 18128500,
+              "sortOrder": 3
+            },
+            {
+              "text": "day",
+              "ipa": "/deɪ/",
+              "meaningVi": "ngày",
+              "itemType": "WORD",
+              "wordId": 18122800,
+              "sortOrder": 4
+            },
+            {
+              "text": "water",
+              "ipa": "/ˈwɔːtər/",
+              "meaningVi": "nước",
+              "itemType": "WORD",
+              "wordId": 16839500,
+              "sortOrder": 5
+            },
+            {
+              "text": "better",
+              "ipa": "/ˈbetər/",
+              "meaningVi": "tốt hơn",
+              "itemType": "WORD",
+              "wordId": 23851850,
+              "sortOrder": 6
+            },
+            {
+              "text": "A glass of cold water makes today feel better.",
+              "ipa": "/ə ɡlæs əv koʊld ˈwɔːtər meɪks təˈdeɪ fiːl ˈbetər/",
+              "meaningVi": "Một ly nước mát khiến hôm nay dễ chịu hơn.",
+              "itemType": "SENTENCE",
+              "wordId": null,
+              "sortOrder": 7
+            }
+          ]
+        },
+        {
+          "code": "k-vs-g",
+          "title": "Cặp âm cuống lưỡi /k/ và /ɡ/",
+          "targetPhonemes": [
+            "k",
+            "ɡ"
+          ],
+          "tipVi": "Nâng phần cuống lưỡi chạm vòm mềm phía sau rồi bật hơi xuống: /k/ bật mạnh vô thanh, /ɡ/ giữ rung ở thanh quản.",
+          "sortOrder": 3,
+          "items": [
+            {
+              "text": "coat",
+              "ipa": "/koʊt/",
+              "meaningVi": "áo khoác",
+              "itemType": "WORD",
+              "wordId": 24614050,
+              "sortOrder": 1
+            },
+            {
+              "text": "goat",
+              "ipa": "/ɡoʊt/",
+              "meaningVi": "con dê",
+              "itemType": "WORD",
+              "wordId": 21283650,
+              "sortOrder": 2
+            },
+            {
+              "text": "cold",
+              "ipa": "/koʊld/",
+              "meaningVi": "lạnh",
+              "itemType": "WORD",
+              "wordId": 21263800,
+              "sortOrder": 3
+            },
+            {
+              "text": "gold",
+              "ipa": "/ɡoʊld/",
+              "meaningVi": "vàng",
+              "itemType": "WORD",
+              "wordId": 17570600,
+              "sortOrder": 4
+            },
+            {
+              "text": "back",
+              "ipa": "/bæk/",
+              "meaningVi": "phía sau",
+              "itemType": "WORD",
+              "wordId": 21249550,
+              "sortOrder": 5
+            },
+            {
+              "text": "bag",
+              "ipa": "/bæɡ/",
+              "meaningVi": "cái túi",
+              "itemType": "WORD",
+              "wordId": 21459950,
+              "sortOrder": 6
+            },
+            {
+              "text": "Keep your gold watch back inside the bag.",
+              "ipa": "/kiːp jʊr ɡoʊld wɑːtʃ bæk ɪnˈsaɪd ðə bæɡ/",
+              "meaningVi": "Hãy cất chiếc đồng hồ vàng lại vào trong túi.",
+              "itemType": "SENTENCE",
+              "wordId": null,
+              "sortOrder": 7
+            }
+          ]
+        },
+        {
+          "code": "f-vs-v",
+          "title": "Cặp âm răng môi /f/ và /v/",
+          "targetPhonemes": [
+            "f",
+            "v"
+          ],
+          "tipVi": "Đặt nhẹ hàng răng cửa trên chạm vào lòng môi dưới rồi đẩy hơi qua khe: /f/ chỉ có gió; /v/ rung rõ ở môi dưới và cổ họng (không đọc thành 'vờ' thả lỏng).",
+          "sortOrder": 4,
+          "items": [
+            {
+              "text": "fan",
+              "ipa": "/fæn/",
+              "meaningVi": "cái quạt, người hâm mộ",
+              "itemType": "WORD",
+              "wordId": 18778700,
+              "sortOrder": 1
+            },
+            {
+              "text": "van",
+              "ipa": "/væn/",
+              "meaningVi": "xe tải nhỏ",
+              "itemType": "WORD",
+              "wordId": 18155050,
+              "sortOrder": 2
+            },
+            {
+              "text": "fine",
+              "ipa": "/faɪn/",
+              "meaningVi": "khỏe, ổn",
+              "itemType": "WORD",
+              "wordId": 19292200,
+              "sortOrder": 3
+            },
+            {
+              "text": "vine",
+              "ipa": "/vaɪn/",
+              "meaningVi": "dây leo",
+              "itemType": "WORD",
+              "wordId": 19487050,
+              "sortOrder": 4
+            },
+            {
+              "text": "safe",
+              "ipa": "/seɪf/",
+              "meaningVi": "an toàn",
+              "itemType": "WORD",
+              "wordId": 21314450,
+              "sortOrder": 5
+            },
+            {
+              "text": "save",
+              "ipa": "/seɪv/",
+              "meaningVi": "tiết kiệm, cứu",
+              "itemType": "WORD",
+              "wordId": 16818100,
+              "sortOrder": 6
+            },
+            {
+              "text": "Drive the van safely to save five minutes.",
+              "ipa": "/draɪv ðə væn ˈseɪfli tə seɪv faɪv ˈmɪnɪts/",
+              "meaningVi": "Hãy lái chiếc xe van an toàn để tiết kiệm năm phút.",
+              "itemType": "SENTENCE",
+              "wordId": null,
+              "sortOrder": 7
+            }
+          ]
+        },
+        {
+          "code": "th-voiceless",
+          "title": "Âm 'th' vô thanh /θ/",
+          "targetPhonemes": [
+            "θ"
+          ],
+          "tipVi": "Đưa nhẹ đầu lưỡi ra giữa hai hàm răng cửa rồi thổi luồng hơi ra ngoài; tuyệt đối không bật thành âm 'th' tiếng Việt và không rung dây thanh.",
+          "sortOrder": 5,
+          "items": [
+            {
+              "text": "think",
+              "ipa": "/θɪŋk/",
+              "meaningVi": "suy nghĩ",
+              "itemType": "WORD",
+              "wordId": 24659700,
+              "sortOrder": 1
+            },
+            {
+              "text": "thank",
+              "ipa": "/θæŋk/",
+              "meaningVi": "cảm ơn",
+              "itemType": "WORD",
+              "wordId": 24201950,
+              "sortOrder": 2
+            },
+            {
+              "text": "month",
+              "ipa": "/mʌnθ/",
+              "meaningVi": "tháng",
+              "itemType": "WORD",
+              "wordId": 21297450,
+              "sortOrder": 3
+            },
+            {
+              "text": "three",
+              "ipa": "/θriː/",
+              "meaningVi": "số ba",
+              "itemType": "WORD",
+              "wordId": 18115900,
+              "sortOrder": 4
+            },
+            {
+              "text": "earth",
+              "ipa": "/ɜːrθ/",
+              "meaningVi": "trái đất",
+              "itemType": "WORD",
+              "wordId": 21274200,
+              "sortOrder": 5
+            },
+            {
+              "text": "mouth",
+              "ipa": "/maʊθ/",
+              "meaningVi": "miệng",
+              "itemType": "WORD",
+              "wordId": 23814250,
+              "sortOrder": 6
+            },
+            {
+              "text": "I think three months is enough.",
+              "ipa": "/aɪ θɪŋk θriː mʌnθs ɪz ɪˈnʌf/",
+              "meaningVi": "Tôi nghĩ ba tháng là đủ rồi.",
+              "itemType": "SENTENCE",
+              "wordId": null,
+              "sortOrder": 7
+            }
+          ]
+        },
+        {
+          "code": "th-voiced",
+          "title": "Âm 'th' hữu thanh /ð/",
+          "targetPhonemes": [
+            "ð"
+          ],
+          "tipVi": "Khẩu hình đặt đầu lưỡi giữa hai hàm răng giống hệt /θ/, nhưng đẩy hơi kèm tiếng rung rõ ở cổ họng (sờ tay lên cổ thấy rung).",
+          "sortOrder": 6,
+          "items": [
+            {
+              "text": "this",
+              "ipa": "/ðɪs/",
+              "meaningVi": "cái này",
+              "itemType": "WORD",
+              "wordId": 28392500,
+              "sortOrder": 1
+            },
+            {
+              "text": "that",
+              "ipa": "/ðæt/",
+              "meaningVi": "cái kia",
+              "itemType": "WORD",
+              "wordId": 27296400,
+              "sortOrder": 2
+            },
+            {
+              "text": "weather",
+              "ipa": "/ˈweðər/",
+              "meaningVi": "thời tiết",
+              "itemType": "WORD",
+              "wordId": 23942350,
+              "sortOrder": 3
+            },
+            {
+              "text": "mother",
+              "ipa": "/ˈmʌðər/",
+              "meaningVi": "mẹ",
+              "itemType": "WORD",
+              "wordId": 21297800,
+              "sortOrder": 4
+            },
+            {
+              "text": "brother",
+              "ipa": "/ˈbrʌðər/",
+              "meaningVi": "anh/em trai",
+              "itemType": "WORD",
+              "wordId": 23783850,
+              "sortOrder": 5
+            },
+            {
+              "text": "breathe",
+              "ipa": "/briːð/",
+              "meaningVi": "hít thở",
+              "itemType": "WORD",
+              "wordId": 21255550,
+              "sortOrder": 6
+            },
+            {
+              "text": "My mother likes this warm weather.",
+              "ipa": "/maɪ ˈmʌðər laɪks ðɪs wɔːrm ˈweðər/",
+              "meaningVi": "Mẹ tôi thích kiểu thời tiết ấm áp này.",
+              "itemType": "SENTENCE",
+              "wordId": null,
+              "sortOrder": 7
+            }
+          ]
+        },
+        {
+          "code": "s-vs-z",
+          "title": "Cặp âm xì /s/ và /z/",
+          "targetPhonemes": [
+            "s",
+            "z"
+          ],
+          "tipVi": "Kéo dẹt khóe miệng và thổi luồng hơi mảnh qua kẽ răng: /s/ không rung cổ (tiếng rắn xì), /z/ rung mạnh ở cổ họng (tiếng ong vo ve).",
+          "sortOrder": 7,
+          "items": [
+            {
+              "text": "sip",
+              "ipa": "/sɪp/",
+              "meaningVi": "nhấp một ngụm",
+              "itemType": "WORD",
+              "wordId": 18029850,
+              "sortOrder": 1
+            },
+            {
+              "text": "zip",
+              "ipa": "/zɪp/",
+              "meaningVi": "kéo khóa, vút qua",
+              "itemType": "WORD",
+              "wordId": 19513900,
+              "sortOrder": 2
+            },
+            {
+              "text": "price",
+              "ipa": "/praɪs/",
+              "meaningVi": "giá cả",
+              "itemType": "WORD",
+              "wordId": 16849500,
+              "sortOrder": 3
+            },
+            {
+              "text": "prize",
+              "ipa": "/praɪz/",
+              "meaningVi": "giải thưởng",
+              "itemType": "WORD",
+              "wordId": 24653550,
+              "sortOrder": 4
+            },
+            {
+              "text": "bus",
+              "ipa": "/bʌs/",
+              "meaningVi": "xe buýt",
+              "itemType": "WORD",
+              "wordId": 18373350,
+              "sortOrder": 5
+            },
+            {
+              "text": "buzz",
+              "ipa": "/bʌz/",
+              "meaningVi": "tiếng vo ve",
+              "itemType": "WORD",
+              "wordId": 21257800,
+              "sortOrder": 6
+            },
+            {
+              "text": "He won a nice prize with a low price.",
+              "ipa": "/hiː wʌn ə naɪs praɪz wɪð ə loʊ praɪs/",
+              "meaningVi": "Anh ấy giành giải thưởng xịn với chi phí thấp.",
+              "itemType": "SENTENCE",
+              "wordId": null,
+              "sortOrder": 7
+            }
+          ]
+        },
+        {
+          "code": "sh-vs-zh",
+          "title": "Cặp âm cong môi /ʃ/ và /ʒ/",
+          "targetPhonemes": [
+            "ʃ",
+            "ʒ"
+          ],
+          "tipVi": "Chu tròn môi về phía trước như đang ra dấu 'suỵt' và thổi hơi dày qua vòm miệng: /ʃ/ vô thanh không rung, /ʒ/ hữu thanh rung rõ cổ họng.",
+          "sortOrder": 8,
+          "items": [
+            {
+              "text": "she",
+              "ipa": "/ʃiː/",
+              "meaningVi": "cô ấy",
+              "itemType": "WORD",
+              "wordId": 24636800,
+              "sortOrder": 1
+            },
+            {
+              "text": "short",
+              "ipa": "/ʃɔːrt/",
+              "meaningVi": "ngắn, thấp",
+              "itemType": "WORD",
+              "wordId": 19061250,
+              "sortOrder": 2
+            },
+            {
+              "text": "wash",
+              "ipa": "/wɑːʃ/",
+              "meaningVi": "rửa, giặt",
+              "itemType": "WORD",
+              "wordId": 23965400,
+              "sortOrder": 3
+            },
+            {
+              "text": "vision",
+              "ipa": "/ˈvɪʒən/",
+              "meaningVi": "tầm nhìn",
+              "itemType": "WORD",
+              "wordId": 18973500,
+              "sortOrder": 4
+            },
+            {
+              "text": "pleasure",
+              "ipa": "/ˈpleʒər/",
+              "meaningVi": "niềm vui thích",
+              "itemType": "WORD",
+              "wordId": 21082950,
+              "sortOrder": 5
+            },
+            {
+              "text": "measure",
+              "ipa": "/ˈmeʒər/",
+              "meaningVi": "đo lường",
+              "itemType": "WORD",
+              "wordId": 21295350,
+              "sortOrder": 6
+            },
+            {
+              "text": "She shared her vision with great pleasure.",
+              "ipa": "/ʃiː ʃerd hɜːr ˈvɪʒən wɪð ɡreɪt ˈpleʒər/",
+              "meaningVi": "Cô ấy chia sẻ tầm nhìn của mình với niềm hân hoan.",
+              "itemType": "SENTENCE",
+              "wordId": null,
+              "sortOrder": 7
+            }
+          ]
+        },
+        {
+          "code": "h-and-silent-h",
+          "title": "Âm hơi /h/ và Chữ 'h' câm",
+          "targetPhonemes": [
+            "h"
+          ],
+          "tipVi": "Âm /h/ chỉ là luồng hơi nhẹ bật từ cổ họng, không chà xát thành 'khờ'. Đặc biệt ghi nhớ một số từ quen thuộc có chữ 'h' câm (hour, honest, honor).",
+          "sortOrder": 9,
+          "items": [
+            {
+              "text": "hat",
+              "ipa": "/hæt/",
+              "meaningVi": "cái mũ",
+              "itemType": "WORD",
+              "wordId": 21285950,
+              "sortOrder": 1
+            },
+            {
+              "text": "happy",
+              "ipa": "/ˈhæpi/",
+              "meaningVi": "hạnh phúc",
+              "itemType": "WORD",
+              "wordId": 17600300,
+              "sortOrder": 2
+            },
+            {
+              "text": "behind",
+              "ipa": "/bɪˈhaɪnd/",
+              "meaningVi": "phía sau",
+              "itemType": "WORD",
+              "wordId": 24610850,
+              "sortOrder": 3
+            },
+            {
+              "text": "hour",
+              "ipa": "/ˈaʊər/",
+              "meaningVi": "giờ đồng hồ",
+              "itemType": "WORD",
+              "wordId": 21288200,
+              "sortOrder": 4
+            },
+            {
+              "text": "honest",
+              "ipa": "/ˈɑːnɪst/",
+              "meaningVi": "trung thực",
+              "itemType": "WORD",
+              "wordId": 21287600,
+              "sortOrder": 5
+            },
+            {
+              "text": "honor",
+              "ipa": "/ˈɑːnər/",
+              "meaningVi": "danh dự",
+              "itemType": "WORD",
+              "wordId": 23844600,
+              "sortOrder": 6
+            },
+            {
+              "text": "It is an honor to wait an hour here.",
+              "ipa": "/ɪt ɪz æn ˈɑːnər tə weɪt æn ˈaʊər hɪr/",
+              "meaningVi": "Thật vinh dự khi chờ một tiếng đồng hồ ở đây.",
+              "itemType": "SENTENCE",
+              "wordId": null,
+              "sortOrder": 7
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "code": "affricates-nasals-liquids",
+      "title": "Tắc xát, Âm mũi & Âm lỏng (7 âm)",
+      "description": "Khắc phục triệt để lỗi lẫn /r/ - /l/, bật căng /tʃ/ - /dʒ/ và đọc rõ âm mũi cuối /ŋ/.",
+      "sortOrder": 4,
+      "lessons": [
+        {
+          "code": "ch-vs-j",
+          "title": "Cặp âm tắc xát /tʃ/ và /dʒ/",
+          "targetPhonemes": [
+            "tʃ",
+            "dʒ"
+          ],
+          "tipVi": "Chu tròn môi và ép mặt lưỡi lên vòm miệng trên rồi bật dứt khoát: /tʃ/ bật gió mạnh không rung cổ, /dʒ/ bật kèm rung thanh quản.",
+          "sortOrder": 1,
+          "items": [
+            {
+              "text": "chair",
+              "ipa": "/tʃer/",
+              "meaningVi": "cái ghế",
+              "itemType": "WORD",
+              "wordId": 21259800,
+              "sortOrder": 1
+            },
+            {
+              "text": "cheap",
+              "ipa": "/tʃiːp/",
+              "meaningVi": "giá rẻ",
+              "itemType": "WORD",
+              "wordId": 21260450,
+              "sortOrder": 2
+            },
+            {
+              "text": "watch",
+              "ipa": "/wɑːtʃ/",
+              "meaningVi": "đồng hồ, xem",
+              "itemType": "WORD",
+              "wordId": 23959800,
+              "sortOrder": 3
+            },
+            {
+              "text": "job",
+              "ipa": "/dʒɑːb/",
+              "meaningVi": "công việc",
+              "itemType": "WORD",
+              "wordId": 18509600,
+              "sortOrder": 4
+            },
+            {
+              "text": "orange",
+              "ipa": "/ˈɔːrɪndʒ/",
+              "meaningVi": "quả cam",
+              "itemType": "WORD",
+              "wordId": 21302100,
+              "sortOrder": 5
+            },
+            {
+              "text": "bridge",
+              "ipa": "/brɪdʒ/",
+              "meaningVi": "cây cầu",
+              "itemType": "WORD",
+              "wordId": 18356650,
+              "sortOrder": 6
+            },
+            {
+              "text": "She got a job near the orange bridge.",
+              "ipa": "/ʃiː ɡɑːt ə dʒɑːb nɪr ði ˈɔːrɪndʒ brɪdʒ/",
+              "meaningVi": "Cô ấy có công việc gần cây cầu màu cam.",
+              "itemType": "SENTENCE",
+              "wordId": null,
+              "sortOrder": 7
+            }
+          ]
+        },
+        {
+          "code": "r-vs-l-dark-l",
+          "title": "Cặp âm /r/, /l/ và Dark /l/",
+          "targetPhonemes": [
+            "r",
+            "l"
+          ],
+          "tipVi": "Đọc /r/: uốn lưỡi vào trong, KHÔNG chạm vòm miệng, môi hơi chu. Đọc /l/: đầu lưỡi phải chạm chắc gờ lợi sau răng trên (kể cả khi /l/ đứng cuối như call, milk).",
+          "sortOrder": 2,
+          "items": [
+            {
+              "text": "rain",
+              "ipa": "/reɪn/",
+              "meaningVi": "cơn mưa",
+              "itemType": "WORD",
+              "wordId": 21310400,
+              "sortOrder": 1
+            },
+            {
+              "text": "lane",
+              "ipa": "/leɪn/",
+              "meaningVi": "làn đường, ngõ",
+              "itemType": "WORD",
+              "wordId": 21292000,
+              "sortOrder": 2
+            },
+            {
+              "text": "right",
+              "ipa": "/raɪt/",
+              "meaningVi": "đúng, bên phải",
+              "itemType": "WORD",
+              "wordId": 21313050,
+              "sortOrder": 3
+            },
+            {
+              "text": "light",
+              "ipa": "/laɪt/",
+              "meaningVi": "ánh sáng",
+              "itemType": "WORD",
+              "wordId": 24642200,
+              "sortOrder": 4
+            },
+            {
+              "text": "call",
+              "ipa": "/kɔːl/",
+              "meaningVi": "gọi điện",
+              "itemType": "WORD",
+              "wordId": 23726400,
+              "sortOrder": 5
+            },
+            {
+              "text": "milk",
+              "ipa": "/mɪlk/",
+              "meaningVi": "sữa",
+              "itemType": "WORD",
+              "wordId": 21296200,
+              "sortOrder": 6
+            },
+            {
+              "text": "Turn right into the light lane for cold milk.",
+              "ipa": "/tɜːrn raɪt ˈɪntuː ðə laɪt leɪn fɔːr koʊld mɪlk/",
+              "meaningVi": "Rẽ phải vào con ngõ sáng đèn để mua sữa lạnh.",
+              "itemType": "SENTENCE",
+              "wordId": null,
+              "sortOrder": 7
+            }
+          ]
+        },
+        {
+          "code": "nasals-m-n-ng",
+          "title": "Nhóm âm mũi /m, n, ŋ/",
+          "targetPhonemes": [
+            "m",
+            "n",
+            "ŋ"
+          ],
+          "tipVi": "Cả 3 âm đều đẩy hơi lên khoang mũi: /m/ khép hai môi; /n/ đầu lưỡi chạm lợi; /ŋ/ nâng cuống lưỡi ra sau và mở hàm (không nuốt thành 'n').",
+          "sortOrder": 3,
+          "items": [
+            {
+              "text": "man",
+              "ipa": "/mæn/",
+              "meaningVi": "người đàn ông",
+              "itemType": "WORD",
+              "wordId": 16833250,
+              "sortOrder": 1
+            },
+            {
+              "text": "sun",
+              "ipa": "/sʌn/",
+              "meaningVi": "mặt trời",
+              "itemType": "WORD",
+              "wordId": 18143650,
+              "sortOrder": 2
+            },
+            {
+              "text": "sin",
+              "ipa": "/sɪn/",
+              "meaningVi": "tội lỗi",
+              "itemType": "WORD",
+              "wordId": 20962050,
+              "sortOrder": 3
+            },
+            {
+              "text": "sing",
+              "ipa": "/sɪŋ/",
+              "meaningVi": "hát",
+              "itemType": "WORD",
+              "wordId": 24634900,
+              "sortOrder": 4
+            },
+            {
+              "text": "thin",
+              "ipa": "/θɪn/",
+              "meaningVi": "mỏng, gầy",
+              "itemType": "WORD",
+              "wordId": 19545100,
+              "sortOrder": 5
+            },
+            {
+              "text": "thing",
+              "ipa": "/θɪŋ/",
+              "meaningVi": "đồ vật, thứ",
+              "itemType": "WORD",
+              "wordId": 24191950,
+              "sortOrder": 6
+            },
+            {
+              "text": "The young man loves singing in the morning sun.",
+              "ipa": "/ðə jʌŋ mæn lʌvz ˈsɪŋɪŋ ɪn ðə ˈmɔːrnɪŋ sʌn/",
+              "meaningVi": "Chàng trai trẻ thích ca hát dưới nắng mai.",
+              "itemType": "SENTENCE",
+              "wordId": null,
+              "sortOrder": 7
+            }
+          ]
+        },
+        {
+          "code": "w-vs-j",
+          "title": "Bán nguyên âm /w/ và /j/",
+          "targetPhonemes": [
+            "w",
+            "j"
+          ],
+          "tipVi": "Với /w/, chu môi tròn nhỏ như sắp huýt sáo rồi mở nhanh sang nguyên âm sau (tránh đọc thành 'gờ' hay 'vờ'). Với /j/, nâng thân lưỡi sát ngạc cứng như 'dờ' nhẹ.",
+          "sortOrder": 4,
+          "items": [
+            {
+              "text": "west",
+              "ipa": "/west/",
+              "meaningVi": "phía tây",
+              "itemType": "WORD",
+              "wordId": 23929700,
+              "sortOrder": 1
+            },
+            {
+              "text": "yes",
+              "ipa": "/jes/",
+              "meaningVi": "đúng, vâng",
+              "itemType": "WORD",
+              "wordId": 23873750,
+              "sortOrder": 2
+            },
+            {
+              "text": "win",
+              "ipa": "/wɪn/",
+              "meaningVi": "chiến thắng",
+              "itemType": "WORD",
+              "wordId": 24610500,
+              "sortOrder": 3
+            },
+            {
+              "text": "year",
+              "ipa": "/jɪr/",
+              "meaningVi": "năm",
+              "itemType": "WORD",
+              "wordId": 23874950,
+              "sortOrder": 4
+            },
+            {
+              "text": "warm",
+              "ipa": "/wɔːrm/",
+              "meaningVi": "ấm áp",
+              "itemType": "WORD",
+              "wordId": 16839300,
+              "sortOrder": 5
+            },
+            {
+              "text": "young",
+              "ipa": "/jʌŋ/",
+              "meaningVi": "trẻ tuổi",
+              "itemType": "WORD",
+              "wordId": 19512450,
+              "sortOrder": 6
+            },
+            {
+              "text": "Yes, we wish to win again next year.",
+              "ipa": "/jes wiː wɪʃ tə wɪn əˈɡen nekst jɪr/",
+              "meaningVi": "Vâng, chúng tôi mong giành chiến thắng lần nữa vào năm tới.",
+              "itemType": "SENTENCE",
+              "wordId": null,
+              "sortOrder": 7
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "code": "ending-sounds",
+      "title": "Âm cuối (Ending Sounds)",
+      "description": "Khắc phục hoàn toàn thói quen nuốt âm cuối, bao gồm quy tắc phát âm đuôi -ed và -s/-es.",
+      "sortOrder": 5,
+      "lessons": [
+        {
+          "code": "ending-stops",
+          "title": "Âm bật cuối /t, d, k, p/",
+          "targetPhonemes": [
+            "t",
+            "d",
+            "k",
+            "p"
+          ],
+          "tipVi": "Phát âm đủ phụ âm cuối bằng một nhịp bật hơi nhẹ ngay sau nguyên âm; tránh thêm nguyên âm thừa kiểu 'cát-tờ' hay bỏ hẳn âm cuối.",
+          "sortOrder": 1,
+          "items": [
+            {
+              "text": "cat",
+              "ipa": "/kæt/",
+              "meaningVi": "con mèo",
+              "itemType": "WORD",
+              "wordId": 16817250,
+              "sortOrder": 1
+            },
+            {
+              "text": "good",
+              "ipa": "/ɡʊd/",
+              "meaningVi": "tốt, giỏi",
+              "itemType": "WORD",
+              "wordId": 23761900,
+              "sortOrder": 2
+            },
+            {
+              "text": "book",
+              "ipa": "/bʊk/",
+              "meaningVi": "quyển sách",
+              "itemType": "WORD",
+              "wordId": 18331450,
+              "sortOrder": 3
+            },
+            {
+              "text": "stop",
+              "ipa": "/stɑːp/",
+              "meaningVi": "dừng lại",
+              "itemType": "WORD",
+              "wordId": 22600500,
+              "sortOrder": 4
+            },
+            {
+              "text": "desk",
+              "ipa": "/desk/",
+              "meaningVi": "bàn làm việc",
+              "itemType": "WORD",
+              "wordId": 16850800,
+              "sortOrder": 5
+            },
+            {
+              "text": "map",
+              "ipa": "/mæp/",
+              "meaningVi": "bản đồ",
+              "itemType": "WORD",
+              "wordId": 18155450,
+              "sortOrder": 6
+            },
+            {
+              "text": "Put that good book on the desk.",
+              "ipa": "/pʊt ðæt ɡʊd bʊk ɑːn ðə desk/",
+              "meaningVi": "Hãy đặt quyển sách hay đó lên bàn.",
+              "itemType": "SENTENCE",
+              "wordId": null,
+              "sortOrder": 7
+            }
+          ]
+        },
+        {
+          "code": "ending-fricatives",
+          "title": "Âm xát cuối /s, z, ʃ, f, v/",
+          "targetPhonemes": [
+            "s",
+            "z",
+            "ʃ",
+            "f",
+            "v"
+          ],
+          "tipVi": "Kéo dài nhẹ luồng gió hoặc độ rung ở cuối từ khoảng nửa nhịp để Azure và người nghe nhận ra chính xác âm cuối.",
+          "sortOrder": 2,
+          "items": [
+            {
+              "text": "nice",
+              "ipa": "/naɪs/",
+              "meaningVi": "đẹp, dễ chịu",
+              "itemType": "WORD",
+              "wordId": 17811000,
+              "sortOrder": 1
+            },
+            {
+              "text": "eyes",
+              "ipa": "/aɪz/",
+              "meaningVi": "đôi mắt",
+              "itemType": "WORD",
+              "wordId": 27724450,
+              "sortOrder": 2
+            },
+            {
+              "text": "fish",
+              "ipa": "/fɪʃ/",
+              "meaningVi": "con cá",
+              "itemType": "WORD",
+              "wordId": 21279250,
+              "sortOrder": 3
+            },
+            {
+              "text": "leaf",
+              "ipa": "/liːf/",
+              "meaningVi": "chiếc lá",
+              "itemType": "WORD",
+              "wordId": 24641750,
+              "sortOrder": 4
+            },
+            {
+              "text": "love",
+              "ipa": "/lʌv/",
+              "meaningVi": "tình yêu, yêu",
+              "itemType": "WORD",
+              "wordId": 21294550,
+              "sortOrder": 5
+            },
+            {
+              "text": "voice",
+              "ipa": "/vɔɪs/",
+              "meaningVi": "giọng nói",
+              "itemType": "WORD",
+              "wordId": 19528100,
+              "sortOrder": 6
+            },
+            {
+              "text": "This fish dish has a nice price.",
+              "ipa": "/ðɪs fɪʃ dɪʃ hæz ə naɪs praɪs/",
+              "meaningVi": "Món cá này có giá rất hợp lý.",
+              "itemType": "SENTENCE",
+              "wordId": null,
+              "sortOrder": 7
+            }
+          ]
+        },
+        {
+          "code": "ending-ed",
+          "title": "Quy tắc đuôi -ed (/t, d, ɪd/)",
+          "targetPhonemes": [
+            "t",
+            "d",
+            "ɪ"
+          ],
+          "tipVi": "Đọc /ɪd/ sau /t, d/ (wanted, needed); đọc /t/ sau âm vô thanh (worked, watched); đọc /d/ sau âm hữu thanh (played, lived).",
+          "sortOrder": 3,
+          "items": [
+            {
+              "text": "worked",
+              "ipa": "/wɜːrkt/",
+              "meaningVi": "đã làm việc",
+              "itemType": "WORD",
+              "wordId": 26563550,
+              "sortOrder": 1
+            },
+            {
+              "text": "watched",
+              "ipa": "/wɑːtʃt/",
+              "meaningVi": "đã xem",
+              "itemType": "WORD",
+              "wordId": 26948950,
+              "sortOrder": 2
+            },
+            {
+              "text": "played",
+              "ipa": "/pleɪd/",
+              "meaningVi": "đã chơi",
+              "itemType": "WORD",
+              "wordId": 30672250,
+              "sortOrder": 3
+            },
+            {
+              "text": "lived",
+              "ipa": "/lɪvd/",
+              "meaningVi": "đã sống",
+              "itemType": "WORD",
+              "wordId": 26605900,
+              "sortOrder": 4
+            },
+            {
+              "text": "wanted",
+              "ipa": "/ˈwɑːntɪd/",
+              "meaningVi": "đã muốn",
+              "itemType": "WORD",
+              "wordId": 23970450,
+              "sortOrder": 5
+            },
+            {
+              "text": "needed",
+              "ipa": "/ˈniːdɪd/",
+              "meaningVi": "đã cần",
+              "itemType": "WORD",
+              "wordId": 26708650,
+              "sortOrder": 6
+            },
+            {
+              "text": "We worked hard and watched a movie.",
+              "ipa": "/wiː wɜːrkt hɑːrd ænd wɑːtʃt ə ˈmuːvi/",
+              "meaningVi": "Chúng tôi đã làm việc chăm chỉ rồi xem một bộ phim.",
+              "itemType": "SENTENCE",
+              "wordId": null,
+              "sortOrder": 7
+            }
+          ]
+        },
+        {
+          "code": "ending-s-es",
+          "title": "Quy tắc đuôi -s/-es (/s, z, ɪz/)",
+          "targetPhonemes": [
+            "s",
+            "z",
+            "ɪ"
+          ],
+          "tipVi": "Đọc /s/ sau âm bật vô thanh (books, cups); đọc /z/ sau âm hữu thanh (dogs, bags); thêm vần /ɪz/ sau nhóm âm xì/chờ (watches, boxes).",
+          "sortOrder": 4,
+          "items": [
+            {
+              "text": "books",
+              "ipa": "/bʊks/",
+              "meaningVi": "những quyển sách",
+              "itemType": "WORD",
+              "wordId": 27099750,
+              "sortOrder": 1
+            },
+            {
+              "text": "cups",
+              "ipa": "/kʌps/",
+              "meaningVi": "những cái cốc",
+              "itemType": "WORD",
+              "wordId": 26867150,
+              "sortOrder": 2
+            },
+            {
+              "text": "dogs",
+              "ipa": "/dɔːɡz/",
+              "meaningVi": "những chú chó",
+              "itemType": "WORD",
+              "wordId": 27123000,
+              "sortOrder": 3
+            },
+            {
+              "text": "bags",
+              "ipa": "/bæɡz/",
+              "meaningVi": "những chiếc túi",
+              "itemType": "WORD",
+              "wordId": 26762900,
+              "sortOrder": 4
+            },
+            {
+              "text": "watches",
+              "ipa": "/ˈwɑːtʃɪz/",
+              "meaningVi": "những chiếc đồng hồ",
+              "itemType": "WORD",
+              "wordId": 26949000,
+              "sortOrder": 5
+            },
+            {
+              "text": "boxes",
+              "ipa": "/ˈbɑːksɪz/",
+              "meaningVi": "những chiếc hộp",
+              "itemType": "WORD",
+              "wordId": 27103500,
+              "sortOrder": 6
+            },
+            {
+              "text": "The books and watches are in those boxes.",
+              "ipa": "/ðə bʊks ænd ˈwɑːtʃɪz ɑːr ɪn ðoʊz ˈbɑːksɪz/",
+              "meaningVi": "Sách và đồng hồ nằm trong những chiếc hộp kia.",
+              "itemType": "SENTENCE",
+              "wordId": null,
+              "sortOrder": 7
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "code": "clusters-silent",
+      "title": "Cụm phụ âm & Âm câm",
+      "description": "Nối liền các cụm phụ âm đầu/cuối không chêm âm thừa và nhận diện âm câm quen thuộc.",
+      "sortOrder": 6,
+      "lessons": [
+        {
+          "code": "initial-2-clusters",
+          "title": "Cụm 2 phụ âm đầu (/st, sp, tr, pr.../)",
+          "targetPhonemes": [
+            "s",
+            "t",
+            "p",
+            "r"
+          ],
+          "tipVi": "Không chêm âm 'ờ' hay 'ơ' vào giữa hai phụ âm (tránh 'sờ-tát'). Hãy xì nhẹ /s/ rồi nối thẳng sang phụ âm kế tiếp trong một hơi.",
+          "sortOrder": 1,
+          "items": [
+            {
+              "text": "start",
+              "ipa": "/stɑːrt/",
+              "meaningVi": "bắt đầu",
+              "itemType": "WORD",
+              "wordId": 21562300,
+              "sortOrder": 1
+            },
+            {
+              "text": "speak",
+              "ipa": "/spiːk/",
+              "meaningVi": "nói chuyện",
+              "itemType": "WORD",
+              "wordId": 24631550,
+              "sortOrder": 2
+            },
+            {
+              "text": "sky",
+              "ipa": "/skaɪ/",
+              "meaningVi": "bầu trời",
+              "itemType": "WORD",
+              "wordId": null,
+              "sortOrder": 3
+            },
+            {
+              "text": "train",
+              "ipa": "/treɪn/",
+              "meaningVi": "tàu hỏa",
+              "itemType": "WORD",
+              "wordId": 19075100,
+              "sortOrder": 4
+            },
+            {
+              "text": "price",
+              "ipa": "/praɪs/",
+              "meaningVi": "giá cả",
+              "itemType": "WORD",
+              "wordId": 16849500,
+              "sortOrder": 5
+            },
+            {
+              "text": "clean",
+              "ipa": "/kliːn/",
+              "meaningVi": "sạch sẽ",
+              "itemType": "WORD",
+              "wordId": 21262750,
+              "sortOrder": 6
+            },
+            {
+              "text": "We start speaking English on the clean train.",
+              "ipa": "/wiː stɑːrt ˈspiːkɪŋ ˈɪŋɡlɪʃ ɑːn ðə kliːn treɪn/",
+              "meaningVi": "Chúng tôi bắt đầu nói tiếng Anh trên chuyến tàu sạch sẽ.",
+              "itemType": "SENTENCE",
+              "wordId": null,
+              "sortOrder": 7
+            }
+          ]
+        },
+        {
+          "code": "initial-3-clusters",
+          "title": "Cụm 3 phụ âm đầu (/str, spr, scr, spl/)",
+          "targetPhonemes": [
+            "s",
+            "t",
+            "p",
+            "k",
+            "r"
+          ],
+          "tipVi": "Lướt thật nhanh phụ âm /s/ dẫn đầu, dồn lực bật vào âm giữa (/t, p, k/) rồi uốn lưỡi sang /r/ hoặc chạm lợi /l/ mượt mà.",
+          "sortOrder": 2,
+          "items": [
+            {
+              "text": "street",
+              "ipa": "/striːt/",
+              "meaningVi": "con đường",
+              "itemType": "WORD",
+              "wordId": 24455500,
+              "sortOrder": 1
+            },
+            {
+              "text": "strong",
+              "ipa": "/strɔːŋ/",
+              "meaningVi": "mạnh mẽ",
+              "itemType": "WORD",
+              "wordId": 24465150,
+              "sortOrder": 2
+            },
+            {
+              "text": "spring",
+              "ipa": "/sprɪŋ/",
+              "meaningVi": "mùa xuân",
+              "itemType": "WORD",
+              "wordId": 24629900,
+              "sortOrder": 3
+            },
+            {
+              "text": "spread",
+              "ipa": "/spred/",
+              "meaningVi": "lan rộng",
+              "itemType": "WORD",
+              "wordId": 24630000,
+              "sortOrder": 4
+            },
+            {
+              "text": "screen",
+              "ipa": "/skriːn/",
+              "meaningVi": "màn hình",
+              "itemType": "WORD",
+              "wordId": 21315450,
+              "sortOrder": 5
+            },
+            {
+              "text": "splash",
+              "ipa": "/splæʃ/",
+              "meaningVi": "bắn tung tóe",
+              "itemType": "WORD",
+              "wordId": 24284650,
+              "sortOrder": 6
+            },
+            {
+              "text": "Strong spring winds blow down the quiet street.",
+              "ipa": "/strɔːŋ sprɪŋ wɪndz bloʊ daʊn ðə ˈkwaɪət striːt/",
+              "meaningVi": "Gió xuân mạnh thổi dọc theo con phố yên tĩnh.",
+              "itemType": "SENTENCE",
+              "wordId": null,
+              "sortOrder": 7
+            }
+          ]
+        },
+        {
+          "code": "final-clusters",
+          "title": "Cụm phụ âm cuối (/ks, kt, nt, nd, st/)",
+          "targetPhonemes": [
+            "k",
+            "s",
+            "t",
+            "n",
+            "d"
+          ],
+          "tipVi": "Đừng bỏ rơi phụ âm cuối cùng trong cụm 2 phụ âm cuối. Hãy giữ nhẹ âm đầu cụm (/n/, /s/, /k/) rồi kết bằng cú bật gọn (/t/, /d/, /s/).",
+          "sortOrder": 3,
+          "items": [
+            {
+              "text": "text",
+              "ipa": "/tekst/",
+              "meaningVi": "văn bản, tin nhắn",
+              "itemType": "WORD",
+              "wordId": 16852750,
+              "sortOrder": 1
+            },
+            {
+              "text": "fact",
+              "ipa": "/fækt/",
+              "meaningVi": "sự thật",
+              "itemType": "WORD",
+              "wordId": 21277200,
+              "sortOrder": 2
+            },
+            {
+              "text": "plant",
+              "ipa": "/plænt/",
+              "meaningVi": "cây trồng",
+              "itemType": "WORD",
+              "wordId": 16847200,
+              "sortOrder": 3
+            },
+            {
+              "text": "hand",
+              "ipa": "/hænd/",
+              "meaningVi": "bàn tay",
+              "itemType": "WORD",
+              "wordId": 16827350,
+              "sortOrder": 4
+            },
+            {
+              "text": "fast",
+              "ipa": "/fæst/",
+              "meaningVi": "nhanh chóng",
+              "itemType": "WORD",
+              "wordId": 21277950,
+              "sortOrder": 5
+            },
+            {
+              "text": "desk",
+              "ipa": "/desk/",
+              "meaningVi": "bàn làm việc",
+              "itemType": "WORD",
+              "wordId": 16850800,
+              "sortOrder": 6
+            },
+            {
+              "text": "Send the text fast from the desk in front of you.",
+              "ipa": "/send ðə tekst fæst frʌm ðə desk ɪn frʌnt əv juː/",
+              "meaningVi": "Gửi tin nhắn nhanh từ chiếc bàn trước mặt bạn.",
+              "itemType": "SENTENCE",
+              "wordId": null,
+              "sortOrder": 7
+            }
+          ]
+        },
+        {
+          "code": "silent-letters",
+          "title": "Âm câm kinh điển (Silent Letters)",
+          "targetPhonemes": [
+            "n",
+            "r",
+            "l",
+            "m",
+            "t"
+          ],
+          "tipVi": "Nhiều chữ cái xuất hiện trên mặt chữ nhưng hoàn toàn KHÔNG phát âm: 'k' trong know, 's' trong island, 't' trong listen, 'b' trong climb & doubt.",
+          "sortOrder": 4,
+          "items": [
+            {
+              "text": "know",
+              "ipa": "/noʊ/",
+              "meaningVi": "biết",
+              "itemType": "WORD",
+              "wordId": 24665500,
+              "sortOrder": 1
+            },
+            {
+              "text": "write",
+              "ipa": "/raɪt/",
+              "meaningVi": "viết",
+              "itemType": "WORD",
+              "wordId": 24608050,
+              "sortOrder": 2
+            },
+            {
+              "text": "island",
+              "ipa": "/ˈaɪlənd/",
+              "meaningVi": "hòn đảo",
+              "itemType": "WORD",
+              "wordId": 19649200,
+              "sortOrder": 3
+            },
+            {
+              "text": "listen",
+              "ipa": "/ˈlɪsən/",
+              "meaningVi": "lắng nghe",
+              "itemType": "WORD",
+              "wordId": 21293900,
+              "sortOrder": 4
+            },
+            {
+              "text": "climb",
+              "ipa": "/klaɪm/",
+              "meaningVi": "leo trèo",
+              "itemType": "WORD",
+              "wordId": 21262950,
+              "sortOrder": 5
+            },
+            {
+              "text": "doubt",
+              "ipa": "/daʊt/",
+              "meaningVi": "nghi ngờ",
+              "itemType": "WORD",
+              "wordId": 17391550,
+              "sortOrder": 6
+            },
+            {
+              "text": "Listen closely before you climb the island trail.",
+              "ipa": "/ˈlɪsən ˈkloʊsli bɪˈfɔːr juː klaɪm ði ˈaɪlənd treɪl/",
+              "meaningVi": "Hãy lắng nghe kỹ trước khi leo lên đường mòn trên đảo.",
+              "itemType": "SENTENCE",
+              "wordId": null,
+              "sortOrder": 7
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "code": "stress-linking-fluency",
+      "title": "Trọng âm, Nối âm & Giao tiếp",
+      "description": "Tạo nhịp điệu lên xuống tự nhiên, nối âm mượt mà khi nói nguyên cụm và câu giao tiếp.",
+      "sortOrder": 7,
+      "lessons": [
+        {
+          "code": "two-syllable-stress",
+          "title": "Trọng âm từ 2 âm tiết",
+          "targetPhonemes": [
+            "ə"
+          ],
+          "tipVi": "Âm tiết mang trọng âm (ˈ) đọc cao hơn, to hơn và kéo dài hơn; âm không mang trọng âm hạ nhỏ về /ə/. Lưu ý: danh từ thường nhấn âm 1 (REcord), động từ nhấn âm 2 (reCORD).",
+          "sortOrder": 1,
+          "items": [
+            {
+              "text": "hotel",
+              "ipa": "/hoʊˈtel/",
+              "meaningVi": "khách sạn",
+              "itemType": "WORD",
+              "wordId": 21233850,
+              "sortOrder": 1
+            },
+            {
+              "text": "today",
+              "ipa": "/təˈdeɪ/",
+              "meaningVi": "hôm nay",
+              "itemType": "WORD",
+              "wordId": 19670250,
+              "sortOrder": 2
+            },
+            {
+              "text": "music",
+              "ipa": "/ˈmjuːzɪk/",
+              "meaningVi": "âm nhạc",
+              "itemType": "WORD",
+              "wordId": 16827000,
+              "sortOrder": 3
+            },
+            {
+              "text": "travel",
+              "ipa": "/ˈtrævəl/",
+              "meaningVi": "du lịch",
+              "itemType": "WORD",
+              "wordId": 19541800,
+              "sortOrder": 4
+            },
+            {
+              "text": "record",
+              "ipa": "/ˈrekərd/",
+              "meaningVi": "bản ghi (n.) / ghi lại (v.)",
+              "itemType": "WORD",
+              "wordId": 18930100,
+              "sortOrder": 5
+            },
+            {
+              "text": "present",
+              "ipa": "/ˈprezənt/",
+              "meaningVi": "món quà (n.) / trình bày (v.)",
+              "itemType": "WORD",
+              "wordId": 19610700,
+              "sortOrder": 6
+            },
+            {
+              "text": "We plan to travel to a quiet hotel today.",
+              "ipa": "/wiː plæn tə ˈtrævəl tuː ə ˈkwaɪət hoʊˈtel təˈdeɪ/",
+              "meaningVi": "Hôm nay chúng tôi dự định đi đến một khách sạn yên tĩnh.",
+              "itemType": "SENTENCE",
+              "wordId": null,
+              "sortOrder": 7
+            }
+          ]
+        },
+        {
+          "code": "multi-syllable-stress",
+          "title": "Trọng âm từ 3+ âm tiết",
+          "targetPhonemes": [
+            "ə",
+            "ɔː",
+            "æ"
+          ],
+          "tipVi": "Tìm đúng trọng âm chính (ˈ) làm đỉnh cao giọng trong cả từ, các âm còn lại lướt nhẹ nhàng; đặc biệt chú ý các đuôi -tion, -ic, -graphy thường kéo trọng âm về ngay trước nó.",
+          "sortOrder": 2,
+          "items": [
+            {
+              "text": "important",
+              "ipa": "/ɪmˈpɔːrtənt/",
+              "meaningVi": "quan trọng",
+              "itemType": "WORD",
+              "wordId": 18561100,
+              "sortOrder": 1
+            },
+            {
+              "text": "tomorrow",
+              "ipa": "/təˈmɑːroʊ/",
+              "meaningVi": "ngày mai",
+              "itemType": "WORD",
+              "wordId": 24521750,
+              "sortOrder": 2
+            },
+            {
+              "text": "family",
+              "ipa": "/ˈfæməli/",
+              "meaningVi": "gia đình",
+              "itemType": "WORD",
+              "wordId": null,
+              "sortOrder": 3
+            },
+            {
+              "text": "banana",
+              "ipa": "/bəˈnænə/",
+              "meaningVi": "quả chuối",
+              "itemType": "WORD",
+              "wordId": 17101800,
+              "sortOrder": 4
+            },
+            {
+              "text": "computer",
+              "ipa": "/kəmˈpjuːtər/",
+              "meaningVi": "máy tính",
+              "itemType": "WORD",
+              "wordId": 16818000,
+              "sortOrder": 5
+            },
+            {
+              "text": "photography",
+              "ipa": "/fəˈtɑːɡrəfi/",
+              "meaningVi": "nhiếp ảnh",
+              "itemType": "WORD",
+              "wordId": null,
+              "sortOrder": 6
+            },
+            {
+              "text": "My family has an important meeting tomorrow morning.",
+              "ipa": "/maɪ ˈfæməli hæz æn ɪmˈpɔːrtənt ˈmiːtɪŋ təˈmɑːroʊ ˈmɔːrnɪŋ/",
+              "meaningVi": "Gia đình tôi có một buổi gặp mặt quan trọng sáng mai.",
+              "itemType": "SENTENCE",
+              "wordId": null,
+              "sortOrder": 7
+            }
+          ]
+        },
+        {
+          "code": "linking-everyday",
+          "title": "Nối âm & Câu giao tiếp thực tế",
+          "targetPhonemes": [
+            "t",
+            "d",
+            "k"
+          ],
+          "tipVi": "Khi từ trước kết thúc bằng phụ âm và từ sau bắt đầu bằng nguyên âm (pick_it_up, check_it_out), hãy nối liền chúng như một từ liên tục thay vì ngắt từng chữ.",
+          "sortOrder": 3,
+          "items": [
+            {
+              "text": "pick it up",
+              "ipa": "/pɪk ɪt ʌp/",
+              "meaningVi": "nhặt nó lên / đón ai đó",
+              "itemType": "SENTENCE",
+              "wordId": null,
+              "sortOrder": 1
+            },
+            {
+              "text": "check it out",
+              "ipa": "/tʃek ɪt aʊt/",
+              "meaningVi": "xem thử đi, kiểm tra đi",
+              "itemType": "SENTENCE",
+              "wordId": null,
+              "sortOrder": 2
+            },
+            {
+              "text": "a cup of tea",
+              "ipa": "/ə kʌp əv tiː/",
+              "meaningVi": "một tách trà",
+              "itemType": "SENTENCE",
+              "wordId": null,
+              "sortOrder": 3
+            },
+            {
+              "text": "What do you mean?",
+              "ipa": "/wʌt də juː miːn/",
+              "meaningVi": "Ý bạn là sao?",
+              "itemType": "SENTENCE",
+              "wordId": null,
+              "sortOrder": 4
+            },
+            {
+              "text": "Nice to meet you.",
+              "ipa": "/naɪs tə miːt juː/",
+              "meaningVi": "Rất vui được gặp bạn.",
+              "itemType": "SENTENCE",
+              "wordId": null,
+              "sortOrder": 5
+            },
+            {
+              "text": "Could you help me with this?",
+              "ipa": "/kʊd juː help miː wɪð ðɪs/",
+              "meaningVi": "Bạn có thể giúp tôi việc này không?",
+              "itemType": "SENTENCE",
+              "wordId": null,
+              "sortOrder": 6
+            },
+            {
+              "text": "Turn it on and look at it.",
+              "ipa": "/tɜːrn ɪt ɑːn ænd lʊk æt ɪt/",
+              "meaningVi": "Bật nó lên và nhìn xem nào.",
+              "itemType": "SENTENCE",
+              "wordId": null,
+              "sortOrder": 7
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

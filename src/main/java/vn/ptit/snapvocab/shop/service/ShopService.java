@@ -8,8 +8,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.function.Function;
 import java.util.stream.Collectors;
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.stereotype.Service;
@@ -41,9 +40,8 @@ import vn.ptit.snapvocab.mission.service.MissionTracker;
 import vn.ptit.snapvocab.progress.service.StreakFreezeService;
 
 @Service
+@Slf4j
 public class ShopService {
-
-	private static final Logger LOG = LoggerFactory.getLogger(ShopService.class);
 
 	private final UserRepository userRepository;
 	private final ShopItemRepository shopItemRepository;
@@ -116,7 +114,7 @@ public class ShopService {
 		} catch (DataIntegrityViolationException e) {
 			// Last line of defence (UNIQUE event_key): re-evaluate against committed state, where the
 			// winning request's ledger row turns this one into a replay. Drop the rolled-back entities first.
-			LOG.info("Purchase {} hit a constraint, re-evaluating: {}", eventKey, e.getMostSpecificCause().getMessage());
+			log.info("Purchase {} hit a constraint, re-evaluating: {}", eventKey, e.getMostSpecificCause().getMessage());
 			entityManager.clear();
 			purchase = transaction.execute(status -> doPurchase(userId, itemId, expectedPrice, eventKey));
 		}
@@ -176,7 +174,7 @@ public class ShopService {
 		userItemRepository.saveAndFlush(owned);
 		missionTracker.apply(userId, missionDate, MissionTriggerEvent.SHOP_ITEM_PURCHASED,
 				"SHOP_PURCHASE:" + receipt.getId(), MissionFacts.NONE, actionInstant);
-		LOG.info("User {} bought item {} for {} coin (tx {})", userId, itemId, item.getPrice(), receipt.getId());
+		log.info("User {} bought item {} for {} coin (tx {})", userId, itemId, item.getPrice(), receipt.getId());
 		return new Purchase(new PurchaseResultDTO(receipt.getId(), itemId, owned.getQuantity(), true, user.getCoin(),
 				false), item.getType());
 	}

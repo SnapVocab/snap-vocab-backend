@@ -15,6 +15,7 @@ import org.springframework.cache.CacheManager;
 import org.springframework.cache.annotation.EnableCaching;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
+import vn.ptit.snapvocab.common.constant.CacheConstants;
 
 @Configuration
 @EnableCaching
@@ -52,6 +53,10 @@ public class RedissonConfig {
 			RedissonClient redissonClient
 	) {
 		Map<String, CacheConfig> cacheConfigs = new HashMap<>();
+		long sixHoursMs = 6L * 60 * 60 * 1000;
+		long threeHoursMs = 3L * 60 * 60 * 1000;
+		cacheConfigs.put(CacheConstants.PRONUNCIATION_HAS_MORE, new CacheConfig(sixHoursMs, threeHoursMs));
+		cacheConfigs.put(CacheConstants.PRONUNCIATION_EXPANSION, new CacheConfig(sixHoursMs, threeHoursMs));
 
 		RedissonSpringCacheManager cacheManager = new RedissonSpringCacheManager(
 				redissonClient,

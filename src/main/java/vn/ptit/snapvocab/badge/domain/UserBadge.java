@@ -27,7 +27,10 @@ import vn.ptit.snapvocab.user.domain.User;
 @Entity
 @Table(name = "user_badges",
 		uniqueConstraints = @UniqueConstraint(name = "uq_user_badges_badge", columnNames = {"user_id", "badge_id"}),
-		indexes = @Index(name = "idx_user_badges_badge", columnList = "badge_id"))
+		indexes = {
+				@Index(name = "idx_user_badges_badge", columnList = "badge_id"),
+				@Index(name = "idx_user_badges_user_seen", columnList = "user_id, seen_at")
+		})
 @Getter
 @NoArgsConstructor
 @AllArgsConstructor

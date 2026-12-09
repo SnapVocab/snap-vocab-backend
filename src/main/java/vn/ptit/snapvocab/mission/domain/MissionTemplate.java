@@ -42,7 +42,8 @@ public class MissionTemplate extends BaseTimeEntity {
 	/** Shared with the {@link UserDailyMission} snapshot, which must satisfy the same rules. */
 	static final String QUIZ_FILTERS_CHECK = "(min_quiz_accuracy_percent IS NULL OR min_quiz_accuracy_percent BETWEEN 1 AND 100)"
 			+ " AND (quiz_requested_count IS NULL OR quiz_requested_count IN (5, 10, 20))"
-			+ " AND (trigger_event = 'QUIZ_COMPLETED' OR (min_quiz_accuracy_percent IS NULL AND quiz_requested_count IS NULL))";
+			+ " AND (trigger_event IN ('QUIZ_COMPLETED', 'PRONUNCIATION_PRACTICED') OR (min_quiz_accuracy_percent IS NULL AND quiz_requested_count IS NULL))"
+			+ " AND (quiz_requested_count IS NULL OR trigger_event = 'QUIZ_COMPLETED')";
 	static final String REWARD_CHECK = "reward_coin >= 0 AND reward_xp >= 0"
 			+ " AND (reward_item_fallback_coin IS NULL OR reward_item_fallback_coin >= 0)"
 			+ " AND ((reward_item_code IS NULL) = (reward_item_fallback_coin IS NULL))"

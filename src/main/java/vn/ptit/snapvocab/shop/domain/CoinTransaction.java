@@ -31,7 +31,8 @@ import vn.ptit.snapvocab.shop.domain.enumeration.CoinSourceType;
 		},
 		indexes = {
 				@Index(name = "idx_coin_transactions_user_time", columnList = "user_id, created_at"),
-				@Index(name = "idx_coin_transactions_source_time", columnList = "source_type, created_at")
+				@Index(name = "idx_coin_transactions_source_time", columnList = "source_type, created_at"),
+				@Index(name = "idx_coin_transactions_created", columnList = "created_at")
 		}
 )
 @Getter

@@ -52,14 +52,16 @@ import vn.ptit.snapvocab.user.repository.UserRepository;
 public class NotificationService {
 
 	/** §2.3. The app re-checks against its own copy and treats unknown routes as null. */
-	public static final Set<String> ROUTES = Set.of("/study/select", "/missions", "/shop", "/stats", "/settings");
+	public static final Set<String> ROUTES = Set.of("/study/select", "/missions", "/shop", "/stats", "/settings",
+			"/level-progress");
 
 	private static final List<NotificationRouteDTO> ROUTE_DEFINITIONS = List.of(
 			new NotificationRouteDTO("/study/select", "Phiên ôn tập hôm nay", "Chuyển thẳng đến phiên ôn tập thẻ hôm nay"),
 			new NotificationRouteDTO("/missions", "Nhiệm vụ hằng ngày", "Mở màn hình danh sách nhiệm vụ và rương thưởng"),
 			new NotificationRouteDTO("/shop", "Cửa hàng & Vật phẩm", "Mở màn hình mua sắm và trang bị vật phẩm"),
 			new NotificationRouteDTO("/stats", "Thống kê học tập", "Mở màn hình thống kê tiến độ học tập và streak"),
-			new NotificationRouteDTO("/settings", "Cài đặt ứng dụng", "Mở màn hình cấu hình giờ nhắc và tài khoản")
+			new NotificationRouteDTO("/settings", "Cài đặt ứng dụng", "Mở màn hình cấu hình giờ nhắc và tài khoản"),
+			new NotificationRouteDTO("/level-progress", "Cấp độ", "Mở màn hình cấp độ và lộ trình phần thưởng")
 	);
 
 	private static final int DEFAULT_PAGE_SIZE = 20;

@@ -3,9 +3,8 @@ package vn.ptit.snapvocab.security;
 
 import java.util.Collection;
 import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
 import org.hibernate.validator.internal.constraintvalidators.bv.EmailValidator;
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
 import org.springframework.security.core.GrantedAuthority;
 import org.springframework.security.core.authority.SimpleGrantedAuthority;
 import org.springframework.security.core.userdetails.UserDetails;
@@ -19,15 +18,14 @@ import vn.ptit.snapvocab.common.exception.UserNotActivatedException;
 
 @Component("userDetailsService")
 @RequiredArgsConstructor
+@Slf4j
 public class DomainUserDetailsService implements UserDetailsService {
-
-	private static final Logger LOG = LoggerFactory.getLogger(DomainUserDetailsService.class);
 
 	private final UserRepository userRepository;
 
 	@Override
 	public UserDetails loadUserByUsername(final String username) throws UsernameNotFoundException {
-		LOG.debug("Authenticating {}", username);
+		log.debug("Authenticating {}", username);
 
 		if (new EmailValidator().isValid(username, null)) {
 			return (UserDetails) userRepository

@@ -5,6 +5,7 @@ import jakarta.persistence.FetchType;
 import jakarta.persistence.GeneratedValue;
 import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
+import jakarta.persistence.Index;
 import jakarta.persistence.JoinColumn;
 import jakarta.persistence.ManyToOne;
 import jakarta.persistence.Table;
@@ -25,7 +26,8 @@ import vn.ptit.snapvocab.vocab.domain.TopicItem;
 @Entity
 @Table(name = "study_daily_cards", uniqueConstraints = @UniqueConstraint(
 		name = "uq_study_daily_card_user_collection_date_item",
-		columnNames = { "user_id", "collection_id", "study_date", "topic_item_id" }))
+		columnNames = { "user_id", "collection_id", "study_date", "topic_item_id" }),
+		indexes = @Index(name = "idx_sdc_user_date", columnList = "user_id, study_date, collection_id"))
 public class StudyDailyCard extends BaseTimeEntity {
 	@Id
 	@GeneratedValue(strategy = GenerationType.IDENTITY)

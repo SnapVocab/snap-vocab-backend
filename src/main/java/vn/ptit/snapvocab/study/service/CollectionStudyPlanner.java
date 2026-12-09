@@ -56,11 +56,12 @@ public class CollectionStudyPlanner {
         if (collectionIds.isEmpty()) return new Snapshot(Map.of(), Map.of(), Map.of());
         LocalDate today = LocalDate.ofInstant(now, STUDY_ZONE);
         Instant start = today.atStartOfDay(STUDY_ZONE).toInstant();
+        Instant end = today.plusDays(1).atStartOfDay(STUDY_ZONE).toInstant();
         Map<Long, Totals> collections = new HashMap<>();
         Map<Long, Totals> topics = new HashMap<>();
         for (var row : queueRepository.topicStudyStats(userId, collectionIds,
                 LocalDateTime.ofInstant(now, ZoneOffset.UTC), LocalDateTime.ofInstant(start, ZoneOffset.UTC),
-                start, today.plusDays(1).atStartOfDay(STUDY_ZONE).toInstant(), DUE_STATES, LEARNING_STATES)) {
+                LocalDateTime.ofInstant(end, ZoneOffset.UTC), start, end, DUE_STATES, LEARNING_STATES)) {
             Totals totals = new Totals(n(row.getNewCount()), n(row.getDueCount()) - n(row.getLearningCount()),
                     n(row.getLearningCount()), n(row.getWordCount()), n(row.getNewStarted()));
             topics.put(row.getTopicId(), totals);

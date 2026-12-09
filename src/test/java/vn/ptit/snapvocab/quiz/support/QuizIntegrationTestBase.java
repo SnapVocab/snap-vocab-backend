@@ -48,6 +48,7 @@ import vn.ptit.snapvocab.support.LocalMySqlJpaTest;
 import vn.ptit.snapvocab.quiz.repository.QuizMatchingAttemptRepository;
 import vn.ptit.snapvocab.quiz.repository.QuizQuestionRepository;
 import vn.ptit.snapvocab.quiz.repository.QuizRepository;
+import vn.ptit.snapvocab.xp.service.LevelUpService;
 import vn.ptit.snapvocab.xp.service.XpService;
 import vn.ptit.snapvocab.mission.service.MissionTracker;
 
@@ -65,6 +66,9 @@ public abstract class QuizIntegrationTestBase {
 		}
 	}
 
+	// Levels are empty in these tests; the level-up rewards have their own unit tests (LevelUpServiceTest).
+	@MockitoBean
+	protected LevelUpService levelUpService;
 	@MockitoBean
 	protected TopicService topicService;
 

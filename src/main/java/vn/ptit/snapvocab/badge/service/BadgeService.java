@@ -25,6 +25,7 @@ import vn.ptit.snapvocab.badge.repository.UserBadgeRepository;
 import vn.ptit.snapvocab.badge.repository.UserBadgeWordCreditRepository;
 import vn.ptit.snapvocab.common.exception.BadRequestAlertException;
 import vn.ptit.snapvocab.common.exception.ResourceNotFoundException;
+import vn.ptit.snapvocab.pronunciation.repository.UserPronunciationAttemptRepository;
 import vn.ptit.snapvocab.quiz.repository.QuizRepository;
 import vn.ptit.snapvocab.shop.domain.ShopItem;
 import vn.ptit.snapvocab.shop.domain.enumeration.CoinSourceType;
@@ -52,6 +53,7 @@ public class BadgeService {
 
 	private final UserRepository userRepository;
 	private final QuizRepository quizRepository;
+	private final UserPronunciationAttemptRepository pronunciationAttemptRepository;
 	private final BadgeRepository badgeRepository;
 	private final UserBadgeRepository userBadgeRepository;
 	private final UserBadgeWordCreditRepository wordCreditRepository;
@@ -151,6 +153,7 @@ public class BadgeService {
 		values.put(BadgeMetric.QUIZ_COMPLETED, quizRepository.countCompleted(user.getId()));
 		values.put(BadgeMetric.PERFECT_QUIZ, quizRepository.countPerfect(user.getId()));
 		values.put(BadgeMetric.DISTINCT_WORDS_ADDED, wordCreditRepository.countByUserId(user.getId()));
+		values.put(BadgeMetric.PRONUNCIATION_PRACTICED, pronunciationAttemptRepository.countPassedByUserId(user.getId()));
 		return values;
 	}
 

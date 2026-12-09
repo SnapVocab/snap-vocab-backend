@@ -78,6 +78,7 @@ import vn.ptit.snapvocab.vocab.repository.SchemaRepository;
 import vn.ptit.snapvocab.vocab.repository.TemplateRepository;
 import vn.ptit.snapvocab.vocab.repository.TopicRepository;
 import vn.ptit.snapvocab.vocab.service.TopicService;
+import vn.ptit.snapvocab.xp.service.LevelUpService;
 import vn.ptit.snapvocab.xp.service.XpService;
 
 /** Badges (badges.md §6, §8, AC §12) through real quiz / add-item producers against LOCAL MySQL. */
@@ -102,6 +103,9 @@ class BadgeIntegrationTest {
 	}
 
 	// addTopicItem uses none of the mappers.
+	// Levels are empty in these tests; the level-up rewards have their own unit tests (LevelUpServiceTest).
+	@MockitoBean
+	LevelUpService levelUpService;
 	@MockitoBean
 	TopicMapper topicMapper;
 	@MockitoBean
@@ -176,7 +180,7 @@ class BadgeIntegrationTest {
 		BadgesDTO synced = badgeService.sync(user.getId());
 		assertThat(synced.earnedCount()).isEqualTo(2);
 		assertThat(synced.unseenCount()).isEqualTo(2);
-		assertThat(synced.totalCount()).isEqualTo(12);
+		assertThat(synced.totalCount()).isEqualTo(15);
 		assertThat(item(synced, "QUIZ_1").earned()).isTrue();
 		assertThat(item(synced, "QUIZ_1").seen()).isFalse();
 		assertThat(item(synced, "QUIZ_1").earnedAt()).isNotNull();
@@ -229,9 +233,9 @@ class BadgeIntegrationTest {
 		BadgesDTO early = badgeService.getBadges(earner.getId());
 
 		assertThat(late.badges()).extracting(BadgesDTO.Item::code).doesNotContain("QUIZ_1", "PERFECT_1");
-		assertThat(late.totalCount()).isEqualTo(10);
+		assertThat(late.totalCount()).isEqualTo(13);
 		assertThat(early.badges()).extracting(BadgesDTO.Item::code).contains("QUIZ_1", "PERFECT_1");
-		assertThat(early.totalCount()).isEqualTo(12);
+		assertThat(early.totalCount()).isEqualTo(15);
 	}
 
 	@Test

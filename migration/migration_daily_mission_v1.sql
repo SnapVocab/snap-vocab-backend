@@ -79,7 +79,8 @@ CREATE TABLE IF NOT EXISTS `mission_templates` (
     CONSTRAINT `chk_mission_templates_quiz_filters` CHECK (
         (`min_quiz_accuracy_percent` IS NULL OR `min_quiz_accuracy_percent` BETWEEN 1 AND 100)
         AND (`quiz_requested_count` IS NULL OR `quiz_requested_count` IN (5, 10, 20))
-        AND (`trigger_event` = 'QUIZ_COMPLETED' OR (`min_quiz_accuracy_percent` IS NULL AND `quiz_requested_count` IS NULL))),
+        AND (`trigger_event` IN ('QUIZ_COMPLETED', 'PRONUNCIATION_PRACTICED') OR (`min_quiz_accuracy_percent` IS NULL AND `quiz_requested_count` IS NULL))
+        AND (`quiz_requested_count` IS NULL OR `trigger_event` = 'QUIZ_COMPLETED')),
     CONSTRAINT `chk_mission_templates_reward` CHECK (
         `reward_coin` >= 0 AND `reward_xp` >= 0
         AND (`reward_item_fallback_coin` IS NULL OR `reward_item_fallback_coin` >= 0)
@@ -88,9 +89,9 @@ CREATE TABLE IF NOT EXISTS `mission_templates` (
     CONSTRAINT `chk_mission_templates_target` CHECK (`target_value` >= 1),
     CONSTRAINT `chk_mission_templates_weight` CHECK (`weight` >= 1),
     -- Enum domains, unnamed like Hibernate's (MySQL names them mission_templates_chk_1..3 in this order).
-    CHECK (`category` IN ('SCAN', 'VOCABULARY', 'FLASHCARD', 'SRS', 'QUIZ', 'RETENTION', 'SHOP')),
+    CHECK (`category` IN ('SCAN', 'VOCABULARY', 'FLASHCARD', 'SRS', 'QUIZ', 'PRONUNCIATION', 'RETENTION', 'SHOP')),
     CONSTRAINT `chk_mission_templates_eligibility_rule_values` CHECK (`eligibility_rule` IN ('NONE', 'HAS_IDLE_XP_BOOSTER', 'HAS_PURCHASABLE_ITEM', 'HAS_STUDY_CARDS_FOR_TARGET')),
-    CONSTRAINT `chk_mission_templates_trigger_event_values` CHECK (`trigger_event` IN ('QUIZ_COMPLETED', 'LEARNING_ACTIVITY_RECORDED', 'TOPIC_ITEM_CREATED', 'SHOP_ITEM_PURCHASED', 'BOOSTER_USED', 'SRS_REVIEW_COMPLETED', 'SCAN_WORD_SAVED'))
+    CONSTRAINT `chk_mission_templates_trigger_event_values` CHECK (`trigger_event` IN ('QUIZ_COMPLETED', 'LEARNING_ACTIVITY_RECORDED', 'TOPIC_ITEM_CREATED', 'SHOP_ITEM_PURCHASED', 'BOOSTER_USED', 'SRS_REVIEW_COMPLETED', 'SCAN_WORD_SAVED', 'PRONUNCIATION_PRACTICED'))
 ) ENGINE=InnoDB;
 
 CREATE TABLE IF NOT EXISTS `user_daily_missions` (
@@ -134,16 +135,17 @@ CREATE TABLE IF NOT EXISTS `user_daily_missions` (
     CONSTRAINT `chk_user_daily_missions_quiz_filters` CHECK (
         (`min_quiz_accuracy_percent` IS NULL OR `min_quiz_accuracy_percent` BETWEEN 1 AND 100)
         AND (`quiz_requested_count` IS NULL OR `quiz_requested_count` IN (5, 10, 20))
-        AND (`trigger_event` = 'QUIZ_COMPLETED' OR (`min_quiz_accuracy_percent` IS NULL AND `quiz_requested_count` IS NULL))),
+        AND (`trigger_event` IN ('QUIZ_COMPLETED', 'PRONUNCIATION_PRACTICED') OR (`min_quiz_accuracy_percent` IS NULL AND `quiz_requested_count` IS NULL))
+        AND (`quiz_requested_count` IS NULL OR `trigger_event` = 'QUIZ_COMPLETED')),
     CONSTRAINT `chk_user_daily_missions_reward` CHECK (
         `reward_coin` >= 0 AND `reward_xp` >= 0
         AND (`reward_item_fallback_coin` IS NULL OR `reward_item_fallback_coin` >= 0)
         AND ((`reward_item_code` IS NULL) = (`reward_item_fallback_coin` IS NULL))
         AND (`reward_coin` > 0 OR `reward_xp` > 0 OR `reward_item_code` IS NOT NULL)),
     -- Enum domains, unnamed like Hibernate's (user_daily_missions_chk_1..3 in this order).
-    CHECK (`category` IN ('SCAN', 'VOCABULARY', 'FLASHCARD', 'SRS', 'QUIZ', 'RETENTION', 'SHOP')),
+    CHECK (`category` IN ('SCAN', 'VOCABULARY', 'FLASHCARD', 'SRS', 'QUIZ', 'PRONUNCIATION', 'RETENTION', 'SHOP')),
     CHECK (`status` IN ('IN_PROGRESS', 'COMPLETED', 'CLAIMED')),
-    CONSTRAINT `chk_user_daily_missions_trigger_event_values` CHECK (`trigger_event` IN ('QUIZ_COMPLETED', 'LEARNING_ACTIVITY_RECORDED', 'TOPIC_ITEM_CREATED', 'SHOP_ITEM_PURCHASED', 'BOOSTER_USED', 'SRS_REVIEW_COMPLETED', 'SCAN_WORD_SAVED'))
+    CONSTRAINT `chk_user_daily_missions_trigger_event_values` CHECK (`trigger_event` IN ('QUIZ_COMPLETED', 'LEARNING_ACTIVITY_RECORDED', 'TOPIC_ITEM_CREATED', 'SHOP_ITEM_PURCHASED', 'BOOSTER_USED', 'SRS_REVIEW_COMPLETED', 'SCAN_WORD_SAVED', 'PRONUNCIATION_PRACTICED'))
 ) ENGINE=InnoDB;
 
 CREATE TABLE IF NOT EXISTS `user_daily_mission_progress_logs` (

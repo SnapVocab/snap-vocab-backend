@@ -94,6 +94,24 @@ class TopicServiceDuplicateWordTest {
 	}
 
 	@Test
+	void containsAnsweredBeforeSavingWithTheSameRule() {
+		templateBindsTargetWord();
+		when(topicItemAttributeValueRepository.findItemValues(List.of(9L), java.util.Set.of(WORD_ATTR)))
+				.thenReturn(List.of(new TopicItemValueRow(1L, WORD_ATTR, "Apple")));
+
+		org.assertj.core.api.Assertions.assertThat(topicService.topicHoldsWord(topic(), " APPLE ")).isTrue();
+		org.assertj.core.api.Assertions.assertThat(topicService.topicHoldsWord(topic(), "banana")).isFalse();
+	}
+
+	@Test
+	void containsIsFalseForABlankWordOrATopicThatCannotTell() {
+		org.assertj.core.api.Assertions.assertThat(topicService.topicHoldsWord(topic(), "  ")).isFalse();
+		org.assertj.core.api.Assertions.assertThat(topicService.topicHoldsWord(Topic.builder().id(9L).build(), "apple"))
+				.isFalse();
+		verify(topicItemAttributeValueRepository, never()).findItemValues(any(), any());
+	}
+
+	@Test
 	void topicWithoutTemplateSaves() {
 		assertThatCode(() -> topicService.rejectDuplicateWord(Topic.builder().id(9L).build(), item("apple")))
 				.doesNotThrowAnyException();

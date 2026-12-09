@@ -6,6 +6,7 @@ import jakarta.persistence.FetchType;
 import jakarta.persistence.GeneratedValue;
 import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
+import jakarta.persistence.Index;
 import jakarta.persistence.JoinColumn;
 import jakarta.persistence.ManyToOne;
 import jakarta.persistence.PrePersist;
@@ -24,7 +25,8 @@ import vn.ptit.snapvocab.user.domain.User;
 @Entity
 @Table(
 		name = "streak_freeze_days",
-		uniqueConstraints = @UniqueConstraint(name = "uq_streak_freeze_day", columnNames = {"user_id", "frozen_date"})
+		uniqueConstraints = @UniqueConstraint(name = "uq_streak_freeze_day", columnNames = {"user_id", "frozen_date"}),
+		indexes = @Index(name = "idx_streak_freeze_date", columnList = "frozen_date")
 )
 @Getter
 @NoArgsConstructor

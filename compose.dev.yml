@@ -1,0 +1,47 @@
+services:
+  mariadb:
+    image: mariadb:10.11.14
+    environment:
+      MARIADB_DATABASE: snapvocab
+      MARIADB_USER: ${SPRING_DATASOURCE_USERNAME:?Copy .env.example to .env first}
+      MARIADB_PASSWORD: ${SPRING_DATASOURCE_PASSWORD:?Set the local database password in .env}
+      MARIADB_RANDOM_ROOT_PASSWORD: "1"
+    ports:
+      - "127.0.0.1:3307:3306"
+    volumes:
+      - dev-db:/var/lib/mysql
+    healthcheck:
+      test: ["CMD", "healthcheck.sh", "--connect", "--innodb_initialized"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+
+  redis:
+    image: redis:7-alpine
+    ports:
+      - "127.0.0.1:6379:6379"
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  storage:
+    image: pgsty/silo:RELEASE.2026-11-12T00-00-00Z
+    command: server /data
+    environment:
+      MINIO_ROOT_USER: ${MINIO_ACCESS_KEY:?Set local MinIO credentials in .env}
+      MINIO_ROOT_PASSWORD: ${MINIO_SECRET_KEY:?Set local MinIO credentials in .env}
+    ports:
+      - "127.0.0.1:9000:9000"
+    volumes:
+      - dev-storage:/data
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://127.0.0.1:9000/minio/health/live"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+volumes:
+  dev-db:
+  dev-storage:

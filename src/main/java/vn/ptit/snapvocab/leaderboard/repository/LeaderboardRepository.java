@@ -81,7 +81,8 @@ public interface LeaderboardRepository extends Repository<ExperienceLog, String>
 	/** Q4: display profile; read when building a response, never stored in the snapshot. */
 	@Query(nativeQuery = true, value = """
 			SELECT u.id AS id, u.first_name AS firstName, u.last_name AS lastName, u.email AS email,
-			       u.avatar_url AS avatarKey, si.frame_asset_key AS frameKey
+			       u.avatar_url AS avatarKey, si.frame_asset_key AS frameKey,
+			       (SELECT MAX(l.level_number) FROM levels l WHERE l.required_exp <= u.exp) AS level
 			FROM users u
 			LEFT JOIN user_items ui ON ui.user_id = u.id AND ui.equipped_slot = 'AVATAR_FRAME'
 			LEFT JOIN shop_items si ON si.id = ui.shop_item_id
@@ -128,5 +129,8 @@ public interface LeaderboardRepository extends Repository<ExperienceLog, String>
 		String getAvatarKey();
 
 		String getFrameKey();
+
+		/** Highest level reached by total XP; null when no level is configured. */
+		Integer getLevel();
 	}
 }

@@ -113,7 +113,8 @@ class MissionTrackerTest {
 		List<MissionTemplate> catalog = MissionCatalogSeeder.mvpCatalog();
 		catalog.forEach(t -> t.setActive(true));
 		// STUDY_10_CARDS is gated (HAS_STUDY_CARDS_FOR_TARGET): a learner short of cards is handed the rest.
-		List<MissionTemplate> mvp = without(catalog, "USE_XP_BOOSTER", "BUY_SHOP_ITEM", "STUDY_10_CARDS");
+		List<MissionTemplate> mvp = without(catalog, "USE_XP_BOOSTER", "BUY_SHOP_ITEM", "STUDY_10_CARDS",
+				"PRONUNCIATION_5_WORDS", "PRONUNCIATION_GOOD_3");
 		for (int i = 0; i < 50; i++) {
 			List<MissionTemplate> chosen = MissionTracker.choose(mvp, Set.of());
 			assertThat(chosen).extracting(MissionTemplate::getCode).doesNotHaveDuplicates()
@@ -132,7 +133,8 @@ class MissionTrackerTest {
 	void variantsRotateAwayFromYesterdaysTemplateInEverySlot() { // PD-DM-12
 		List<MissionTemplate> catalog = MissionCatalogSeeder.mvpCatalog();
 		catalog.forEach(t -> t.setActive(true));
-		List<MissionTemplate> eligible = without(catalog, "USE_XP_BOOSTER", "BUY_SHOP_ITEM");
+		List<MissionTemplate> eligible = without(catalog, "USE_XP_BOOSTER", "BUY_SHOP_ITEM",
+				"PRONUNCIATION_5_WORDS", "PRONUNCIATION_GOOD_3");
 		List<MissionTemplate> chosen = MissionTracker.choose(eligible,
 				Set.of("SCAN_SAVE_3_WORDS", "ADD_5_WORDS", "STUDY_5_CARDS", "QUIZ_SCORE_80", "FINISH_2_SHORT_QUIZZES"));
 		assertThat(chosen).extracting(MissionTemplate::getCode).containsExactly("SCAN_SAVE_5_WORDS", "ADD_3_WORDS",

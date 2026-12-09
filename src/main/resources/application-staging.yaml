@@ -52,6 +52,8 @@ ai-service:
   connect-timeout-ms: 5000
   read-timeout-ms: ${STAGING_AI_SERVICE_READ_TIMEOUT_MS:60000}
   service-token: ${STAGING_AI_SERVICE_TOKEN:}
+  api-key: ${STAGING_RUNPOD_API_KEY:}
+  cold-start-retries: ${STAGING_AI_SERVICE_COLD_START_RETRIES:0}
   max-upload-mb: 10
   webhook-secret: ${STAGING_AI_WEBHOOK_SECRET:}
   callback-url: ${STAGING_AI_WEBHOOK_CALLBACK_URL:}

@@ -25,7 +25,8 @@ import vn.ptit.snapvocab.common.domain.BaseCreatedAtEntity;
 
 @Entity
 @Table(name = "words", indexes = {
-		@Index(name = "idx_words_en", columnList = "word, lang_code")
+		@Index(name = "idx_words_en", columnList = "word, lang_code"),
+		@Index(name = "idx_words_lang_del_word", columnList = "lang_code, deleted_at, word")
 })
 @Getter
 @Setter

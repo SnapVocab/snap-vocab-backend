@@ -4,8 +4,7 @@ import jakarta.persistence.EntityManager;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.util.Set;
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.PlatformTransactionManager;
@@ -37,9 +36,8 @@ import vn.ptit.snapvocab.xp.service.XpService;
 
 /** Learner Daily Mission API (daily_mission.md §8.1, §8.2). */
 @Service
+@Slf4j
 public class DailyMissionService {
-
-	private static final Logger LOG = LoggerFactory.getLogger(DailyMissionService.class);
 
 	private final UserRepository userRepository;
 	private final UserDailyMissionRepository missionRepository;
@@ -106,7 +104,7 @@ public class DailyMissionService {
 			return transaction.execute(status -> doClaim(userId, missionId, key));
 		} catch (DataIntegrityViolationException e) {
 			// Same last line of defence as ShopService: the failed transaction is gone; re-evaluate on committed state.
-			LOG.info("Mission claim {}:{} hit a constraint, re-evaluating: {}", missionId, key,
+			log.info("Mission claim {}:{} hit a constraint, re-evaluating: {}", missionId, key,
 					e.getMostSpecificCause().getMessage());
 			entityManager.clear();
 			return transaction.execute(status -> doClaim(userId, missionId, key));
