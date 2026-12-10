@@ -15,10 +15,10 @@ import lombok.Setter;
 public class CursorPaginationResponse<T> {
 
 	private T data;
-	private Long nextCursor; // id of the next item, null if no more items
-	private Boolean hasNext; // true if there are more items to fetch
+	private Long nextCursor; // ID dùng làm mốc đọc trang tiếp theo. Null khi đã hết.
+	private Boolean hasNext; // Cho biết còn dữ liệu sau trang hiện tại hay không.
 
-	/** Items in the whole list, sent with the first page only (no cursor) so a list header can say "(150)". */
+	/** Tổng số mục chỉ gửi ở trang đầu để app hiện số lượng trong tiêu đề. */
 	@JsonInclude(JsonInclude.Include.NON_NULL)
 	private Long total;
 
