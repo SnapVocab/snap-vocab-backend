@@ -9,10 +9,10 @@ import java.time.temporal.TemporalAdjusters;
 import java.util.Optional;
 import vn.ptit.snapvocab.progress.service.ProgressService;
 
-/** A ranking window and its Redis key (leaderboard_backend.md §5.1). {@code cutoff == null} ⇒ live. */
+/** Khoảng thời gian và key Redis của bảng. cutoff rỗng khi xem bảng đang cập nhật. */
 public record LeaderboardWindow(LocalDate weekStart, Instant start, Instant end, LocalDate cutoff) {
 
-	/** XP written just before a cutoff can commit a few seconds later; a closed window is final this long after. */
+	/** Chờ một khoảng ngắn sau giờ chốt để tính cả XP ghi ngay trước giờ chốt nhưng commit muộn. */
 	public static final Duration GRACE = Duration.ofMinutes(2);
 	private static final ZoneId ZONE = ProgressService.ZONE;
 
@@ -26,7 +26,7 @@ public record LeaderboardWindow(LocalDate weekStart, Instant start, Instant end,
 		return closed(weekStart.minusDays(7), weekStart);
 	}
 
-	/** Standings at 00:00 today, the trend baseline (LB-08). Empty on Monday: the week has no past yet. */
+	/** Dùng thứ hạng lúc 00:00 hôm nay làm mốc biến động. Thứ Hai chưa có mốc của tuần. */
 	public static Optional<LeaderboardWindow> baseline(Instant now) {
 		LocalDate today = LocalDate.ofInstant(now, ZONE);
 		LocalDate weekStart = weekStartOf(now);
@@ -50,7 +50,7 @@ public record LeaderboardWindow(LocalDate weekStart, Instant start, Instant end,
 	}
 
 	public String key() {
-		// v2: entries carry reviewDays; a v1 snapshot would read it as 0 until its 8-day TTL.
+		// Snapshot cũ thiếu reviewDays sẽ đọc là 0 đến khi key hết hạn và được dựng lại.
 		return "leaderboard:v2:" + weekStart + (live() ? ":live" : ":upto:" + cutoff);
 	}
 
