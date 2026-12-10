@@ -23,8 +23,7 @@ import vn.ptit.snapvocab.badge.domain.enumeration.BadgeMetric;
 import vn.ptit.snapvocab.common.domain.BaseTimeEntity;
 
 /**
- * Badge catalog entry (badges.md §7.1). {@code code}, {@code metric} and {@code threshold} never change after
- * creation: a new threshold is a new badge (§5.3). Deactivating stops new grants; earners keep seeing it (§5.4).
+ * Định nghĩa huy hiệu. Mã, chỉ số và ngưỡng được cố định sau khi tạo. Tắt huy hiệu sẽ dừng trao mới, người đã đạt vẫn xem được.
  */
 @Entity
 @Table(name = "badges",
@@ -61,7 +60,7 @@ public class Badge extends BaseTimeEntity {
 	@Column(nullable = false, updatable = false)
 	private Integer threshold;
 
-	/** MinIO object key of the badge art ({@code public/badges/…}); the app and Admin read its download URL. */
+	/** Object key của ảnh huy hiệu trong MinIO. App nhận URL đọc ảnh từ bước ánh xạ. */
 	@Column(name = "image_key", length = 255)
 	private String imageKey;
 
@@ -73,7 +72,7 @@ public class Badge extends BaseTimeEntity {
 	@Builder.Default
 	private Boolean active = true;
 
-	/** Reward (PD-BDG-14), added once inside the sync that grants the badge; earners keep what they got (snapshot). */
+	/** Cấu hình thưởng được áp dụng khi sync mở huy hiệu. Bản ghi đã nhận giữ mức thưởng tại thời điểm đó. */
 	@Column(name = "reward_coin", nullable = false)
 	@ColumnDefault("0")
 	@Builder.Default
@@ -84,11 +83,11 @@ public class Badge extends BaseTimeEntity {
 	@Builder.Default
 	private Integer rewardXp = 0;
 
-	/** Code of a reward-only AVATAR_FRAME/CARD_FRAME (PUBLISHED, not purchasable), usually on a series' last tier. */
+	/** Mã khung avatar hoặc khung thẻ chỉ dùng làm thưởng. Item phải đã công bố và không bán khi chọn làm thưởng. */
 	@Column(name = "reward_item_code", length = 64)
 	private String rewardItemCode;
 
-	/** Admin optimistic lock (badges.md §8.4, P2); column added by migration_badges_v2.sql. */
+	/** Phiên bản dùng để phát hiện hai admin cập nhật cùng huy hiệu. */
 	@Version
 	@Column(nullable = false)
 	@ColumnDefault("0")

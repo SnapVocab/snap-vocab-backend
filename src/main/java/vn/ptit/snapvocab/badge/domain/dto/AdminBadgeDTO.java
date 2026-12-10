@@ -9,8 +9,8 @@ import vn.ptit.snapvocab.shop.domain.enumeration.ShopItemStatus;
 import vn.ptit.snapvocab.shop.domain.enumeration.ShopItemType;
 
 /**
- * Admin catalog (badges.md §8.4). {@code version} is the optimistic lock every PATCH must send back (P2).
- * {@code rewardItem} describes {@code rewardItemCode} so the list needs no Shop lookup per row (PD-BDG-14).
+ * Dữ liệu danh mục để admin xem và sửa. Khi PATCH, gửi lại version đã đọc cùng các trường thay đổi.
+ * rewardItem mô tả vật phẩm thưởng để màn hình có thể hiển thị ngay.
  */
 @JsonInclude(JsonInclude.Include.ALWAYS)
 public record AdminBadgeDTO(Long id, String code, String name, String description, BadgeMetric metric,

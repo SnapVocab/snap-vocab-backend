@@ -1,15 +1,15 @@
 package vn.ptit.snapvocab.badge.domain.enumeration;
 
-/** What a badge threshold is compared against (badges.md §3). */
+/** Chỉ số dùng so với ngưỡng để quyết định người học đạt huy hiệu. */
 public enum BadgeMetric {
-	/** {@code users.longest_streak_days}; a study day has a completed quiz, an accepted SRS rating or a saved scan word. */
+	/** Streak dài nhất ghi trong users.longest_streak_days. Ngày học được ghi nhận qua quiz, ôn thẻ hoặc lưu từ scan. */
 	LONGEST_STREAK_DAYS,
-	/** Quizzes with status {@code COMPLETED}. */
+	/** Số quiz ở trạng thái COMPLETED. */
 	QUIZ_COMPLETED,
-	/** Completed quizzes with {@code correct_count = total_units}. */
+	/** Số quiz hoàn thành có số câu đúng bằng tổng số câu. */
 	PERFECT_QUIZ,
-	/** Rows in {@code user_badge_word_credits}: distinct normalized words self-added (PD-BDG-03 = C). */
+	/** Số từ tự thêm đã chuẩn hóa và phân biệt theo user trong user_badge_word_credits. */
 	DISTINCT_WORDS_ADDED,
-	/** Passed pronunciation attempts (accuracyScore >= 75.0) recorded in {@code user_pronunciation_attempts}. */
+	/** Số lần chấm phát âm đạt ít nhất 75 điểm. */
 	PRONUNCIATION_PRACTICED
 }

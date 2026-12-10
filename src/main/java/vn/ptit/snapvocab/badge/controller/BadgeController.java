@@ -17,7 +17,7 @@ import vn.ptit.snapvocab.badge.domain.dto.SeenBadgesResultDTO;
 import vn.ptit.snapvocab.badge.service.BadgeService;
 import vn.ptit.snapvocab.security.SecurityUtils;
 
-/** Learner Badges API (badges.md §8). The owner is always the JWT subject. */
+/** API huy hiệu của người học đang đăng nhập, lấy user từ JWT. */
 @RestController
 @RequestMapping("/api/me/badges")
 @RequiredArgsConstructor
@@ -27,19 +27,20 @@ public class BadgeController {
 	private final BadgeService badgeService;
 
 	@GetMapping
-	@Operation(summary = "Badge gallery with progress; read-only, never grants")
+	@Operation(summary = "Xem huy hiệu và tiến độ đạt điều kiện")
 	public ResponseEntity<BadgesDTO> list() {
 		return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(badgeService.getBadges(currentUserId()));
 	}
 
+	/** Đây là điểm trao huy hiệu và phần thưởng khi đủ điều kiện. Mở danh sách huy hiệu chỉ xem trạng thái. */
 	@PostMapping("/sync")
-	@Operation(summary = "Grant every badge whose threshold is reached, then return the gallery")
+	@Operation(summary = "Trao các huy hiệu đã đủ điều kiện rồi trả lại danh sách")
 	public ResponseEntity<BadgesDTO> sync() {
 		return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(badgeService.sync(currentUserId()));
 	}
 
 	@PostMapping("/seen")
-	@Operation(summary = "Mark earned badges as seen (1-50 ids); unknown or already seen ids are ignored")
+	@Operation(summary = "Đánh dấu từ 1 đến 50 huy hiệu đã mở là đã xem. Bỏ qua ID lạ hoặc đã xem")
 	public ResponseEntity<SeenBadgesResultDTO> seen(@RequestBody SeenBadgesRequest request) {
 		return ResponseEntity.ok(badgeService.markSeen(currentUserId(), request.badgeIds()));
 	}
