@@ -54,6 +54,11 @@ public interface UserPronunciationAttemptRepository extends JpaRepository<UserPr
 			""")
 	List<Object[]> findWeakReferenceTexts(@Param("userId") Long userId);
 
+	/**
+	 * Đi từ lịch FSRS có dấu hiệu hay quên qua thẻ, nhóm giá trị và tên trường thường dùng cho từ chính.
+	 * Ghép giá trị đã chuẩn hóa với mục từ tiếng Anh, lấy IPA và nghĩa theo lô. GROUP BY gom các dòng do nhiều bản dịch hoặc định nghĩa.
+	 * Ưu tiên từ có tổng forget_count và lapses cao nhất, lấy tối đa mười từ.
+	 */
 	@Query(value = """
 			SELECT LOWER(w.word) AS word, w.id AS wordId,
 			       COALESCE(MIN(p.ipa), '') AS ipa,
@@ -84,6 +89,10 @@ public interface UserPronunciationAttemptRepository extends JpaRepository<UserPr
 			""", nativeQuery = true)
 	List<Object[]> findLeechWordsForUser(@Param("userId") Long userId);
 
+	/**
+	 * Lấy tối đa mười mục từ tiếng Anh còn khả dụng mới lưu trong Từ của tôi.
+	 * Nối phát âm và bản dịch theo hướng vẫn giữ mục từ thiếu metadata. Ưu tiên bản dịch, rồi định nghĩa tiếng Việt, rồi định nghĩa khác.
+	 */
 	@Query(value = """
 			SELECT LOWER(w.word) AS word, w.id AS wordId,
 			       COALESCE(MIN(p.ipa), '') AS ipa,
@@ -108,6 +117,10 @@ public interface UserPronunciationAttemptRepository extends JpaRepository<UserPr
 			""", nativeQuery = true)
 	List<Object[]> findRecentMyWordsForUser(@Param("userId") Long userId);
 
+	/**
+	 * Tra IPA và nghĩa cho danh sách từ tiếng Anh còn khả dụng.
+	 * Gom theo mục từ để tránh trả nhiều dòng khi có nhiều phát âm hoặc định nghĩa. Dùng cùng thứ tự ưu tiên nghĩa với các nguồn gợi ý khác.
+	 */
 	@Query(value = """
 			SELECT w.id AS wordId, LOWER(w.word) AS word,
 			       COALESCE(MIN(p.ipa), '') AS ipa,

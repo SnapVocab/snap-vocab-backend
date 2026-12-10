@@ -31,19 +31,19 @@ public class PronunciationController {
 	private final PronunciationService pronunciationService;
 
 	@GetMapping("/curriculum")
-	@Operation(summary = "List 7 pronunciation units and 36 IPA lessons with user progress")
+	@Operation(summary = "Lộ trình gồm 7 nhóm và 36 bài phát âm IPA, kèm tiến độ cá nhân")
 	public ResponseEntity<CurriculumResponse> curriculum() {
 		return ResponseEntity.ok(pronunciationService.getCurriculum(requireUserId()));
 	}
 
 	@GetMapping("/lessons/{lessonId}/sets")
-	@Operation(summary = "List structured practice exercise sets with per-set progress for a pronunciation lesson")
+	@Operation(summary = "Danh sách nhóm bài tập của một bài phát âm, kèm tiến độ từng nhóm")
 	public ResponseEntity<LessonSetsResponse> lessonSets(@PathVariable Long lessonId) {
 		return ResponseEntity.ok(pronunciationService.getLessonSets(requireUserId(), lessonId));
 	}
 
 	@GetMapping("/lessons/{lessonId}/items")
-	@Operation(summary = "Get paginated practice items for a pronunciation lesson")
+	@Operation(summary = "Lấy các mục luyện phát âm của một bài học theo trang")
 	public ResponseEntity<LessonItemsPageResponse> lessonItems(
 			@PathVariable Long lessonId,
 			@RequestParam(defaultValue = "0") int page,
@@ -52,13 +52,14 @@ public class PronunciationController {
 	}
 
 	@GetMapping("/daily-focus")
-	@Operation(summary = "Personalized 5 daily pronunciation words and weak IPA phonemes")
+	@Operation(summary = "Gợi ý 5 từ luyện hôm nay theo âm vị người học còn yếu")
 	public ResponseEntity<DailyFocusResponse> dailyFocus() {
 		return ResponseEntity.ok(pronunciationService.getDailyFocus(requireUserId()));
 	}
 
+	/** Nhận audio và văn bản mẫu từ multipart request rồi chuyển sang dịch vụ chấm âm. */
 	@PostMapping(value = "/assess", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
-	@Operation(summary = "Assess spoken audio against reference text using Azure Pronunciation Assessment")
+	@Operation(summary = "Chấm bản ghi âm theo văn bản mẫu bằng Azure Speech")
 	public ResponseEntity<PronunciationAssessResponse> assess(
 			@RequestPart("audio") MultipartFile audio,
 			@RequestParam("referenceText") String referenceText,

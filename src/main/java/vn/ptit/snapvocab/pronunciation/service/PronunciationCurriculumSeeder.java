@@ -20,8 +20,7 @@ import vn.ptit.snapvocab.pronunciation.repository.PronunciationLessonRepository;
 import vn.ptit.snapvocab.pronunciation.repository.PronunciationUnitRepository;
 
 /**
- * Seeds the 7-unit / 36-lesson international IPA pronunciation curriculum from
- * {@code classpath:pronunciation-curriculum.json} idempotently by {@code code}.
+ * Nạp chương trình IPA gồm bảy nhóm và 36 bài từ tài nguyên đi kèm. Mã bài giúp tránh tạo trùng.
  */
 @Component
 @RequiredArgsConstructor
