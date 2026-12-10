@@ -3,7 +3,6 @@ package vn.ptit.snapvocab.mission.service;
 import jakarta.persistence.EntityManager;
 import java.time.Instant;
 import java.time.LocalDate;
-import java.util.Set;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.stereotype.Service;
@@ -18,7 +17,6 @@ import vn.ptit.snapvocab.mission.domain.dto.DailyMissionsDTO;
 import vn.ptit.snapvocab.mission.domain.dto.MissionClaimResultDTO;
 import vn.ptit.snapvocab.mission.domain.enumeration.DailyMissionStatus;
 import vn.ptit.snapvocab.mission.domain.enumeration.MissionErrorCode;
-import vn.ptit.snapvocab.mission.domain.enumeration.MissionTriggerEvent;
 import vn.ptit.snapvocab.mission.exception.MissionException;
 import vn.ptit.snapvocab.mission.repository.UserDailyMissionClaimRepository;
 import vn.ptit.snapvocab.mission.repository.UserDailyMissionRepository;
@@ -34,7 +32,6 @@ import vn.ptit.snapvocab.user.repository.UserRepository;
 import vn.ptit.snapvocab.xp.domain.XpSourceType;
 import vn.ptit.snapvocab.xp.service.XpService;
 
-/** Learner Daily Mission API (daily_mission.md §8.1, §8.2). */
 @Service
 @Slf4j
 public class DailyMissionService {
@@ -67,11 +64,7 @@ public class DailyMissionService {
 		this.transaction.setIsolationLevel(TransactionDefinition.ISOLATION_READ_COMMITTED);
 	}
 
-	/**
-	 * Today's five missions, assigning them first if this is the day's first trigger. Never writes progress.
-	 * A mission the calling app cannot render is left out: the day's set may have been assigned from a newer app on
-	 * another device, and builds before PD-DM-13 crash on an unknown trigger.
-	 */
+	
 	@Transactional(isolation = Isolation.READ_COMMITTED)
 	public DailyMissionsDTO getToday(Long userId) {
 		Economy.lockUser(userRepository, userId);
@@ -80,30 +73,22 @@ public class DailyMissionService {
 		if (tracker.ensureAssigned(userId, today, now) == MissionTracker.Assignment.POOL_INSUFFICIENT) {
 			throw new MissionException(MissionErrorCode.MISSION_POOL_INSUFFICIENT, "Daily missions are unavailable");
 		}
-		Set<MissionTriggerEvent> renderable = MissionTracker.clientTriggers();
 		return new DailyMissionsDTO(today, MissionTracker.ZONE.getId(), now,
 				today.plusDays(1).atStartOfDay(MissionTracker.ZONE).toInstant(),
 				missionRepository.findByUserIdAndMissionDateOrderBySlot(userId, today).stream()
-						.filter(m -> renderable.contains(m.getTriggerEvent()))
 						.map(m -> DailyMissionsDTO.Mission.of(m, itemName(m.getRewardItemCode())))
 						.toList());
 	}
 
-	/** What the learner reads for a reward item; null without one. One lookup per item mission (at most five). */
 	private String itemName(String itemCode) {
 		return itemCode == null ? null : shopItemRepository.findByCode(itemCode).map(ShopItem::getName).orElse(null);
 	}
 
-	/**
-	 * Pays one completed mission of today, exactly once (daily_mission.md §8.2). Coin, XP, item, receipt and status
-	 * commit together. The mission is the idempotency anchor: a claimed mission always replays, whatever the key.
-	 */
 	public MissionClaimResultDTO claim(Long userId, Long missionId, String idempotencyKey) {
 		String key = Economy.requireKey(idempotencyKey);
 		try {
 			return transaction.execute(status -> doClaim(userId, missionId, key));
 		} catch (DataIntegrityViolationException e) {
-			// Same last line of defence as ShopService: the failed transaction is gone; re-evaluate on committed state.
 			log.info("Mission claim {}:{} hit a constraint, re-evaluating: {}", missionId, key,
 					e.getMostSpecificCause().getMessage());
 			entityManager.clear();
@@ -125,7 +110,6 @@ public class DailyMissionService {
 			UserDailyMissionClaim claim = claimRepository.findByUserDailyMissionId(mission.getId()).orElseThrow();
 			return result(mission, claim, user, true);
 		}
-		// Deadline is judged after the lock is held (§3.3): a request sent at 23:59:59 that waits past 00:00 expires.
 		Instant now = Economy.now();
 		if (mission.getMissionDate().isBefore(MissionTracker.missionDate(now))) {
 			throw new MissionException(MissionErrorCode.MISSION_EXPIRED, "Mission " + missionId + " has expired");
@@ -141,7 +125,6 @@ public class DailyMissionService {
 					mission.getName(), eventKey);
 		}
 		if (mission.getRewardXp() > 0) {
-			// MISSION_REWARD is not boostable (shop.md S6): the booster never multiplies mission XP.
 			xpService.award(userId, XpSourceType.MISSION_REWARD, mission.getRewardXp(), eventKey);
 		}
 		RewardGrant grant = mission.getRewardItemCode() == null
