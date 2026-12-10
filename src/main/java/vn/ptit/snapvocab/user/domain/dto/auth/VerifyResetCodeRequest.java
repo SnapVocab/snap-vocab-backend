@@ -4,7 +4,7 @@ import jakarta.validation.constraints.Email;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.Size;
 
-/** POST /api/auth/verify-reset-code: checks a reset code before the new password is typed; does not consume it. */
+/** Body kiểm tra mã ở bước trước khi người dùng nhập mật khẩu mới. Mã hợp lệ vẫn có thể dùng để đặt lại. */
 public record VerifyResetCodeRequest(
 		@Email(message = "email is invalid")
 		@NotBlank(message = "email must not be blank")

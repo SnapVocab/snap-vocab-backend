@@ -23,6 +23,7 @@ import vn.ptit.snapvocab.security.SecurityUtils;
 import vn.ptit.snapvocab.common.exception.ResourceNotFoundException;
 import vn.ptit.snapvocab.user.service.AuthenticationService;
 
+/** Điểm vào tạo và quản lý tài khoản, xác minh email, phiên đăng nhập và mật khẩu. */
 @RestController
 @RequestMapping("/api/auth")
 @RequiredArgsConstructor
@@ -30,6 +31,7 @@ import vn.ptit.snapvocab.user.service.AuthenticationService;
 public class AuthenticationController {
 	private final AuthenticationService authenticationService;
 
+	/** Chuyển email và mật khẩu vào luồng xác thực và trả kết quả có cặp token. */
 	@PostMapping("/login")
 	public ResponseEntity<ResponseLoginDTO> login(
 			@Valid @RequestBody RequestLoginDTO requestLoginDTO) {
@@ -38,6 +40,7 @@ public class AuthenticationController {
 		return ResponseEntity.ok(this.authenticationService.login(requestLoginDTO));
 	}
 
+	/** Tạo yêu cầu đăng ký chờ xác minh email. */
 	@PostMapping("/register")
 	public ResponseEntity<ResponseRegisterDTO> register(
 			@Valid @RequestBody RequestRegisterDTO requestRegisterDTO) {
@@ -46,6 +49,7 @@ public class AuthenticationController {
 		return ResponseEntity.ok(this.authenticationService.register(requestRegisterDTO));
 	}
 
+	/** Đối chiếu OTP đăng ký và trả phiên đầu tiên sau khi tài khoản được kích hoạt. */
 	@PostMapping("/verify")
 	public ResponseEntity<ResponseLoginDTO> verifyCode(
 			@Valid @RequestBody VerifyMailRequest verifyMailRequest) {
@@ -54,6 +58,7 @@ public class AuthenticationController {
 		return ResponseEntity.ok(this.authenticationService.verifyCode(verifyMailRequest));
 	}
 
+	/** Yêu cầu gửi lại OTP xác minh email khi user chưa hoàn tất đăng ký. */
 	@PostMapping("/resend-code")
 	public ResponseEntity<?> resendCode(@Valid @RequestBody ResendCodeRequest resendCodeRequest) {
 		log.info("POST /auth/resend-code");
@@ -62,6 +67,7 @@ public class AuthenticationController {
 		return ResponseEntity.ok().build();
 	}
 
+	/** Bắt đầu luồng đặt lại mật khẩu và trả phản hồi để app mở bước nhập mã. */
 	@PostMapping("/forgot-password")
 	public ResponseEntity<?> forgotPassword(
 			@Valid @RequestBody ForgotPasswordRequest forgotPasswordRequest) {
@@ -71,7 +77,7 @@ public class AuthenticationController {
 		return ResponseEntity.ok().build();
 	}
 
-	/** Checks a reset code without consuming it: 200 when valid, 400 INVALID_OR_EXPIRED_CODE otherwise. */
+	/** Kiểm tra mã đặt lại mật khẩu trước khi tiêu thụ. Trả 200 nếu hợp lệ hoặc 400 kèm mã lỗi nếu sai hoặc hết hạn. */
 	@PostMapping("/verify-reset-code")
 	public ResponseEntity<?> verifyResetCode(@Valid @RequestBody VerifyResetCodeRequest request) {
 		log.info("POST /auth/verify-reset-code");
@@ -80,6 +86,7 @@ public class AuthenticationController {
 		return ResponseEntity.ok().build();
 	}
 
+	/** Dùng mã xác minh để lưu mật khẩu mới và thu hồi phiên cũ. */
 	@PostMapping("/reset-password")
 	public ResponseEntity<?> resetPassword(
 			@Valid @RequestBody ResetPasswordRequest resetPasswordRequest) {
@@ -89,6 +96,7 @@ public class AuthenticationController {
 		return ResponseEntity.ok().build();
 	}
 
+	/** Đổi refresh token còn hiệu lực lấy cặp token mới. */
 	@PostMapping("/refresh")
 	public ResponseEntity<ResponseLoginDTO> refresh(
 			@Valid @RequestBody RefreshTokenRequest refreshTokenRequest) {
@@ -97,6 +105,7 @@ public class AuthenticationController {
 		return ResponseEntity.ok(this.authenticationService.refreshToken(refreshTokenRequest));
 	}
 
+	/** Thu hồi refresh token của phiên mà app gửi để kết thúc khả năng làm mới access token. */
 	@PostMapping("/logout")
 	public ResponseEntity<Void> logout(@Valid @RequestBody RefreshTokenRequest request) {
 		log.info("POST /auth/logout");
@@ -105,7 +114,7 @@ public class AuthenticationController {
 		return ResponseEntity.noContent().build();
 	}
 
-	/** Signs every other device out; this device gets a fresh pair of tokens. */
+	/** Kết thúc phiên cũ và cấp cặp token mới cho thiết bị đang đổi mật khẩu. */
 	@PostMapping("/change-password")
 	public ResponseEntity<ResponseLoginDTO> changePassword(
 			@Valid @RequestBody ChangePasswordRequest request) {

@@ -13,6 +13,7 @@ import vn.ptit.snapvocab.security.SecurityUtils;
 import vn.ptit.snapvocab.shop.service.InventoryService;
 import vn.ptit.snapvocab.common.exception.ResourceNotFoundException;
 
+/** Đọc user hiện tại, quản lý hồ sơ và chuẩn hóa dữ liệu user trả về cho app. */
 @Service
 @RequiredArgsConstructor
 public class UserService {
@@ -22,20 +23,25 @@ public class UserService {
 	private final AvatarUrlService avatarUrlService;
 	private final InventoryService inventoryService;
 
+	/** Tra tài khoản đang đăng nhập theo thông tin xác thực của request. */
 	public Optional<User> getCurrentUser() {
 		return SecurityUtils.getCurrentUserLogin()
 				.flatMap(userRepository::findOneWithAuthoritiesByEmailIgnoreCase);
 	}
 
+	/** Lấy ID user từ JWT hoặc tra lại qua email nếu token không có claim userId. */
 	public Optional<Long> getCurrentUserId() {
+		// Ưu tiên userId trong JWT. Nếu thiếu claim, thử tìm user theo email trong thông tin xác thực.
 		return SecurityUtils.getCurrentUserId()
 				.or(() -> getCurrentUser().map(User::getId));
 	}
 
+	/** Đọc hồ sơ theo email và dựng DTO dùng trên app. */
 	public UserDTO getProfile(String email) {
 		return toDto(findByEmail(email));
 	}
 
+	/** Áp dụng thay đổi hồ sơ rồi trả DTO đã cập nhật. */
 	@Transactional
 	public UserDTO updateProfile(String email, UpdateProfileRequest request) {
 		User user = findByEmail(email);
@@ -43,7 +49,7 @@ public class UserService {
 		return toDto(userRepository.save(user));
 	}
 
-	/** Maps a user for the API, replacing the stored avatar key with a temporary URL and adding Shop equipment. */
+	/** Dựng DTO hồ sơ, đổi key ảnh sang URL và ghép các item cửa hàng đang trang bị. */
 	public UserDTO toDto(User user) {
 		UserDTO dto = userMapper.toDto(user);
 		dto.setAvatarUrl(avatarUrlService.resolve(user.getAvatarUrl()));
