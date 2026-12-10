@@ -12,14 +12,8 @@ import lombok.NoArgsConstructor;
 import lombok.Setter;
 
 /**
- * Data Transfer Object representing a single vocabulary/topic item in the EAV model.
- * <p>
- * Uses {@link JsonAnyGetter} to dynamically unwrap group properties (e.g. "main", "examples")
- * directly into the top-level JSON object:
- * <ul>
- *   <li>Single groups ({@code multiple = false}): formatted as {@code Map<String, Object>} (e.g. {@code "main": { ... }})</li>
- *   <li>Multiple groups ({@code multiple = true}): formatted as {@code List<Map<String, Object>>} (e.g. {@code "examples": [ ... ]})</li>
- * </ul>
+ * Dữ liệu của một thẻ theo mô hình EAV. Jackson đưa tên nhóm lên cấp gốc JSON.
+ * Ví dụ main là một object, examples là mảng object nếu nhóm được phép lặp.
  */
 @Getter
 @Setter
@@ -32,8 +26,7 @@ public class TopicItemData {
 	private Instant createdAt;
 
 	/**
-	 * Dynamic map holding attribute groups keyed by group name (e.g., "main", "examples").
-	 * Unwrapped into root JSON properties via Jackson's {@code @JsonAnyGetter} and {@code @JsonAnySetter}.
+	 * Các nhóm được tra theo tên như main hoặc examples. Jackson đọc và ghi chúng ngay ở cấp ngoài cùng của JSON.
 	 */
 	@JsonAnyGetter
 	@JsonAnySetter

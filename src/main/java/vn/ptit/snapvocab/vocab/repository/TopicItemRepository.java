@@ -25,13 +25,8 @@ public interface TopicItemRepository extends JpaRepository<TopicItem, Long> {
 	List<TopicItem> findItemsByIds(@Param("ids") List<Long> ids);
 
 	/**
-	 * Finds paginated TopicItem IDs for a specific topic.
-	 * <p>
-	 * Used as Step 1 in the 2-step EAV pagination query to avoid Cartesian product and N+1 issues.
-	 *
-	 * @param topicId  The topic ID to query items for.
-	 * @param pageable The pagination information.
-	 * @return A page of TopicItem IDs.
+	 * Lấy trang ID thẻ trước khi đọc các giá trị EAV để phân trang theo thẻ thay vì theo dòng giá trị.
+	 * Truyền topicId để lọc topic và pageable để chọn trang, kích thước và cách sắp.
 	 */
 	@Query("""
 			SELECT ti.id
@@ -80,8 +75,8 @@ public interface TopicItemRepository extends JpaRepository<TopicItem, Long> {
 	}
 
 	/**
-	 * Words in the learner's study library, the same set as StudyService.libraryCollections: own collections plus
-	 * system collections already studied or configured. Every fsrs_record falls inside it, so learned <= total.
+	 * Đếm thẻ trong thư viện học, gồm bộ riêng và bộ hệ thống đã bắt đầu học hoặc cấu hình.
+	 * Đây là mẫu số của tiến độ đã học.
 	 */
 	@Query("""
 			SELECT COUNT(ti) FROM TopicItem ti JOIN ti.topic t JOIN t.collection c
@@ -99,18 +94,13 @@ public interface TopicItemRepository extends JpaRepository<TopicItem, Long> {
 			WHERE ti.topic.id = :topicId
 			""")
 	List<TopicItem> findByTopicIdWithEav(@Param("topicId") Long topicId);
-	/** [itemId, topicId] of every card of these topics, oldest first. */
+	/** Trả ID thẻ và ID topic của các topic được truyền, cũ nhất trước. */
 	@Query("SELECT ti.id, ti.topic.id FROM TopicItem ti WHERE ti.topic.id IN :topicIds ORDER BY ti.id")
 	List<Object[]> findIdsAndTopicIds(@Param("topicIds") java.util.Collection<Long> topicIds);
 
 	/**
-	 * Batch fetches flat EAV attribute rows for the given list of TopicItem IDs.
-	 * <p>
-	 * Joins topic items with their group instances, attribute definitions, and attribute values,
-	 * returning ordered rows ready for aggregation into DTO structures.
-	 *
-	 * @param topicItemIds The batch of TopicItem IDs on the current page.
-	 * @return Flat list of attribute rows sorted by group, instance, and attribute position.
+	 * Tải theo lô các dòng EAV cho danh sách ID thẻ. Nối nhóm, trường và giá trị để service dựng lại JSON.
+	 * Giữ thứ tự nhóm, lượt lặp và vị trí trường.
 	 */
 	@Query("""
 			SELECT new vn.ptit.snapvocab.vocab.domain.dto.topic.TopicItemAttributeRow(
@@ -147,12 +137,7 @@ public interface TopicItemRepository extends JpaRepository<TopicItem, Long> {
 
 
 	/**
-	 * Fetches the top IDs of TopicItems for a given topic, ordered by ID in descending order. Use
-	 * this when the cursor is null (for the first fetch).
-	 *
-	 * @param topicId The ID of the topic.
-	 * @param limit   The maximum number of IDs to return.
-	 * @return A list of TopicItem IDs.
+	 * Lấy tối đa limit ID mới nhất của topic khi chưa có cursor.
 	 */
 	@Query("""
 			SELECT ti.id
@@ -167,12 +152,7 @@ public interface TopicItemRepository extends JpaRepository<TopicItem, Long> {
 	);
 
 	/**
-	 * Fetches list of TopicItem ids based on cursor pagination.
-	 *
-	 * @param topicId The ID of the topic.
-	 * @param cursor  The cursor to get next items
-	 * @param limit   The maximum number of IDs to return.
-	 * @return A list of TopicItem IDs.
+	 * Đọc tối đa limit ID nhỏ hơn cursor trong topic. Ví dụ trang trước kết thúc ở ID 42 thì trang sau có thể bắt đầu ở 41.
 	 */
 	@Query("""
 			SELECT ti.id
@@ -187,26 +167,29 @@ public interface TopicItemRepository extends JpaRepository<TopicItem, Long> {
 			@Param("limit") Long limit
 	);
 
-	// WI-04 / WI-QZ-01: the item row is the one lock every writer of data about the item goes through. Inserting an
-	// FSRS card or a daily card takes a shared lock on it (InnoDB foreign key check), and quiz creation takes one
-	// explicitly (quiz_questions has no foreign key). Holding it exclusively keeps all of them out until the delete
-	// ends; the learner reads below run after the lock in READ_COMMITTED, so they see everything committed before.
+	// Lịch FSRS và thẻ học ngày lấy khóa đọc trên thẻ qua kiểm tra FK. Tạo quiz khóa đọc trực tiếp vì câu hỏi không có FK tới thẻ.
+	// Luồng xóa giữ khóa ghi và đọc lại dữ liệu học dưới READ_COMMITTED.
 
+	/**
+	 * Khóa ghi thẻ trước khi kiểm tra dữ liệu học và xóa.
+	 * Ghi lịch FSRS hoặc thẻ theo ngày cần khóa đọc qua khóa ngoại. Tạo quiz lấy khóa đọc tường minh vì câu hỏi không có FK tới thẻ.
+	 * Luồng xóa kiểm tra lịch sử sau khi lấy khóa, nên thấy dữ liệu của các lượt vừa commit.
+	 */
 	@Query(value = "SELECT id FROM topic_items WHERE id = :itemId FOR UPDATE", nativeQuery = true)
 	List<Long> lockForDelete(@Param("itemId") Long itemId);
 
+	/** Khóa ghi toàn bộ thẻ của topic trước khi kiểm tra dữ liệu học hoặc xóa hàng loạt. */
 	@Query(value = "SELECT id FROM topic_items WHERE topic_id = :topicId FOR UPDATE", nativeQuery = true)
 	List<Long> lockTopicItemsForDelete(@Param("topicId") Long topicId);
 
 	/**
-	 * LOCK IN SHARE MODE, not FOR SHARE: MariaDB 10.11 (production) only knows the former. FORCE INDEX (PRIMARY): a
-	 * shared read served from a covering secondary index locks only that index, which the delete's lock on the row
-	 * itself does not conflict with (seen on MySQL 9.1, 2026-11-20).
+	 * Khóa đọc các thẻ được dùng để tạo quiz, ngăn lượt xóa chạy cùng lúc.
+	 * LOCK IN SHARE MODE tương thích MariaDB. FORCE INDEX PRIMARY buộc khóa trên bản ghi chính thay vì chỉ trên index phụ.
 	 */
 	@Query(value = "SELECT id FROM topic_items FORCE INDEX (PRIMARY) WHERE id IN (:ids) LOCK IN SHARE MODE", nativeQuery = true)
 	List<Long> lockForQuiz(@Param("ids") java.util.Collection<Long> ids);
 
-	/** Learners with study data on one item: SRS card, daily card, quiz question. */
+	/** Gộp user có lịch FSRS, thẻ học theo ngày hoặc câu hỏi quiz từ thẻ này. UNION loại ID trùng giữa các nguồn. */
 	@Query(value = """
 			SELECT user_id FROM fsrs_records WHERE topic_item_id = :itemId
 			UNION SELECT user_id FROM study_daily_cards WHERE topic_item_id = :itemId
@@ -214,7 +197,10 @@ public interface TopicItemRepository extends JpaRepository<TopicItem, Long> {
 			""", nativeQuery = true)
 	List<Long> findItemLearners(@Param("itemId") Long itemId);
 
-	/** Learners with study data on a topic: the item rows above, plus quizzes and AI stories made on the topic. */
+	/**
+	 * Gộp user có lịch ôn, thẻ theo ngày hoặc câu hỏi lấy từ các thẻ của topic.
+	 * Tính thêm người đã tạo quiz hoặc truyện AI gắn trực tiếp với topic. Dùng UNION để mỗi user chỉ xuất hiện một lần.
+	 */
 	@Query(value = """
 			SELECT f.user_id FROM fsrs_records f JOIN topic_items ti ON ti.id = f.topic_item_id WHERE ti.topic_id = :topicId
 			UNION SELECT d.user_id FROM study_daily_cards d JOIN topic_items ti ON ti.id = d.topic_item_id
@@ -226,7 +212,7 @@ public interface TopicItemRepository extends JpaRepository<TopicItem, Long> {
 			""", nativeQuery = true)
 	List<Long> findTopicLearners(@Param("topicId") Long topicId);
 
-	/** Bulk delete of a topic's EAV rows and items, children first (no cascade in the schema). */
+	/** Xóa các giá trị EAV bằng cách nối qua nhóm và thẻ của topic. Đây là bước đầu của xóa thẻ hàng loạt, trước bước xóa nhóm. */
 	@Modifying
 	@Query(value = """
 			DELETE v FROM topic_item_attribute_values v
@@ -236,6 +222,7 @@ public interface TopicItemRepository extends JpaRepository<TopicItem, Long> {
 			""", nativeQuery = true)
 	int deleteValuesOfTopic(@Param("topicId") Long topicId);
 
+	/** Xóa các nhóm EAV của thẻ thuộc topic sau khi giá trị bên trong đã được xóa. */
 	@Modifying
 	@Query(value = """
 			DELETE g FROM topic_item_attribute_groups g
@@ -244,6 +231,7 @@ public interface TopicItemRepository extends JpaRepository<TopicItem, Long> {
 			""", nativeQuery = true)
 	int deleteGroupsOfTopic(@Param("topicId") Long topicId);
 
+	/** Xóa các dòng thẻ sau khi đã xóa giá trị và nhóm EAV phụ thuộc. */
 	@Modifying
 	@Query(value = "DELETE FROM topic_items WHERE topic_id = :topicId", nativeQuery = true)
 	int deleteItemsOfTopic(@Param("topicId") Long topicId);

@@ -37,7 +37,7 @@ public class TemplateDTO {
 	public void setIsDefault(boolean isDefault) {
 		this.isDefault = isDefault;
 	}
-	/** templates.version; the admin editor sends it back with PUT / default. */
+	/** Version của template để form admin gửi lại khi lưu hoặc đặt mặc định. */
 	private long version;
 	private Instant createdAt;
 	private Instant updatedAt;

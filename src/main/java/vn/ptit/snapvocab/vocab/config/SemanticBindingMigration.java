@@ -28,26 +28,18 @@ import vn.ptit.snapvocab.vocab.repository.SchemaRepository;
 import vn.ptit.snapvocab.vocab.repository.TemplateRepository;
 
 /**
- * One-time, idempotent configuration migration that backfills the Quiz semantic-only
- * (hidden) bindings
- * on DEFAULT_ENGLISH templates that lack them (decisions D10/D13). The current seed
- * binds these roles on visible fields, so on a fresh database it adds nothing:
+ * Chạy lúc backend khởi động để bổ sung semanticRole còn thiếu trên template DEFAULT_ENGLISH cũ.
+ * Có thể chạy lại vì mỗi role đã gắn đúng attribute sẽ được bỏ qua. Seed hiện tại đã gắn sẵn các role này:
  * <ul>
  * <li>{@code main.translation} → {@code NATIVE_TRANSLATION}</li>
  * <li>{@code examples.content} → {@code EXAMPLE_SENTENCE}</li>
- * <li>Existing visible {@code main.phonetic} fields → {@code PHONETIC}, in place</li>
+ * <li>Gắn {@code PHONETIC} trực tiếp lên field {@code main.phonetic} đang hiển thị.</li>
  * </ul>
- * Group/attribute names are used here only to locate the configuration once;
- * runtime Quiz
- * resolution goes through {@code TemplateField.semanticRole} and never matches
- * names.
+ * Hai role dịch nghĩa và câu ví dụ được thêm dưới dạng field ẩn khi còn thiếu. Migration tìm attribute theo tên
+ * nhóm và trường. Khi chạy Quiz, Resolver đọc {@code TemplateField.semanticRole} để lấy dữ liệu.
  *
- * <p>
- * Forked schemas are only touched when they are structurally derived from
- * DEFAULT_ENGLISH and
- * {@code snapvocab.semantic-binding.fork-mode=APPLY}; the default
- * {@code REPORT} logs what would
- * change and writes nothing.
+ * <p>Schema cá nhân phải khớp cấu trúc DEFAULT_ENGLISH. Chế độ {@code REPORT} mặc định chỉ ghi những
+ * binding dự kiến. {@code snapvocab.semantic-binding.fork-mode=APPLY} mới ghi các thay đổi này vào DB.
  */
 @Component
 @Slf4j
@@ -67,7 +59,7 @@ public class SemanticBindingMigration {
 		REPORT, APPLY
 	}
 
-	/** One line of the migration report, per schema. */
+	/** Một dòng báo cáo cho mỗi schema đã kiểm tra. */
 	public record Entry(Long schemaId, boolean defaultSchema, boolean eligible, String reason,
 			int bindingsAdded, int bindingsPlanned) {
 	}
@@ -146,8 +138,7 @@ public class SemanticBindingMigration {
 			if (!SYSTEM_TEMPLATE_CODES.contains(template.getCode())) {
 				continue;
 			}
-			// Upgrade the existing phonetic field in place so the role is included
-			// in client DTOs, without adding a duplicate field or changing its layout.
+			// Gắn role phiên âm lên field đã có để client đọc được mà bố cục giữ nguyên.
 			SchemaAttribute phonetic = uniqueAttribute(groups, "main", "phonetic");
 			boolean hasPhoneticRole = template.getElements().stream()
 					.map(TemplateElement::getField).filter(Objects::nonNull)
@@ -175,11 +166,11 @@ public class SemanticBindingMigration {
 						.filter(f -> f.getSemanticRole() == role)
 						.toList();
 				if (sameRole.stream().anyMatch(f -> Objects.equals(f.getSchemaAttribute().getId(), attr.getId()))) {
-					continue; // already bound: idempotent
+					continue; // Binding đã có cho đúng attribute nên bỏ qua lần chạy này.
 				}
 				if (role == SemanticRole.NATIVE_TRANSLATION && !sameRole.isEmpty()) {
-					// Singleton role already bound elsewhere; adding would make the template
-					// ambiguous.
+					// Vai trò bản dịch chỉ có một trường. Nếu đã gắn ở nơi khác thì giữ cấu hình cũ và ghi nhận xung đột.
+					// Mỗi template chỉ được có một trường cho vai trò bản dịch từ.
 					conflicts.add(template.getCode() + ":" + role);
 					continue;
 				}
@@ -238,13 +229,8 @@ public class SemanticBindingMigration {
 	}
 
 	/**
-	 * A fork counts as derived from DEFAULT_ENGLISH when every default group exists
-	 * exactly once
-	 * with the same {@code multiple} flag, every default attribute exists exactly
-	 * once in that group
-	 * with the same data type (extra user-added attributes are allowed), and every
-	 * template carries
-	 * a system template code. Returns why not, or {@code null} when derived.
+	 * Schema cá nhân được xem là xuất phát từ mặc định khi các nhóm chuẩn có cùng tính lặp và các trường có cùng kiểu.
+	 * Cho phép thêm trường riêng nhưng template phải thuộc bộ mã hệ thống. Trả lý do nếu không khớp.
 	 */
 	static String structuralMismatch(List<SchemaAttributeGroup> defGroups, List<SchemaAttributeGroup> groups,
 			List<Template> templates) {
