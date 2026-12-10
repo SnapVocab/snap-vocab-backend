@@ -12,7 +12,7 @@ import vn.ptit.snapvocab.leaderboard.domain.LeaderboardWeek;
 import vn.ptit.snapvocab.leaderboard.domain.dto.AdminLeaderboardDTO;
 import vn.ptit.snapvocab.leaderboard.service.LeaderboardService;
 
-/** Read-only (LB-12); /api/admin/** already requires ROLE_ADMIN. */
+/** API chỉ đọc bảng xếp hạng quản trị và yêu cầu quyền ROLE_ADMIN. */
 @RestController
 @RequestMapping("/api/admin/leaderboards")
 @RequiredArgsConstructor
@@ -22,7 +22,7 @@ public class AdminLeaderboardController {
 	private final LeaderboardService leaderboardService;
 
 	@GetMapping
-	@Operation(summary = "Whole weekly board of the snapshot learners see, with raw XP signals (leaderboard_backend.md §7)")
+	@Operation(summary = "Toàn bộ bảng XP tuần từ snapshot người học đang xem, kèm số liệu XP gốc")
 	public ResponseEntity<AdminLeaderboardDTO> get(@RequestParam(defaultValue = "CURRENT") LeaderboardWeek week) {
 		return ResponseEntity.ok(leaderboardService.forAdmin(week));
 	}

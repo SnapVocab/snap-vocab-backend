@@ -32,8 +32,7 @@ import vn.ptit.snapvocab.mission.service.MissionFacts;
 import vn.ptit.snapvocab.user.domain.User;
 
 /**
- * One of the learner's five missions of a day (daily_mission.md §7.2). The template definition is snapshotted at
- * assignment, so later template edits never change what was shown or what the claim pays.
+ * Một nhiệm vụ đã giao trong bộ ngày. Giữ nội dung và phần thưởng lúc giao để chỉnh mẫu sau đó không làm đổi nhiệm vụ đã thấy.
  */
 @Entity
 @Table(name = "user_daily_missions",
@@ -138,7 +137,7 @@ public class UserDailyMission extends BaseTimeEntity {
 	@Column(name = "claimed_at")
 	private Instant claimedAt;
 
-	/** Snapshot of {@code template} for {@code date}, IN_PROGRESS at 0 (daily_mission.md §4.2). */
+	/** Tạo từ bản sao của mẫu theo ngày, bắt đầu IN_PROGRESS với tiến độ 0. */
 	public static UserDailyMission assign(User user, MissionTemplate template, LocalDate date, int slot) {
 		return UserDailyMission.builder()
 				.user(user)
@@ -160,7 +159,7 @@ public class UserDailyMission extends BaseTimeEntity {
 				.build();
 	}
 
-	/** Snapshot filters (daily_mission.md §6.2); accuracy compared in integers, §5.1. */
+	/** Điều kiện của mẫu tại lúc giao. So điểm chính xác bằng số nguyên. */
 	public boolean accepts(MissionFacts facts) {
 		if (quizRequestedCount != null && quizRequestedCount != facts.requestedCount()) {
 			return false;
@@ -172,7 +171,7 @@ public class UserDailyMission extends BaseTimeEntity {
 		return true;
 	}
 
-	/** +1, clamped at target; reaching the target is the single IN_PROGRESS → COMPLETED transition. */
+	/** Tăng một đơn vị đến tối đa mục tiêu. Khi chạm mục tiêu, chuyển từ IN_PROGRESS sang COMPLETED. */
 	public void advance(Instant actionInstant) {
 		currentProgress = Math.min(targetValue, currentProgress + 1);
 		if (currentProgress.equals(targetValue)) {

@@ -36,6 +36,7 @@ import vn.ptit.snapvocab.webauthn.domain.dto.WebAuthnRegisterOptionsResponse.Pub
 import vn.ptit.snapvocab.webauthn.repository.WebAuthnCredentialRepository;
 import vn.ptit.snapvocab.webauthn.service.WebAuthnChallengeService.LoginChallenge;
 
+/** Xác thực passkey theo hai bước. Phát challenge qua options, sau đó xác minh assertion để cấp token. */
 @Service
 @RequiredArgsConstructor
 @Slf4j
@@ -51,9 +52,8 @@ public class WebAuthnAuthenticationService {
 	private final SecurityAuditLogger securityAuditLogger;
 
 	/**
-	 * Step 1 of WebAuthn login: generates a single-use challenge in Redis and returns
-	 * PublicKeyCredentialRequestOptions. When an optional email is supplied (e.g. last-used email),
-	 * allowCredentials is populated so the OS prompts directly for that account's fingerprint.
+	 * Bước 1: tạo challenge dùng một lần và trả challengeId để bước verify tra lại trong Redis.
+	 * Nếu client gửi email, service dùng nó để gợi ý credential qua allowCredentials.
 	 */
 	@Transactional(readOnly = true)
 	public WebAuthnLoginOptionsResponse createLoginOptions(WebAuthnLoginOptionsRequest request) {
@@ -73,25 +73,30 @@ public class WebAuthnAuthenticationService {
 	}
 
 	/**
-	 * Step 2 of WebAuthn login: consumes the single-use challenge, verifies the cryptographic
-	 * assertion against the stored COSE public key, updates signCount + lastUsedAt, and issues a
-	 * fresh JWT + refresh token pair via AuthenticationService.
+	 * Bước 2: dùng challengeId để lấy challenge, dùng credential ID để lấy user và public key.
+	 * Xác minh chữ ký, cập nhật thông tin sử dụng và gọi AuthenticationService để cấp token.
+	 * Ví dụ challengeId L1 trỏ đến challenge dùng một lần trong Redis, còn credential K1 trỏ đến public key trong DB.
+	 * Một lần xác minh lấy và xóa L1. Lần thử tiếp theo cần xin challenge mới.
 	 */
 	@Transactional
 	public ResponseLoginDTO verifyLogin(WebAuthnLoginVerifyRequest request) {
+		// challengeId dùng để tra và xóa challenge trong Redis. request.id() bên dưới là ID credential trong DB.
 		String expectedChallenge = challengeService.consumeLoginChallenge(request.challengeId());
 		WebAuthnCredential credential = loadCredential(request.id());
 		User user = credential.getUser();
 
+		// Kiểm tra quyền đăng nhập và chủ credential trước khi xác minh chữ ký.
 		validateAccountAndHandle(user, credential, request.response().userHandle());
 		AuthenticationData authData = verifyAssertion(user, credential, request, expectedChallenge);
 		recordSuccessfulUse(credential, authData);
 
+		// Đi vào luồng cấp JWT và refresh token chung sau khi WebAuthn xác thực xong.
 		ResponseLoginDTO response = authenticationService.issueTokensForAuthenticatedUser(user);
 		securityAuditLogger.success("WEBAUTHN_LOGIN", user.getId());
 		return response;
 	}
 
+	/** Tạo danh sách credential gợi ý khi app gửi email của tài khoản còn hoạt động. */
 	private List<PublicKeyCredentialDescriptorDTO> resolveAllowedCredentials(WebAuthnLoginOptionsRequest request) {
 		if (request == null || request.email() == null || request.email().isBlank()) {
 			return List.of();
@@ -109,6 +114,7 @@ public class WebAuthnAuthenticationService {
 				.orElse(List.of());
 	}
 
+	/** Tìm credential theo ID từ assertion cùng tài khoản và quyền cần để cấp token. */
 	private WebAuthnCredential loadCredential(String credentialId) {
 		return credentialRepository.findWithUserAndAuthoritiesByCredentialId(credentialId)
 				.orElseThrow(() -> {
@@ -117,6 +123,7 @@ public class WebAuthnAuthenticationService {
 				});
 	}
 
+	/** Kiểm tra tài khoản còn hoạt động và đối chiếu userHandle nếu client gửi. */
 	private void validateAccountAndHandle(User user, WebAuthnCredential credential, String submittedUserHandle) {
 		if (user.getBannedAt() != null) {
 			securityAuditLogger.failure("WEBAUTHN_LOGIN", user.getEmail(), "USER_BANNED");
@@ -133,6 +140,7 @@ public class WebAuthnAuthenticationService {
 		}
 	}
 
+	/** Giải mã dữ liệu phía client, dựng thông tin mong đợi rồi giao việc kiểm tra chữ ký cho WebAuthn4J. */
 	private AuthenticationData verifyAssertion(
 			User user,
 			WebAuthnCredential credential,
@@ -150,6 +158,7 @@ public class WebAuthnAuthenticationService {
 				: WebAuthnSupport.decodeBase64Url(submittedUserHandle, "userHandle");
 
 		CredentialRecord credentialRecord = toCredentialRecord(credential, credentialIdBytes);
+		// Đưa challenge, RP ID và origin được backend chấp nhận vào dữ liệu dùng để đối chiếu assertion.
 		ServerProperty serverProperty = WebAuthnSupport.buildServerProperty(properties, expectedChallenge);
 		AuthenticationRequest authRequest = new AuthenticationRequest(
 				credentialIdBytes, userHandleBytes, authenticatorData, clientDataJSON, null, signature);
@@ -166,6 +175,7 @@ public class WebAuthnAuthenticationService {
 		}
 	}
 
+	/** Dựng bản ghi cho WebAuthn4J từ public key COSE, thông tin backup và bộ đếm đã lưu. */
 	private CredentialRecord toCredentialRecord(WebAuthnCredential credential, byte[] credentialIdBytes) {
 		AttestedCredentialData attestedData = new AttestedCredentialData(
 				parseAaguid(credential.getAaguid()),
@@ -186,6 +196,7 @@ public class WebAuthnAuthenticationService {
 		);
 	}
 
+	/** Cập nhật bộ đếm, trạng thái backup và thời điểm dùng sau khi assertion hợp lệ. */
 	private void recordSuccessfulUse(WebAuthnCredential credential, AuthenticationData authData) {
 		credential.setSignCount(authData.getAuthenticatorData().getSignCount());
 		credential.setBackupEligible(authData.getAuthenticatorData().isFlagBE());
@@ -194,6 +205,7 @@ public class WebAuthnAuthenticationService {
 		credentialRepository.save(credential);
 	}
 
+	/** Đọc public key COSE từ dữ liệu CBOR đã lưu khi đăng ký passkey. */
 	private COSEKey deserializeCoseKey(byte[] publicKeyCose) {
 		try {
 			COSEKey key = objectConverter.getCborConverter().readValue(publicKeyCose, COSEKey.class);
@@ -209,6 +221,7 @@ public class WebAuthnAuthenticationService {
 		}
 	}
 
+	/** Đọc mã loại authenticator đã lưu. Dùng AAGUID rỗng khi dữ liệu cũ thiếu hoặc sai định dạng. */
 	private AAGUID parseAaguid(String aaguid) {
 		if (aaguid == null || aaguid.isBlank()) {
 			return AAGUID.ZERO;

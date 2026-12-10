@@ -15,20 +15,19 @@ import java.util.regex.Pattern;
 import org.apache.commons.codec.language.DoubleMetaphone;
 
 /**
- * Wrong answers for a listening question: real words that sound close to the heard one ("ship" → sheep, chip,
- * shop), so the learner has to listen rather than guess. A word that sounds exactly the same ("sea"/"see") is never
- * offered: nobody could tell them apart by ear.
+ * Tạo đáp án nhiễu bằng từ thật có âm gần nhau, ví dụ ship, sheep, chip hoặc shop.
+ * Bỏ từ đồng âm hoàn toàn như sea và see vì nghe sẽ không phân biệt được.
  */
 final class SoundAlike {
 
-	/** Candidates are drawn at random among this many best matches, so a word does not always get the same three. */
+	/** Lấy ngẫu nhiên trong nhóm ứng viên tốt nhất để một từ có thể gặp các bộ nhiễu khác nhau. */
 	static final int SHORTLIST = 6;
 	private static final int MAX_LENGTH_GAP = 3;
 	private static final double TOPIC_BONUS = 0.08;
 	private static final double CASE_BONUS = 0.15;
 	private static final Pattern WORD = Pattern.compile("[a-z][a-z' -]*");
 
-	/** Common homophones the spelling rules below cannot see. */
+	/** Nhóm từ đồng âm thông dụng mà quy tắc chính tả bên dưới có thể bỏ sót. */
 	private static final List<Set<String>> HOMOPHONES = List.of(
 			Set.of("their", "there", "they're"), Set.of("to", "two", "too"), Set.of("for", "four", "fore"),
 			Set.of("buy", "by", "bye"), Set.of("know", "no"), Set.of("knew", "new"), Set.of("hear", "here"),
@@ -72,8 +71,8 @@ final class SoundAlike {
 	}
 
 	/**
-	 * Up to {@code count} words from {@code pool} that sound like {@code word}, written in the same case style.
-	 * Words in {@code topicWords} (already lowercased) are slightly preferred: the learner has seen them.
+	 * Chọn tối đa count từ gần âm trong pool với cách viết hoa giống từ đích.
+	 * Hơi ưu tiên những từ đã xuất hiện trong topic.
 	 */
 	static List<String> distractors(String word, Collection<String> pool, Set<String> topicWords, int count,
 			Random random) {
@@ -94,8 +93,7 @@ final class SoundAlike {
 					|| Math.abs(candidate.length() - target.length()) > MAX_LENGTH_GAP) {
 				continue;
 			}
-			// Written in the target's style the options must still be real words: no "DEFY" next to "TV",
-			// no "paris" next to "pain". A capitalised target ("Monday") prefers capitalised words ("Sunday").
+			// Giữ dạng chữ của từ thật khi hiện lựa chọn. Ví dụ Monday ưu tiên từ viết hoa như Sunday.
 			Shape shape = Shape.of(raw);
 			if ((targetShape == Shape.ACRONYM) != (shape == Shape.ACRONYM)
 					|| (targetShape == Shape.LOWER && shape != Shape.LOWER)) {
@@ -119,7 +117,7 @@ final class SoundAlike {
 		Collections.shuffle(shortlist, random);
 		List<String> picked = new ArrayList<>();
 		for (String candidate : shortlist) {
-			// Two wrong answers that sound alike would leave the learner only three real choices.
+			// Loại hai đáp án nhiễu quá giống âm nhau để mỗi phương án vẫn có ý nghĩa riêng.
 			if (picked.stream().noneMatch(p -> sameSound(p, Sound.of(p), candidate, Sound.of(candidate)))) {
 				picked.add(candidate);
 			}
@@ -127,7 +125,7 @@ final class SoundAlike {
 				break;
 			}
 		}
-		// Fall back to the next best ones when the shortlist had near-twins.
+		// Thử tiếp nhóm xếp sau nếu danh sách đầu có nhiều từ quá giống nhau.
 		for (String candidate : ranked) {
 			if (picked.size() == count) {
 				break;
@@ -139,7 +137,7 @@ final class SoundAlike {
 		return picked.stream().map(p -> styleLike(word, p)).toList();
 	}
 
-	/** 0..1: how close the two sound (Double Metaphone) and look (spelling), plus a little for the same first sound. */
+	/** Điểm từ 0 đến 1 dựa trên độ gần âm, chữ viết và một phần thưởng nếu âm đầu trùng. */
 	static double similarity(String a, Sound aSound, String b, Sound bSound) {
 		double sound = Math.max(closeness(aSound.primary(), bSound.primary()),
 				closeness(aSound.alternate(), bSound.alternate()));
@@ -150,7 +148,7 @@ final class SoundAlike {
 		return 0.55 * sound + 0.35 * spelling + (sameStart ? 0.1 : 0);
 	}
 
-	/** Homophones: listed together, or the same once spelling is turned into rough sounds ("right" / "write"). */
+	/** Nhận diện đồng âm qua nhóm đã biết hoặc biểu diễn âm gần đúng, ví dụ right và write. */
 	static boolean sameSound(String a, Sound aSound, String b, Sound bSound) {
 		Integer group = HOMOPHONE_GROUP.get(a);
 		if (group != null && group.equals(HOMOPHONE_GROUP.get(b))) {
@@ -163,7 +161,7 @@ final class SoundAlike {
 		return text == null ? "" : text.trim().replaceAll("\\s+", " ").toLowerCase(Locale.ROOT);
 	}
 
-	/** "Monday" gets "Sunday", not "sunday": a lone capital would point at the answer. */
+	/** Giữ cùng kiểu viết hoa để chữ hoa không vô tình chỉ đáp án đúng. */
 	static String styleLike(String word, String candidate) {
 		String trimmed = word.trim();
 		if (trimmed.length() > 1 && trimmed.equals(trimmed.toUpperCase(Locale.ROOT))) {
@@ -209,7 +207,7 @@ final class SoundAlike {
 		return index;
 	}
 
-	/** How a word is written: "TV", "Monday", "ship". */
+	/** Phân biệt kiểu chữ của từ, ví dụ TV, Monday và ship. */
 	enum Shape {
 		ACRONYM, CAPITALIZED, LOWER;
 
@@ -223,7 +221,7 @@ final class SoundAlike {
 		}
 	}
 
-	/** Consonant skeleton (Double Metaphone, both readings) and a rough vowel-aware spoken form. */
+	/** Lưu mã gần đúng của phụ âm theo Double Metaphone và dạng có xét nguyên âm. */
 	record Sound(String primary, String alternate, String spoken) {
 
 		private static final DoubleMetaphone METAPHONE = metaphone();
@@ -242,8 +240,8 @@ final class SoundAlike {
 		}
 
 		/**
-		 * English spelling → rough sounds, enough to catch homophones like "see"/"sea" or "knight"/"night". Long vowels
-		 * become capitals (I = ee, E = ay, A = eye, O = oh, U = oo, Y = you, W = ow) so a later rule cannot rewrite them.
+		 * Đổi chữ tiếng Anh sang âm gần đúng để bắt từ đồng âm như see và sea.
+		 * Đánh dấu nguyên âm dài bằng chữ hoa để các quy tắc sau giữ nguyên chúng.
 		 */
 		static String spoken(String w) {
 			String s = w;
@@ -252,7 +250,7 @@ final class SoundAlike {
 			s = s.replace("tch", "ch").replace("ph", "f").replace("igh", "A").replace("ck", "k")
 					.replace("qu", "kw").replace("x", "ks");
 			s = s.replaceAll("c(?=[eiy])", "s").replace("c", "k").replace("q", "k");
-			// Silent-e lengthens the vowel before it: "rate", "bite", "note", "cute", "these".
+			// Chữ e câm làm nguyên âm trước nó đọc dài, ví dụ rate, bite hoặc note.
 			s = s.replaceAll("a([^aeiouy])e$", "E$1").replaceAll("i([^aeiouy])e$", "A$1")
 					.replaceAll("o([^aeiouy])e$", "O$1").replaceAll("u([^aeiouy])e$", "Y$1")
 					.replaceAll("e([^aeiouy])e$", "I$1");

@@ -5,11 +5,9 @@ import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
 import java.time.LocalTime;
 
 /**
- * Partial update: every field is optional, and null leaves the stored value
- * alone. Turning the reminder off therefore needs {@code srsReminderCleared}
- * rather than a null time.
+ * Chỉ sửa trường có giá trị. srsReminderCleared dùng để tắt nhắc vì thời gian null mang nghĩa giữ giá trị đã lưu.
  */
-// Older clients may still send removed preferences; never persist or apply them.
+// App cũ có thể gửi tùy chọn đã bỏ. Backend bỏ qua các trường đó.
 @JsonIgnoreProperties({"uiLanguage", "theme", "dailyGoal", "studySessionCardLimit"})
 public record UpdateUserSettingsRequest(
 		@JsonFormat(pattern = "HH:mm")

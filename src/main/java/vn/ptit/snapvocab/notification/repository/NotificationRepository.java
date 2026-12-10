@@ -21,7 +21,7 @@ public interface NotificationRepository extends JpaRepository<Notification, Long
 	boolean existsByDedupeKey(String dedupeKey);
 
 	/**
-	 * Admin list query with optional filters: type, status (isRevoked), and search keyword (q).
+	 * Lọc danh sách quản trị theo loại, trạng thái thu hồi và từ khóa nếu có.
 	 */
 	@Query("SELECT n FROM Notification n "
 			+ "WHERE (:type IS NULL OR n.type = :type) "
@@ -38,10 +38,9 @@ public interface NotificationRepository extends JpaRepository<Notification, Long
 	long countByType(NotificationType type);
 
 	/**
-	 * J1 B1 (notification.md §4.4): activated users whose reminder time (VN time of day) is in
-	 * {@code [windowStart, windowEnd]} and who have no {@code SRS_REMINDER} for {@code todayVn} yet.
-	 * Lower bound is inclusive, unlike the spec's {@code >}: with {@code >} a 00:00 reminder never fires once the
-	 * window is clamped to 00:00; the extra tick it allows is absorbed by the dedupe key.
+	 * Chọn user đã kích hoạt có giờ nhắc ôn trong khoảng kiểm tra, tính cả hai đầu.
+	 * NOT EXISTS dùng dedupe_key theo user và ngày Việt Nam để bỏ user đã có nhắc ôn hôm nay.
+	 * Giữ mốc đầu bao gồm 00:00 để nhắc lúc nửa đêm không bị bỏ qua.
 	 */
 	@Query(value = """
 			SELECT s.user_id AS userId, NULL AS uiLanguage, s.push_enabled AS pushEnabled,
@@ -58,9 +57,8 @@ public interface NotificationRepository extends JpaRepository<Notification, Long
 			@Param("windowEnd") LocalTime windowEnd, @Param("todayVn") LocalDate todayVn);
 
 	/**
-	 * J4: activated users whose stored streak reaches {@code minStreak} and who have no {@code STREAK_WARNING} for
-	 * {@code todayVn} yet. The stored streak may be stale (a broken chain settles lazily), so the job re-checks the
-	 * streak and today's study in Java. No settings row = defaults (Vietnamese, push on).
+	 * Chọn user đã kích hoạt, có độ dài chuỗi đang lưu đạt ngưỡng và chưa có cảnh báo hôm nay.
+	 * LEFT JOIN giữ cả user chưa lưu thiết lập. Job còn kiểm tra lại chuỗi hiện tại và việc đã học hôm nay.
 	 */
 	@Query(value = """
 			SELECT u.id AS userId, NULL AS uiLanguage, s.push_enabled AS pushEnabled
@@ -77,8 +75,7 @@ public interface NotificationRepository extends JpaRepository<Notification, Long
 	interface StreakWarningCandidate {
 		Long getUserId();
 
-		// ponytail: UI language moved to the device (migration_remove_device_preferences.sql), so this is always
-		// null and pushes render Vietnamese; send the locale on device register when English pushes matter.
+		// Phiên bản hiện tại dùng tiếng Việt mặc định vì ngôn ngữ giao diện giữ trên thiết bị.
 		String getUiLanguage();
 
 		Boolean getPushEnabled();
@@ -94,7 +91,10 @@ public interface NotificationRepository extends JpaRepository<Notification, Long
 		String getFirstName();
 	}
 
-	/** J3: run after {@link UserNotificationRepository#deleteOfNotificationsCreatedBefore} has emptied them (FK). */
+	/**
+	 * Xóa tối đa batch thông báo có loại và tuổi phù hợp.
+	 * Chạy sau bước xóa các dòng hộp thư tham chiếu để thỏa khóa ngoại.
+	 */
 	@Modifying
 	@Query(value = "DELETE FROM notifications WHERE type IN (:types) AND created_at < :cutoff LIMIT :batch",
 			nativeQuery = true)

@@ -4,8 +4,7 @@ import java.time.Instant;
 import java.util.List;
 
 /**
- * One entry of "Mẫu thẻ của tôi". A topic can only show a template of its own schema, so a new topic picking this
- * template is created on {@code schemaId}.
+ * Một mẫu cá nhân trong trình chọn mẫu. Topic mới dùng schemaId của mẫu vì topic chỉ hiện template thuộc schema của nó.
  */
 public record MyTemplateDTO(
 		Long id,

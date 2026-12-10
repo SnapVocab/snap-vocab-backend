@@ -1,6 +1,6 @@
 package vn.ptit.snapvocab.mnemonic.service;
 
-/** What a card says about its word, read through the template's semantic roles; any part may be null. */
+/** Từ, nghĩa, định nghĩa và ví dụ đọc từ vai trò trường của template. Trường thiếu có thể rỗng. */
 public record WordFacts(String word, String phonetic, String meaning, String definition, String example) {
 
 	public boolean hasWord() {

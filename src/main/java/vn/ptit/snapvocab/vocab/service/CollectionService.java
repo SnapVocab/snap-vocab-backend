@@ -43,6 +43,7 @@ import vn.ptit.snapvocab.common.constant.CacheConstants;
 import vn.ptit.snapvocab.common.exception.ResourceAlreadyExistException;
 import vn.ptit.snapvocab.common.exception.ResourceNotFoundException;
 
+/** Quản lý bộ từ cá nhân và hệ thống, từ phân quyền đọc ghi đến cache và audit admin. */
 @Service
 @RequiredArgsConstructor
 @Transactional(readOnly = true)
@@ -52,7 +53,7 @@ public class CollectionService {
 	public static final String DEFAULT_USER_COLLECTION_NAME = "Bộ từ của tôi";
 	public static final String DEFAULT_USER_COLLECTION_TRANSLATION = "My Vocabulary";
 
-	/** Audit "changes" (admin_audit_log_backend.md §4.4.4). */
+	/** Các trường được đưa vào danh sách thay đổi khi ghi audit bộ từ. */
 	private static final List<String> AUDIT_FIELDS = List.of("name", "translation");
 	private static final List<String> DELETE_FIELDS = List.of("name", "topicCount", "itemCount");
 
@@ -70,8 +71,8 @@ public class CollectionService {
     private final vn.ptit.snapvocab.study.repository.StudyQueueRepository studyQueueRepository;
 
 	/**
-	 * Writes the admin audit log for: system content, or an admin editing a learner's collection. A learner on their
-	 * own collection is not audited (admin_audit_log_backend.md §4.4.4).
+	 * Ghi audit khi thay đổi bộ từ hệ thống hoặc khi admin sửa bộ từ của người học.
+	 * Người học sửa bộ từ của mình không đi qua audit admin.
 	 */
 	static boolean auditable(Collection c) {
 		if (c.getType() == CollectionType.SYSTEM) {
@@ -87,14 +88,14 @@ public class CollectionService {
 	}
 
 	/**
-	 * Returns public (system) collections plus the collections created by the specified user. If
-	 * userId is null, returns only public collections. Cached per user key; evictions for user
-	 * collections affect that user only.
+	 * Lấy bộ từ hệ thống cùng bộ từ riêng của user. Thiếu userId thì chỉ trả bộ hệ thống.
+	 * Cache lưu theo user để thay đổi bộ từ riêng chỉ cần làm mới danh sách của chủ bộ từ.
 	 */
 	@Cacheable(
 			cacheNames = CacheConstants.USER_COLLECTIONS,
 			key = "#userId != null ? #userId.toString() : 'public'"
 	)
+	/** Gộp bộ từ công khai và bộ từ riêng user có thể đọc. */
 	public List<CollectionDTO> getAllCollections(Long userId) {
 		log.info("Fetching all collections for userId: {}", userId);
 		List<Collection> collections;
@@ -109,7 +110,7 @@ public class CollectionService {
 	}
 
 	/**
-	 * Returns only public (system) collections.
+	 * Lấy danh sách bộ từ hệ thống được công khai.
 	 */
 	public List<CollectionDTO> getSystemCollections() {
 		return this.collectionRepository.findByType(CollectionType.SYSTEM).stream()
@@ -118,7 +119,7 @@ public class CollectionService {
 	}
 
 	/**
-	 * Returns only collections owned by the specified user.
+	 * Lấy danh sách bộ từ thuộc user hiện tại.
 	 */
 	public List<CollectionDTO> getMyCollections(Long userId) {
 		if (userId == null) {
@@ -130,7 +131,7 @@ public class CollectionService {
 	}
 
 	/**
-	 * Returns a single collection by ID, enforcing access permissions.
+	 * Tìm bộ từ theo ID và kiểm tra quyền đọc trước khi trả.
 	 */
 	public CollectionDTO getCollectionById(Long collectionId, Long userId) {
 		Collection collection = this.collectionRepository.findById(collectionId)
@@ -143,8 +144,7 @@ public class CollectionService {
 	}
 
 	/**
-	 * Ensures a newly registered (or activated) user has a default personal collection ready to use.
-	 * Idempotent: does nothing if the user already owns at least one collection.
+	 * Tạo bộ từ mặc định khi user đăng ký hoặc kích hoạt. Dùng lại bộ từ có sẵn nếu user đã sở hữu bộ từ.
 	 */
 	@Transactional
 	public CollectionDTO ensureDefaultUserCollection(User user) {
@@ -168,11 +168,12 @@ public class CollectionService {
 	}
 
 	/**
-	 * Creates a new collection. If type is SYSTEM, requires ROLE_ADMIN and evicts all user collection
-	 * caches. If type is USER, creates for current user and evicts cache for this user only.
+	 * Tạo bộ từ USER cho người gọi hoặc bộ từ SYSTEM nếu người gọi là admin.
+	 * Bộ từ hệ thống xuất hiện trong nhiều danh sách, nên phải xóa toàn bộ cache danh sách sau khi tạo.
 	 */
 	@Transactional
 	public CollectionDTO createCollection(CreateCollectionDTO createCollectionDTO, Long userId) {
+		// Mặc định tạo bộ từ USER thuộc người gọi. Chỉ admin được tạo bộ từ SYSTEM.
 		if (userId == null) {
 			throw new AccessDeniedException("Authentication required to create a collection");
 		}
@@ -230,8 +231,8 @@ public class CollectionService {
 	}
 
 	/**
-	 * Updates a collection. If SYSTEM: requires ROLE_ADMIN. If USER: requires owner or ROLE_ADMIN.
-	 * Evicts cache for user only.
+	 * Cập nhật tên và bản dịch của bộ từ. Bộ SYSTEM cần admin, bộ USER cần chủ sở hữu hoặc admin.
+	 * Làm mới cache của mọi user nếu sửa bộ hệ thống, hoặc chỉ cache của chủ bộ từ nếu sửa bộ riêng.
 	 */
 	@Transactional
 	public CollectionDTO updateCollection(Long collectionId, UpdateCollectionDTO updateCollectionDTO,
@@ -271,10 +272,8 @@ public class CollectionService {
 	}
 
 	/**
-	 * WI-NF-01: the deletes in deleteCollection would drop every learner's study data on a shared collection, so a
-	 * SYSTEM collection with any is refused. Runs in the delete's transaction; the collection and item locks keep new
-	 * rows out until it ends. If a learner or quiz holds one of them right now, the delete is refused (409
-	 * COLLECTION_BUSY) instead of waiting. Personal collections are unchanged.
+	 * Bảo vệ dữ liệu học khi xóa bộ SYSTEM. Khóa bộ từ, topic và item trước khi dò lịch ôn, thiết lập học và quiz.
+	 * Nếu job học hoặc tạo quiz đã giữ khóa, báo COLLECTION_BUSY để admin thử lại. Nếu đã có dữ liệu học, từ chối xóa.
 	 */
 	private void ensureNoLearningData(Long collectionId) {
 		try {
@@ -296,9 +295,8 @@ public class CollectionService {
 	}
 
 	/**
-	 * Deletes a collection. If SYSTEM: requires ROLE_ADMIN. If USER: requires owner or ROLE_ADMIN.
-	 * Evicts cache for user only. READ_COMMITTED so the WI-NF-01 reads after the locks see every transaction that
-	 * held them before us.
+	 * Xóa bộ từ theo quyền của người gọi. Với bộ SYSTEM, kiểm tra dữ liệu học sau khi lấy khóa.
+	 * READ_COMMITTED giúp các truy vấn sau khóa thấy được dữ liệu mà transaction trước vừa ghi.
 	 */
 	@Transactional(isolation = Isolation.READ_COMMITTED)
 	public void deleteCollection(Long collectionId, Long userId) {
@@ -327,7 +325,7 @@ public class CollectionService {
 					AuditDiff.of(objectMapper, snapshot, null, DELETE_FIELDS), null, null, null);
 		}
 
-        // All learners' settings for a shared collection must disappear too.
+        // Xóa các thiết lập học gắn với collection trước khi xóa bản ghi bộ từ.
         collectionStudySettingsRepository.deleteByCollectionId(collectionId);
         studyDailyCardRepository.deleteAllByCollectionId(collectionId);
         studyDailyProgressRepository.deleteAllByCollectionId(collectionId);
@@ -347,7 +345,7 @@ public class CollectionService {
 	}
 
 	/**
-	 * Evicts cache for a single user only.
+	 * Xóa cache danh sách bộ từ của một user theo cả key số và key chuỗi.
 	 */
 	public void evictUserCollectionsCache(Long userId) {
 		if (userId == null) {
@@ -362,7 +360,7 @@ public class CollectionService {
 	}
 
 	/**
-	 * Evicts all entries from the user collections cache (used when system collections change).
+	 * Xóa cache danh sách bộ từ của mọi user khi thay đổi bộ từ hệ thống.
 	 */
 	public void evictAllUserCollectionsCache() {
 		Cache cache = this.cacheManager.getCache(CacheConstants.USER_COLLECTIONS);
@@ -373,7 +371,7 @@ public class CollectionService {
 	}
 
 	/**
-	 * Evicts topic-tree cache for a collection.
+	 * Xóa cache cây topic của một bộ từ theo cả key số và key chuỗi.
 	 */
 	public void evictTopicTreeCache(Long collectionId) {
 		if (collectionId == null) {
@@ -387,6 +385,7 @@ public class CollectionService {
 		}
 	}
 
+	/** Bộ từ riêng chỉ mở cho chủ sở hữu hoặc admin. Bộ từ hệ thống được đọc công khai. */
 	private void validateCollectionReadAccess(Collection collection, Long userId) {
 		if (collection.getType() == CollectionType.USER) {
 			if (userId == null) {
@@ -402,6 +401,7 @@ public class CollectionService {
 		}
 	}
 
+	/** Kiểm tra user đã xác thực và là chủ bộ từ hoặc admin trước khi thay đổi. */
 	private void validateCollectionWriteAccess(Collection collection, Long userId) {
 		if (userId == null) {
 			throw new AccessDeniedException("Authentication required to modify this collection");

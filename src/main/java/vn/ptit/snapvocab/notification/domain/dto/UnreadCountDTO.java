@@ -1,5 +1,5 @@
 package vn.ptit.snapvocab.notification.domain.dto;
 
-/** A2. Exact count; the app renders 99+ itself. */
+/** Số chưa đọc chính xác. App tự quyết định cách hiển thị từ 100 trở lên. */
 public record UnreadCountDTO(long count) {
 }

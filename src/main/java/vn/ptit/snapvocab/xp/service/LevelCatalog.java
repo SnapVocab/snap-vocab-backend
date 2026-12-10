@@ -6,15 +6,15 @@ import java.util.Map;
 import vn.ptit.snapvocab.user.domain.Level;
 
 /**
- * The default 50-level curve ("Vừa"): going from level k-1 to k costs 50 + 30·(k-2) XP, so level 2 needs 50 XP,
- * level 10 needs 1,530 and level 50 needs 37,730. Every level-up pays 20 + 5·k Coin; milestone levels add a Shop item.
- * migration_levels_v1.sql inserts the same rows.
+ * Bộ 50 mốc mặc định. Từ cấp k − 1 lên k cần thêm 50 + 30 × (k − 2) XP.
+ * Ví dụ tổng XP ở cấp 2, 10 và 50 lần lượt là 50, 1530 và 37730.
+ * Mỗi lần lên cấp thưởng 20 + 5 × k coin. Một số mốc kèm vật phẩm Shop.
  */
 public final class LevelCatalog {
 
 	public static final int MAX_LEVEL = 50;
 
-	/** Milestone level → Shop item code and the Coin paid instead (half its Shop price) when it cannot be granted. */
+	/** Ánh xạ cấp mốc sang vật phẩm trong Shop và coin thay thế khi không nhận được item. */
 	record ItemReward(String code, int fallbackCoin) {
 	}
 
@@ -30,7 +30,7 @@ public final class LevelCatalog {
 	private LevelCatalog() {
 	}
 
-	/** Total XP needed to reach {@code level} (level 1 = 0). */
+	/** Tổng XP cần để đạt level. Cấp một bắt đầu ở 0 XP. */
 	public static long requiredExp(int level) {
 		long n = level - 1L;
 		return 50 * n + 15 * n * (n - 1);
@@ -58,7 +58,7 @@ public final class LevelCatalog {
 		return "Huyền thoại";
 	}
 
-	/** Level 1 is where everyone starts, so it pays nothing. */
+	/** Cấp một là điểm bắt đầu nên không trả thưởng. */
 	public static int rewardCoin(int level) {
 		return level <= 1 ? 0 : 20 + 5 * level;
 	}

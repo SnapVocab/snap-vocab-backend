@@ -27,8 +27,8 @@ import vn.ptit.snapvocab.audit.domain.enumeration.AuditArea;
 import vn.ptit.snapvocab.audit.domain.enumeration.AuditTargetType;
 
 /**
- * One admin write (admin_audit_log_backend.md §3). Inserted in the write's own transaction, never updated or deleted.
- * No FK on actor_id: the row must outlive the admin account. DDL: migration/migration_admin_audit_logs_v1.sql.
+ * Lưu một thao tác ghi của admin trong cùng transaction với thay đổi nghiệp vụ.
+ * Không đặt khóa ngoại actor_id để lịch sử vẫn còn sau khi tài khoản bị xóa.
  */
 @Entity
 @Immutable
@@ -48,7 +48,7 @@ public class AdminAuditLog {
 	@GeneratedValue(strategy = GenerationType.IDENTITY)
 	private Long id;
 
-	/** Set by AdminAuditService, not by @CreatedDate: vn_day is derived from the same instant. */
+	/** AdminAuditService đặt thời điểm và ngày Việt Nam từ cùng một mốc thời gian. */
 	@Column(name = "created_at", nullable = false)
 	private Instant createdAt;
 
@@ -85,11 +85,11 @@ public class AdminAuditLog {
 	@Column(name = "target_code", length = 120)
 	private String targetCode;
 
-	/** Topics only: "collectionId" or "collectionId,rootTopicId". */
+	/** Đối với topic, lưu ID collection và thêm ID topic gốc nếu đây là topic con. */
 	@Column(name = "target_parents", length = 100)
 	private String targetParents;
 
-	/** JSON array of AuditChange (§4.3). */
+	/** Danh sách trường thay đổi dưới dạng JSON. */
 	@Lob
 	@Column(nullable = false, length = Length.LONG32)
 	private String changes;
@@ -106,7 +106,7 @@ public class AdminAuditLog {
 	@Column(name = "object_version")
 	private Long objectVersion;
 
-	/** Folded (no diacritics, lower case) name, code, id, actor email and reason, for q (§5.4). */
+	/** Tên, mã, ID, email và lý do được bỏ dấu và đổi chữ thường để tìm theo q. */
 	@Column(name = "search_text", nullable = false, length = 1500)
 	private String searchText;
 }

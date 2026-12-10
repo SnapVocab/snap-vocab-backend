@@ -13,7 +13,7 @@ public record ResetPasswordRequest(
 		@NotBlank(message = "code must not be blank")
 		String code,
 
-		// Same rule as sign-up and change-password (5-60): the app checks one rule everywhere.
+		// Mật khẩu dài từ 5 đến 60 ký tự, cùng giới hạn với đăng ký và đổi mật khẩu.
 		@Size(min = 5, max = 60, message = "password must be between 5 and 60 characters")
 		@NotBlank(message = "newPassword must not be blank")
 		String newPassword

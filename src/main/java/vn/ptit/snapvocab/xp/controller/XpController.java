@@ -31,25 +31,25 @@ public class XpController {
 	private final LevelUpService levelUpService;
 
 	@GetMapping("/xp")
-	@Operation(summary = "Total XP, current level with progress to the next, and recent XP events (MH-STATS-02)")
+	@Operation(summary = "Tổng XP, tiến độ lên cấp kế tiếp và các lần cộng XP gần đây")
 	public ResponseEntity<XpOverviewDTO> xp() {
 		return ResponseEntity.ok(xpService.getOverview(currentUserId()));
 	}
 
 	@GetMapping("/levels")
-	@Operation(summary = "Every level with its XP threshold, title and reward, plus the learner's current level")
+	@Operation(summary = "Danh sách cấp độ, ngưỡng XP và phần thưởng, kèm cấp hiện tại của người học")
 	public ResponseEntity<LevelRoadmapDTO> levels() {
 		return ResponseEntity.ok(levelUpService.roadmap(currentUserId()));
 	}
 
 	@GetMapping("/level-ups/pending")
-	@Operation(summary = "Level-ups the app has not celebrated yet, lowest first, with what each one paid")
+	@Operation(summary = "Các mốc lên cấp chưa xem và phần thưởng đã nhận, sắp từ cấp thấp đến cao")
 	public ResponseEntity<List<LevelUpDTO>> pendingLevelUps() {
 		return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(levelUpService.pending(currentUserId()));
 	}
 
 	@PostMapping("/level-ups/seen")
-	@Operation(summary = "Mark level-ups as celebrated (1-50 ids); unknown or already seen ids are ignored")
+	@Operation(summary = "Đánh dấu từ 1 đến 50 mốc lên cấp là đã xem. Bỏ qua ID lạ hoặc đã xem")
 	public ResponseEntity<SeenLevelUpsResultDTO> seenLevelUps(@RequestBody SeenLevelUpsRequest request) {
 		return ResponseEntity.ok(levelUpService.markSeen(currentUserId(), request.ids()));
 	}

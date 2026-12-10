@@ -16,12 +16,12 @@ import vn.ptit.snapvocab.story.domain.enumeration.StoryGenre;
 @AllArgsConstructor
 public class GenerateStoryRequest {
 
-	/** TOPIC | SCAN | MY_WORDS */
+	/** Nguồn chọn từ, ví dụ topic, kết quả scan hoặc Từ của tôi. */
 	private String source;
 
 	private Long topicId;
 
-	/** Optional auto-pick count when resolving words from a Topic (defaults to 6, max 20). */
+	/** Số từ tự chọn từ topic khi người dùng không chỉ định. Mặc định sáu, tối đa 20. */
 	private Integer wordCount;
 
 	@Size(max = 20, message = "Maximum 20 words allowed per story")

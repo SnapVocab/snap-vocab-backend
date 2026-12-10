@@ -38,8 +38,8 @@ import vn.ptit.snapvocab.shop.repository.ShopItemRepository;
 import vn.ptit.snapvocab.shop.service.Economy;
 
 /**
- * Admin catalog management (daily_mission.md §8.3). Every write locks the whole catalog, applies the change and
- * re-checks the §4.2 invariant in one transaction, so two writers on different templates cannot jointly break it.
+ * Quản lý danh mục nhiệm vụ. Mỗi lượt ghi khóa toàn bộ danh mục, áp dụng sửa đổi rồi kiểm tra lại điều kiện đủ bộ nhiệm vụ.
+ * Hai admin sửa hai mẫu khác nhau cũng phải lần lượt đi qua kiểm tra này.
  */
 @Service
 @RequiredArgsConstructor
@@ -58,7 +58,7 @@ public class AdminMissionTemplateService {
 	private static final Form NEW_TEMPLATE = new Form(null, null, null, null, null, null, null, null, null, null,
 			null, null, 1, MissionEligibilityRule.NONE, false);
 
-	/** Audit "changes", in Form order (admin_audit_log_backend.md §4.4.2). */
+	/** Đưa các trường đã thay đổi vào audit theo thứ tự trên form. */
 	static final List<String> AUDIT_FIELDS = List.of("code", "name", "description", "category", "triggerEvent",
 			"minQuizAccuracyPercent", "quizRequestedCount", "targetValue", "rewardCoin", "rewardXp", "rewardItemCode",
 			"rewardItemFallbackCoin", "weight", "eligibilityRule", "isActive");
@@ -68,7 +68,7 @@ public class AdminMissionTemplateService {
 	private final ObjectMapper objectMapper;
 	private final AdminAuditService audit;
 
-	/** Editable state of a template; JSON names match {@link MissionTemplateDTO}. */
+	/** Dữ liệu sửa mẫu dùng cùng tên JSON với MissionTemplateDTO. */
 	record Form(String code, String name, String description, MissionCategory category,
 			MissionTriggerEvent triggerEvent, Integer minQuizAccuracyPercent, Integer quizRequestedCount,
 			Integer targetValue, Integer rewardCoin, Integer rewardXp, String rewardItemCode,
@@ -79,12 +79,13 @@ public class AdminMissionTemplateService {
 	public record Violation(String field, MissionErrorCode code, String message) {
 	}
 
-	// ---- queries ----
+	// Đọc danh mục mẫu.
 
+	/** Lấy danh sách mẫu nhiệm vụ cho admin, có thể lọc theo trạng thái và danh mục. */
 	@Transactional(readOnly = true)
 	public List<MissionTemplateDTO> list(Boolean active, String category) {
 		MissionCategory filter = category == null || category.isBlank() ? null : parseCategory(category);
-		// Catalog is small and unpaginated by contract; filter in memory.
+		// Danh mục nhỏ nên lấy toàn bộ rồi lọc trong bộ nhớ.
 		return repository.findAllByOrderById().stream()
 				.filter(t -> active == null || active.equals(t.getActive()))
 				.filter(t -> filter == null || filter == t.getCategory())
@@ -92,14 +93,15 @@ public class AdminMissionTemplateService {
 				.toList();
 	}
 
+	/** Đọc cấu hình mẫu nhiệm vụ và phiên bản để admin mở form chỉnh sửa. */
 	@Transactional(readOnly = true)
 	public MissionTemplateDTO get(Long id) {
 		return MissionTemplateDTO.of(repository.findById(id).orElseThrow(() -> notFound(id)));
 	}
 
-	// ---- commands ----
+	// Tạo và sửa mẫu.
 
-	/** Always created inactive (so no reward guardrail); activation is a separate PATCH. */
+	/** Mẫu mới bắt đầu ở trạng thái tắt. Dùng PATCH riêng để bật sau khi hoàn tất cấu hình. */
 	@Transactional
 	public MissionTemplateDTO create(JsonNode body) {
 		List<MissionTemplate> catalog = repository.lockCatalog();
@@ -123,6 +125,7 @@ public class AdminMissionTemplateService {
 		return MissionTemplateDTO.of(saved);
 	}
 
+	/** Sửa mẫu theo phiên bản hiện tại rồi kiểm tra tập mẫu sau thay đổi và ghi audit. */
 	@Transactional
 	public MissionTemplateDTO patch(Long id, JsonNode body) {
 		List<MissionTemplate> catalog = repository.lockCatalog();
@@ -153,7 +156,7 @@ public class AdminMissionTemplateService {
 		int[] rangeBefore = MissionTracker.dailyCoinRange(active(catalog));
 		apply(form, template);
 		template.setActive(form.isActive());
-		// Diffed on the stored values (apply trims), so a no-op PATCH leaves the entity clean: no save, no audit row.
+		// So dữ liệu sau khi chuẩn hóa. Nếu nội dung giống bản đã lưu thì không ghi thêm DB hoặc audit.
 		List<AuditChange> changes = AuditDiff.of(objectMapper, before, formOf(template), AUDIT_FIELDS);
 		if (changes.isEmpty()) {
 			return MissionTemplateDTO.of(template);
@@ -175,8 +178,8 @@ public class AdminMissionTemplateService {
 	}
 
 	/**
-	 * design.md §7 on the daily Coin ceiling: only an edit that pushes the ceiling up past
-	 * {@link Economy#APPROVED_DAILY_COIN} needs a reason; editing text in a catalog already over it does not (§4.5.2).
+	 * Yêu cầu lý do khi thay đổi làm trần thưởng coin tăng vượt mức {@link Economy#APPROVED_DAILY_COIN}.
+	 * Sửa văn bản không làm mức thưởng tăng thì dùng được kể cả danh mục hiện đã vượt mức đó.
 	 */
 	static String rewardGuardrail(int[] before, int[] after) {
 		if (after == null || after[1] <= Economy.APPROVED_DAILY_COIN || (before != null && after[1] <= before[1])) {
@@ -194,12 +197,11 @@ public class AdminMissionTemplateService {
 		return AuditTarget.of(AuditTargetType.MISSION_TEMPLATE, t.getId(), t.getName(), t.getCode());
 	}
 
-	// ---- validation ----
+	// Kiểm tra cấu hình và điều kiện giao đủ nhiệm vụ.
 
 	/**
-	 * Rules of daily_mission.md §7.1/§8.3 on the state after the change. The reward item is checked against the Shop
-	 * only when it is set or changed, or the template is being switched on, so a later archive of the item does not
-	 * block unrelated edits or switching the template off.
+	 * Kiểm tra cấu hình sau thay đổi. Chỉ kiểm tra item trong Shop khi đặt item mới, đổi item hoặc bật mẫu.
+	 * Item bị lưu trữ sau đó không chặn việc sửa trường khác hay tắt mẫu.
 	 */
 	private List<Violation> validate(Form f, boolean checkRewardItem) {
 		List<Violation> v = new ArrayList<>();
@@ -248,8 +250,8 @@ public class AdminMissionTemplateService {
 	}
 
 	/**
-	 * §4.2 on the locked catalog after the change. An empty active set is the "not activated" state of §7.7 and is
-	 * allowed: it is the only way a catalog without seed can be built up before it goes live.
+	 * Kiểm tra danh mục dưới khóa để mỗi nhóm người học có thể nhận đủ nhiệm vụ.
+	 * Cho phép danh mục chưa có mẫu nào bật để admin có thể tạo nội dung trước khi đưa vào sử dụng.
 	 */
 	private static void requireInvariant(List<MissionTemplate> catalog) {
 		List<MissionTemplate> active = catalog.stream().filter(MissionTemplate::getActive).toList();
@@ -289,9 +291,9 @@ public class AdminMissionTemplateService {
 		}
 	}
 
-	// ---- helpers ----
+	// Ghép dữ liệu sửa và chuẩn bị audit.
 
-	/** Overlays the JSON body onto {@code base}; unknown or server-managed fields are rejected, never ignored. */
+	/** Áp dụng trường client gửi lên trạng thái hiện tại. Từ chối trường lạ và trường do server quản lý. */
 	private Form merge(Form base, JsonNode body, Set<String> allowed) {
 		if (body == null || !body.isObject()) {
 			throw invalid("body", "JSON object required");
@@ -321,7 +323,7 @@ public class AdminMissionTemplateService {
 				t.getEligibilityRule(), t.getActive());
 	}
 
-	/** Only called after validation, so every value is well-formed. Code and active state are set by the caller. */
+	/** Chuyển các giá trị đã kiểm tra vào entity. Lớp gọi chịu trách nhiệm đặt mã và trạng thái bật. */
 	private static void apply(Form f, MissionTemplate t) {
 		t.setName(f.name().trim());
 		t.setDescription(f.description().trim());

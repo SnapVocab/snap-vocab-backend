@@ -1,8 +1,7 @@
 package vn.ptit.snapvocab.audit.domain.enumeration;
 
 /**
- * What was done; carries its area, target type and "lifecycle" flag so a caller cannot pass them wrong (§3.3).
- * Adding a value means a migration that widens chk_aal_action.
+ * Loại thao tác audit, gắn sẵn phân hệ, loại đối tượng và cờ vòng đời. Thêm giá trị cần cập nhật ràng buộc DB.
  */
 public enum AuditAction {
 	SHOP_ITEM_CREATED(AuditArea.SHOP, AuditTargetType.SHOP_ITEM, true),
@@ -14,7 +13,7 @@ public enum AuditAction {
 	MISSION_TEMPLATE_UPDATED(AuditArea.MISSIONS, AuditTargetType.MISSION_TEMPLATE, false),
 	MISSION_TEMPLATE_ENABLED(AuditArea.MISSIONS, AuditTargetType.MISSION_TEMPLATE, true),
 	MISSION_TEMPLATE_DISABLED(AuditArea.MISSIONS, AuditTargetType.MISSION_TEMPLATE, true),
-	// Badges P2 (badges.md §8.4, OQ-BDGA-02): content edits and on/off; no create or delete before P3.
+	// Các thao tác chỉnh nội dung, bật hoặc tắt huy hiệu.
 	BADGE_UPDATED(AuditArea.BADGES, AuditTargetType.BADGE, false),
 	BADGE_ENABLED(AuditArea.BADGES, AuditTargetType.BADGE, true),
 	BADGE_DISABLED(AuditArea.BADGES, AuditTargetType.BADGE, true),
@@ -31,12 +30,12 @@ public enum AuditAction {
 	TOPIC_ITEM_DELETED(AuditArea.TOPICS, AuditTargetType.TOPIC, false),
 	TOPIC_TEMPLATE_CHANGED(AuditArea.TOPICS, AuditTargetType.TOPIC, false),
 	TOPIC_SCHEMA_CHANGED(AuditArea.TOPICS, AuditTargetType.TOPIC, false),
-	// Admin content v1 (migration_admin_content_v1.sql): template editing and the schema's default card template.
+	// Các thao tác sửa template hoặc đặt template mặc định của schema hệ thống.
 	CARD_TEMPLATE_UPDATED(AuditArea.TOPICS, AuditTargetType.CARD_TEMPLATE, false),
 	CARD_TEMPLATE_DEFAULT_CHANGED(AuditArea.TOPICS, AuditTargetType.CARD_TEMPLATE, true),
 	SYSTEM_NOTIFICATION_SENT(AuditArea.NOTIFICATIONS, AuditTargetType.NOTIFICATION, false),
 	SYSTEM_NOTIFICATION_REVOKED(AuditArea.NOTIFICATIONS, AuditTargetType.NOTIFICATION, true),
-	// M3: in the enum and the CHECK from the start, so those APIs need no table change.
+	// Các thao tác đã có sẵn trong enum và ràng buộc DB.
 	WORD_UPDATED(AuditArea.DICTIONARY, AuditTargetType.WORD, false),
 	WORD_DELETED(AuditArea.DICTIONARY, AuditTargetType.WORD, true),
 	WORD_RESTORED(AuditArea.DICTIONARY, AuditTargetType.WORD, true),
@@ -47,7 +46,7 @@ public enum AuditAction {
 
 	private final AuditArea area;
 	private final AuditTargetType targetType;
-	/** "Vòng đời" cell of the summary strip. */
+	/** Nhóm thao tác vòng đời dùng trong bảng tóm tắt. */
 	private final boolean lifecycle;
 
 	AuditAction(AuditArea area, AuditTargetType targetType, boolean lifecycle) {
@@ -68,7 +67,7 @@ public enum AuditAction {
 		return lifecycle;
 	}
 
-	/** Creating or deleting is not a "price/reward change" even with a price field (§5.3). */
+	/** Chỉ sửa giá hoặc thưởng trên bản ghi hiện hữu mới thuộc nhóm thay đổi giá và thưởng. */
 	public boolean isCreateOrDelete() {
 		return name().endsWith("_CREATED") || name().endsWith("_DELETED");
 	}

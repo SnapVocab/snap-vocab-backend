@@ -1,5 +1,5 @@
 package vn.ptit.snapvocab.share.dto;
 
-/** {@code includeImages}: whether imports also take the cards' image fields. Null keeps the current choice. */
+/** includeImages cho biết có sao chép ảnh không. Null giữ tùy chọn đang lưu. */
 public record ShareSettingsRequest(Boolean includeImages) {
 }

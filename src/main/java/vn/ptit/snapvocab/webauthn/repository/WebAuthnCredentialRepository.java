@@ -13,7 +13,7 @@ public interface WebAuthnCredentialRepository extends JpaRepository<WebAuthnCred
 
 	List<WebAuthnCredential> findAllByUserIdOrderByCreatedAtDesc(Long userId);
 
-	/** Revokes every credential of one kind (e.g. fingerprint device tokens) for a learner. */
+	/** Thu hồi tất cả credential của một loại, ví dụ thiết bị đăng nhập sinh trắc học của user. */
 	long deleteByUserIdAndTransports(Long userId, String transports);
 
 	Optional<WebAuthnCredential> findByCredentialId(String credentialId);

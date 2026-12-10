@@ -19,8 +19,7 @@ import vn.ptit.snapvocab.user.repository.UserRepository;
 import vn.ptit.snapvocab.user.repository.UserSettingsRepository;
 
 /**
- * Persists an inbox notification for a completed scan and sends an Expo push
- * notification via {@link PushSender} to the learner's registered devices.
+ * Ghi thông báo hoàn tất scan vào hộp thư rồi dùng PushSender gửi tin tới thiết bị đã đăng ký.
  */
 @Slf4j
 @Service
@@ -47,6 +46,7 @@ public class ScanNotificationService {
 		this.transaction = new TransactionTemplate(transactionManager);
 	}
 
+	/** Lưu một thông báo hoàn tất cho mỗi job, rồi gửi push nếu user bật và có thiết bị đăng ký. */
 	public void notifyScanCompleted(ScanRequest job) {
 		if (job == null || job.getUser() == null || job.getUser().getId() == null) {
 			return;

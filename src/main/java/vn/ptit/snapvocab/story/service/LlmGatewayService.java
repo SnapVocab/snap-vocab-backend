@@ -13,6 +13,7 @@ import vn.ptit.snapvocab.story.domain.dto.TestAiProviderResponse;
 import vn.ptit.snapvocab.story.domain.enumeration.AiProviderType;
 import vn.ptit.snapvocab.story.repository.AiProviderConfigRepository;
 
+/** Điều phối yêu cầu tạo nội dung qua các provider LLM đang bật theo thứ tự ưu tiên. */
 @Service
 @RequiredArgsConstructor
 @Slf4j
@@ -33,6 +34,7 @@ public class LlmGatewayService {
 			long latencyMs
 	) {}
 
+	/** Gửi prompt qua chuỗi provider và lấy phản hồi JSON. */
 	public LlmProviderAdapter.LlmGenerationResult generateJson(String systemPrompt, String userPrompt) {
 		ValidatedGeneration<String> res = generateAndParse(systemPrompt, userPrompt, Function.identity());
 		return new LlmProviderAdapter.LlmGenerationResult(
@@ -44,8 +46,7 @@ public class LlmGatewayService {
 	}
 
 	/**
-	 * Executes the active provider chain in priority order and runs {@code parser} inside the loop so
-	 * truncated or malformed JSON from Provider #1 automatically falls back to Provider #2 / #3.
+	 * Thử các provider đang bật theo thứ tự ưu tiên. Chạy parser trong vòng lặp để JSON sai hoặc bị cắt có thể chuyển sang provider tiếp theo.
 	 */
 	public <T> ValidatedGeneration<T> generateAndParse(
 			String systemPrompt,
@@ -81,6 +82,7 @@ public class LlmGatewayService {
 				lastError);
 	}
 
+	/** Lấy danh sách model từ adapter tương ứng với nhà cung cấp đã chọn. */
 	public List<AiModelOptionDTO> fetchModels(AiProviderType type, String baseUrl, String rawApiKey) {
 		LlmProviderAdapter adapter = findAdapter(type);
 		LlmProviderAdapter.ResolvedProvider temp = new LlmProviderAdapter.ResolvedProvider(
@@ -96,6 +98,7 @@ public class LlmGatewayService {
 		return adapter.fetchModels(temp);
 	}
 
+	/** Gửi yêu cầu thử qua adapter của provider đã chọn. */
 	public TestAiProviderResponse testProvider(AiProviderConfig config) {
 		long start = System.currentTimeMillis();
 		try {

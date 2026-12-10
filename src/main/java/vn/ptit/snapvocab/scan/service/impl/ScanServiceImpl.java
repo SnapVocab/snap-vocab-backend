@@ -45,11 +45,8 @@ import vn.ptit.snapvocab.common.exception.ResourceNotFoundException;
 import vn.ptit.snapvocab.scan.exception.ScanException;
 
 /**
- * Scan-to-vocabulary (BF-06). The main flow is asynchronous: upload to storage,
- * submit (quota + queue), then poll. The multipart endpoint is kept,
- * synchronous,
- * until the app has moved over; it still goes through quota and records a
- * {@link ScanRequest} so it cannot be used to bypass the daily limit.
+ * Điều phối scan từ lúc app upload ảnh, giữ lượt, xếp hàng đến lúc polling thấy kết quả.
+ * Luồng multipart cũ cũng ghi ScanRequest và tính chung quota theo ngày.
  */
 @Slf4j
 @Service
@@ -66,6 +63,10 @@ public class ScanServiceImpl implements ScanService {
 	private final AiServiceProperties aiServiceProperties;
 	private final ObjectMapper objectMapper;
 
+	/**
+	 * Luồng multipart cũ: backend nhận file và chờ AI trả kết quả trong cùng request.
+	 * Luồng mới trả requestId ngay sau khi đưa job vào hàng đợi, rồi mobile dùng ID này để poll trạng thái.
+	 */
 	@Override
 	@Deprecated
 	public ScanResultDTO scanImage(MultipartFile file) {
@@ -81,6 +82,13 @@ public class ScanServiceImpl implements ScanService {
 		return result;
 	}
 
+	/**
+	 * Tạo URL để mobile upload ảnh trực tiếp lên storage server.
+	 * @param contentType định dạng ảnh
+	 * @return PresignedUploadResponse chứa URL và các thông tin cần thiết để upload ảnh (ObjectName, ContentType, ExpiredAt)
+	 * @throws ScanException nếu contentType không được hỗ trợ (chỉ hỗ trợ image/jpeg, image/png, image/webp)
+	 * @see ScanObjectKeys#isSupportedType(String)
+	 */
 	@Override
 	public PresignedUploadResponse createUploadUrl(String contentType) {
 		if (!ScanObjectKeys.isSupportedType(contentType)) {
@@ -90,24 +98,38 @@ public class ScanServiceImpl implements ScanService {
 		return storageService.createUploadUrl(objectKey, contentType.toLowerCase(Locale.ROOT));
 	}
 
+	/**
+	 * Tạo job scan cho ảnh đã upload lên MinIO. Worker sẽ gọi AI service sau khi lấy job từ hàng đợi.
+	 *
+	 * @param objectKey key của ảnh trong MinIO, khác với requestId dùng để tìm job trong DB.
+	 * @return ID của job và trạng thái PENDING tại thời điểm tiếp nhận.
+	 * @throws ScanException nếu key hoặc ảnh không hợp lệ, hết quota hoặc hàng đợi không nhận thêm job.
+	 * @see AiServiceProperties#getMaxUploadMb()
+	 */
 	@Override
 	public ScanSubmitResponse submit(String objectKey) {
 		Long userId = currentUserId();
+		// Kiểm tra key có đúng dạng và nằm dưới prefix scans/{userId}/ của người đang gọi.
 		if (!ScanObjectKeys.belongsTo(objectKey, userId)) {
 			throw new ScanException(ScanErrorCode.INVALID_IMAGE, "Object key not issued to user " + userId);
 		}
-		// Checked before charging quota: a failed upload must not cost a scan.
+		// Kiểm tra ảnh đã có trên MinIO trước khi giữ lượt scan cho user.
 		long size = storageService.sizeOf(objectKey)
 				.orElseThrow(() -> new ScanException(ScanErrorCode.INVALID_IMAGE, "Not uploaded: " + objectKey));
+
+		// Từ chối file rỗng hoặc vượt dung lượng tối đa trong cấu hình AI service.
 		if (size == 0 || size > maxUploadBytes()) {
 			throw new ScanException(ScanErrorCode.INVALID_IMAGE, "Upload size " + size + " out of range");
 		}
 
+
+		// Ghi job PENDING vào DB để giữ quota trước khi giao việc cho worker.
+		// Ví dụ scans/42/abc.jpg tìm file của user 42. reserve tạo requestId riêng để tìm trạng thái job trong DB.
 		ScanRequest job = scanQuotaService.reserve(userId, objectKey, ScanStatus.PENDING);
 		try {
 			scanJobQueue.submit(() -> scanWorker.process(job.getId()));
 		} catch (RejectedExecutionException e) {
-			// FAILED rows do not count toward quota, so this also gives the scan back.
+			// Hàng đợi đầy thì chuyển job sang FAILED để lượt này được loại khỏi phép đếm quota.
 			scanWorker.markRejected(job.getId());
 			throw new ScanException(ScanErrorCode.AI_QUEUE_FULL, "Scan queue full, rejected " + job.getId(), e);
 		}
@@ -115,8 +137,10 @@ public class ScanServiceImpl implements ScanService {
 		return new ScanSubmitResponse(job.getId(), ScanStatus.PENDING);
 	}
 
+	/** Đọc trạng thái job thuộc user hiện tại và chỉ ghép kết quả khi job đã hoàn thành. */
 	@Override
 	public ScanStatusDTO getStatus(String requestId) {
+		// Mỗi lần poll chỉ đọc job thuộc user hiện tại. Chỉ ghép dữ liệu từ điển khi job đã DONE.
 		ScanRequest job = scanRequestRepository.findByIdAndUser_Id(requestId, currentUserId())
 				.orElseThrow(() -> new ResourceNotFoundException("Scan not found: " + requestId));
 
@@ -133,6 +157,7 @@ public class ScanServiceImpl implements ScanService {
 				.build();
 	}
 
+	/** Trả số lượt scan hiện tại cho người đang đăng nhập. */
 	@Override
 	public ScanQuotaDTO getQuota() {
 		return scanQuotaService.quota(currentUserId());
@@ -141,6 +166,7 @@ public class ScanServiceImpl implements ScanService {
 	static final int HISTORY_MAX_SIZE = 50;
 	static final int HISTORY_PREVIEW_WORDS = 4;
 
+	/** Lấy lịch sử scan của user, sắp theo lần mới nhất và trả một trang dữ liệu tóm tắt. */
 	@Override
 	public PaginationObject<List<ScanHistoryItemDTO>> getHistory(int page, int size) {
 		Pageable pageable = PageRequest.of(Math.max(page, 0), Math.min(Math.max(size, 1), HISTORY_MAX_SIZE));
@@ -170,7 +196,7 @@ public class ScanServiceImpl implements ScanService {
 				done && scan.getObjectKey() != null ? storageService.createDownloadUrl(scan.getObjectKey()) : null);
 	}
 
-	/** A corrupt result must not break the whole list: that row just shows no words. */
+	/** Nếu JSON của một job bị hỏng, vẫn trả các lượt scan khác và để trống danh sách từ của job này. */
 	private static List<String> previewWords(ScanRequest scan) {
 		if (scan.getResultJson() == null) {
 			return List.of();
@@ -196,7 +222,7 @@ public class ScanServiceImpl implements ScanService {
 		}
 	}
 
-	/** Reject what the AI service would reject anyway, before charging quota. */
+	/** Kiểm tra file trước khi giữ lượt để yêu cầu ảnh sai không chiếm quota. */
 	private ScanImage toScanImage(MultipartFile image) {
 		if (image == null || image.isEmpty()) {
 			throw new ScanException(ScanErrorCode.INVALID_IMAGE, "Empty upload");

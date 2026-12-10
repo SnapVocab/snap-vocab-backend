@@ -4,6 +4,6 @@ public enum QuizMode {
 	MCQ,
 	MATCHING,
 	FILL_BLANK,
-	/** Hear the English word, pick how it is written among words that sound alike. */
+	/** Nghe từ tiếng Anh rồi chọn cách viết đúng giữa các phương án có âm gần giống. */
 	LISTENING
 }

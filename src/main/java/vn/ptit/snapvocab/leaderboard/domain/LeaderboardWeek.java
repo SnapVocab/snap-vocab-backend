@@ -1,6 +1,6 @@
 package vn.ptit.snapvocab.leaderboard.domain;
 
-/** Which week a leaderboard request reads (leaderboard_backend.md §6.1). */
+/** Chọn tuần cần xem trên bảng xếp hạng. */
 public enum LeaderboardWeek {
 	CURRENT, PREVIOUS
 }

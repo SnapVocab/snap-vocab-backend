@@ -21,8 +21,8 @@ import vn.ptit.snapvocab.common.domain.BaseTimeEntity;
 import vn.ptit.snapvocab.vocab.domain.Collection;
 
 /**
- * A share code of a learner's collection ("SV-K7QM-4XPA"). Turning sharing off only deactivates the row; turning it
- * on again creates a new row with a new code, so an old code never comes back. Deleting the collection removes it.
+ * Mã chia sẻ của một bộ từ, ví dụ SV-K7QM-4XPA. Tắt chia sẻ chỉ vô hiệu mã cũ.
+ * Bật lại tạo dòng và mã mới. Khi xóa bộ từ, cấu hình chia sẻ cũng được gỡ.
  */
 @Entity
 @Table(name = "collection_shares",
@@ -42,11 +42,11 @@ public class CollectionShare extends BaseTimeEntity {
 	@OnDelete(action = OnDeleteAction.CASCADE)
 	private Collection collection;
 
-	/** The 8 code characters without the "SV-" prefix or dashes, e.g. K7QM4XPA. */
+	/** Lưu tám ký tự của mã bỏ tiền tố và dấu nối, ví dụ K7QM4XPA. */
 	@Column(nullable = false, length = 16)
 	private String code;
 
-	/** Whether imports also take the cards' image fields. */
+	/** Quy định có sao chép các trường ảnh của thẻ khi nhập mã hay không. */
 	@Column(name = "include_images", nullable = false)
 	private boolean includeImages;
 

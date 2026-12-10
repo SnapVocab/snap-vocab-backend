@@ -10,8 +10,7 @@ import vn.ptit.snapvocab.badge.domain.enumeration.BadgeMetric;
 import vn.ptit.snapvocab.badge.repository.BadgeRepository;
 
 /**
- * Inserts each MVP badge (badges.md §4.1) whose code is missing; never updates an existing row, so names, images,
- * order and activation changed by migration SQL survive restarts (§7.4).
+ * Tạo huy hiệu mặc định nếu mã chưa có. Giữ cấu hình đã lưu để khởi động lại không ghi đè thiết lập admin.
  */
 @Component
 public class BadgeCatalogSeeder implements ApplicationRunner {
@@ -35,7 +34,7 @@ public class BadgeCatalogSeeder implements ApplicationRunner {
 		}
 	}
 
-	/** badges.md §4.1, names and descriptions per COPY-BDG-01; rewards per PD-BDG-14 (last-tier frames are set by Admin). */
+	/** Tên, mô tả và cấu hình thưởng mặc định. Khung ở bậc cuối được admin cấu hình. */
 	static List<Badge> mvpCatalog() {
 		return List.of(
 				badge(10, "STREAK_7", BadgeMetric.LONGEST_STREAK_DAYS, 7, "Một Tuần Bền Bỉ",
@@ -67,7 +66,7 @@ public class BadgeCatalogSeeder implements ApplicationRunner {
 						"Luyện phát âm đạt chuẩn (≥ 75%) 100 lần cùng AI Speech"));
 	}
 
-	/** PD-BDG-14 by tier (sort order ends in 0, 1, 2): Coin + XP for the first two, XP (plus a frame) for the last. */
+	/** Hai bậc đầu thưởng coin và XP. Bậc cuối thưởng XP và có thể kèm khung. */
 	private static final int[][] TIER_REWARD = {{20, 50}, {60, 150}, {0, 300}};
 
 	private static Badge badge(int sortOrder, String code, BadgeMetric metric, int threshold, String name,

@@ -16,6 +16,10 @@ public interface StudyDailyProgressRepository extends JpaRepository<StudyDailyPr
     @Modifying(flushAutomatically = true)
     @Query("DELETE FROM StudyDailyProgress d WHERE d.collection.id = :collectionId")
     int deleteAllByCollectionId(Long collectionId);
+	/**
+	 * Tạo bản ghi tiến độ của user trong một collection và ngày học.
+	 * Khi đã có dòng cho bộ khóa đó, ON DUPLICATE KEY giữ ID hiện tại để service khóa và dùng lại.
+	 */
 	@Modifying
 	@Query(value = """
 			INSERT INTO study_daily_progress (user_id, collection_id, study_date, created_at, updated_at)

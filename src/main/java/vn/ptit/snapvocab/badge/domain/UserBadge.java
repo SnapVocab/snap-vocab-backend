@@ -21,8 +21,8 @@ import vn.ptit.snapvocab.common.domain.BaseCreatedAtEntity;
 import vn.ptit.snapvocab.user.domain.User;
 
 /**
- * A badge a learner earned; granted at most once, never revoked (badges.md §5, §7.2). Append-only except
- * {@code seen_at}. {@code created_at} is {@code earnedAt}: when sync recorded it, not when the action happened (§6.3).
+ * Một huy hiệu đã trao cho người học. Chỉ ghi thêm một lần, sau đó có thể cập nhật seen_at.
+ * created_at là lúc sync mở huy hiệu chứ không phải lúc thực hiện hành động đủ ngưỡng.
  */
 @Entity
 @Table(name = "user_badges",
@@ -49,7 +49,7 @@ public class UserBadge extends BaseCreatedAtEntity {
 	@JoinColumn(name = "badge_id", nullable = false)
 	private Badge badge;
 
-	/** Reward snapshot taken at grant (PD-BDG-14); all NULL for badges earned before rewards existed (no backfill). */
+	/** Thông tin thưởng tại lúc trao. Các huy hiệu cũ có thể để trống vì không được cấp thưởng bù. */
 	@Column(name = "reward_coin")
 	private Integer rewardCoin;
 
@@ -60,13 +60,13 @@ public class UserBadge extends BaseCreatedAtEntity {
 	private String rewardItemCode;
 
 	/**
-	 * False when the learner already held the frame (frames do not stack); there is no Coin fallback. A frame archived
-	 * after it was attached is still granted (shop.md §7.5); only attaching requires PUBLISHED.
+	 * False nếu user đã có khung. Khung không cộng dồn và không quy đổi thành coin.
+	 * Khung đã gắn vào thưởng vẫn có thể được trao sau khi lưu trữ. Chỉ bước gắn mới đòi item PUBLISHED.
 	 */
 	@Column(name = "reward_item_granted")
 	private Boolean rewardItemGranted;
 
-	/** NULL until the learner has seen the "new badge" modal (§2.3). */
+	/** Để trống đến khi app báo người học đã xem thông báo huy hiệu mới. */
 	@Setter
 	@Column(name = "seen_at")
 	private Instant seenAt;

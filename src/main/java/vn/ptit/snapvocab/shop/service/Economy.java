@@ -8,12 +8,11 @@ import vn.ptit.snapvocab.shop.domain.enumeration.ShopErrorCode;
 import vn.ptit.snapvocab.shop.exception.ShopException;
 import vn.ptit.snapvocab.common.exception.ResourceNotFoundException;
 
-/** Conventions shared by every economy mutation (shop.md §7.1). */
+/** Quy ước dùng chung khi ghi coin, XP, vật phẩm và nhiệm vụ. */
 public final class Economy {
 
 	/**
-	 * Approved Daily Mission Coin per learner per day (PD-DM-02, PO 2026-10-22). Same value as the admin's
-	 * MAX_COIN_PER_DAY; a catalog edit that pushes the ceiling past it needs a reason (admin_audit_log_backend.md §4.5.2).
+	 * Trần coin thưởng nhiệm vụ trong một ngày. Admin phải nêu lý do khi thay đổi làm tổng vượt trần tăng thêm.
 	 */
 	public static final int APPROVED_DAILY_COIN = 75;
 
@@ -22,7 +21,7 @@ public final class Economy {
 	private Economy() {
 	}
 
-	/** Server wall-clock, truncated to the DATETIME(6) precision the DB stores. */
+	/** Lấy thời điểm server và cắt theo độ chính xác DATETIME(6) của DB. */
 	public static Instant now() {
 		return Instant.now().truncatedTo(ChronoUnit.MICROS);
 	}
@@ -35,7 +34,7 @@ public final class Economy {
 		return key;
 	}
 
-	/** Must be the first statement of the transaction: users → user_items → ledger lock order. */
+	/** Khóa user trước để giữ thứ tự khóa user, kho đồ rồi sổ giao dịch. */
 	public static User lockUser(UserRepository userRepository, Long userId) {
 		return userRepository.findByIdForUpdate(userId)
 				.orElseThrow(() -> new ResourceNotFoundException("User not found with id: " + userId));

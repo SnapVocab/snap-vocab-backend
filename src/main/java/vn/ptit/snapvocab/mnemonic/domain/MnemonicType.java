@@ -1,11 +1,11 @@
 package vn.ptit.snapvocab.mnemonic.domain;
 
-/** How the AI ties the English word to something a Vietnamese learner already knows. */
+/** Cách AI liên hệ từ tiếng Anh với điều người học tiếng Việt đã biết. */
 public enum MnemonicType {
-	/** The English sound resembles Vietnamese words ("ambulance" → "ăm bu lăng xê"). */
+	/** Âm tiếng Anh gợi âm tiếng Việt, ví dụ ambulance liên tưởng đến ăm bu lăng xê. */
 	SOUND_ALIKE,
-	/** A pun or a split of the word into known parts. */
+	/** Chơi chữ hoặc tách từ thành những phần quen thuộc. */
 	WORDPLAY,
-	/** A short, vivid scene that links the word to its meaning. */
+	/** Một tình huống ngắn và dễ hình dung gắn từ với nghĩa. */
 	STORY
 }

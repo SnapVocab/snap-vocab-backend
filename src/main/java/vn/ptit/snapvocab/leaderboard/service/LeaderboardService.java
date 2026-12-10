@@ -19,12 +19,12 @@ import vn.ptit.snapvocab.leaderboard.repository.LeaderboardRepository;
 import vn.ptit.snapvocab.progress.service.ProgressService;
 import vn.ptit.snapvocab.user.service.AvatarUrlService;
 
-/** Builds the learner and admin responses from one snapshot each (leaderboard_backend.md §6.3, §7.3). */
+/** Dựng bảng xếp hạng người học và admin, mỗi response dựa trên một snapshot của tuần được chọn. */
 @Service
 @RequiredArgsConstructor
 public class LeaderboardService {
 
-	static final int MAX_LIMIT = 50; // LB-05, OQ-LB-02
+	static final int MAX_LIMIT = 50;
 	private static final int PROFILE_BATCH = 1000;
 	private static final String FALLBACK_NAME = "Người học";
 
@@ -33,7 +33,9 @@ public class LeaderboardService {
 	private final AvatarUrlService avatarUrlService;
 	private final Clock clock;
 
+	/** Trả nhóm dẫn đầu và hạng của người gọi trong tuần đã chọn. */
 	public LeaderboardDTO forLearner(long userId, boolean eligible, LeaderboardWeek week, int limit) {
+		// Lấy snapshot tuần được chọn, rồi dùng hạng đầu ngày làm mốc để tính thay đổi thứ hạng.
 		Instant now = clock.instant();
 		LeaderboardWindow window = window(week, now);
 		LeaderboardSnapshot snapshot = snapshots.get(window);
@@ -64,6 +66,7 @@ public class LeaderboardService {
 				snapshot.complete(), snapshot.computedAt(), entries.size(), rows, me);
 	}
 
+	/** Trả dữ liệu vận hành của bảng xếp hạng ở tuần được chọn. */
 	public AdminLeaderboardDTO forAdmin(LeaderboardWeek week) {
 		Instant now = clock.instant();
 		LeaderboardWindow window = window(week, now);
@@ -84,13 +87,13 @@ public class LeaderboardService {
 				totalXp, rows);
 	}
 
-	/** LB-11: "first last", trimmed; never the email. */
+	/** Dùng họ tên đã cắt khoảng trắng để hiển thị và giữ email riêng tư. */
 	static String displayName(String firstName, String lastName) {
 		String name = ((firstName == null ? "" : firstName) + " " + (lastName == null ? "" : lastName)).trim();
 		return name.isEmpty() ? FALLBACK_NAME : name;
 	}
 
-	/** LB-08: rank at 00:00 today − rank now; null when absent at 00:00 (and always for PREVIOUS / Monday). */
+	/** lấy hạng lúc 00:00 trừ hạng hiện tại. Trả null nếu thiếu hạng đầu ngày, đang xem tuần trước hoặc là thứ Hai. */
 	static Integer rankChange(Map<Long, Integer> baseline, LeaderboardSnapshot.Entry entry) {
 		Integer before = baseline.get(entry.userId());
 		return before == null ? null : before - entry.rank();

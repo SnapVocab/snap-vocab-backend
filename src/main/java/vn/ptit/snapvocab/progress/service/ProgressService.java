@@ -38,8 +38,8 @@ import vn.ptit.snapvocab.vocab.repository.FsrsRecordRepository;
 import vn.ptit.snapvocab.vocab.repository.TopicItemRepository;
 
 /**
- * SS-12 Progress. Learning-state counts come from {@code fsrs_records} (specs.md FR-04 map, mastered =
- * REVIEW and stability ≥ 21), streak from {@code users}, activity history from {@code learning_events}.
+ * Tổng hợp tiến độ học. Thẻ đã thuộc có trạng thái REVIEW và stability ≥ 21 trong
+ * {@code fsrs_records}. Streak lấy từ {@code users}, lịch sử lấy từ {@code learning_events}.
  */
 @Service
 @RequiredArgsConstructor
@@ -57,6 +57,7 @@ public class ProgressService {
 	private final MissionTracker missionTracker;
 	private final StreakFreezeService streakFreezeService;
 
+	/** Tổng hợp trạng thái thẻ, số thẻ đến hạn, kết quả quiz và độ chính xác của user. */
 	@Transactional(readOnly = true)
 	public ProgressSummaryDTO getSummary(Long userId) {
 		QuizRepository.CompletedTotals quiz = quizRepository.completedTotals(userId);
@@ -73,7 +74,7 @@ public class ProgressService {
 				topicItemRepository.countOwnedBy(userId));
 	}
 
-	/** Read-only: a pending Streak Freeze settlement is shown, not written (streak_freeze.md §3.2). */
+	/** Hiển thị streak đã tính các lượt giữ streak cần dùng. Bước đọc chưa ghi phần quyết toán. */
 	@Transactional(readOnly = true)
 	public StreakDTO getStreak(Long userId) {
 		User user = findUser(userId);
@@ -83,6 +84,7 @@ public class ProgressService {
 				s.remaining(), s.lastFrozen());
 	}
 
+	/** Chia lịch sử học thành các mốc ngày, tuần hoặc tháng trong khoảng đã chọn. */
 	@Transactional(readOnly = true)
 	public ProgressHistoryDTO getHistory(Long userId, HistoryPeriod period, LocalDate from, LocalDate to) {
 		LocalDate end = to == null ? today() : to;
@@ -96,6 +98,7 @@ public class ProgressService {
 		return new ProgressHistoryDTO(period, start, end, buckets(period, start, end, perDay));
 	}
 
+	/** Lấy số liệu tiến độ rút gọn để hiển thị trên màn hình chính. */
 	@Transactional(readOnly = true)
 	public HomeWidgetDTO getHomeWidget(Long userId) {
 		User user = findUser(userId);
@@ -109,17 +112,16 @@ public class ProgressService {
 				topicItemRepository.countOwnedBy(userId));
 	}
 
-	/** {@link #record(Long, LearningEventType, String, Map, Instant)} at the current server time. */
+	/** Ghi hoạt động qua {@link #record(Long, LearningEventType, String, Map, Instant)} với thời điểm hiện tại của server. */
 	@Transactional
 	public void record(Long userId, LearningEventType type, String sourceKey, Map<String, Object> metadata) {
 		record(userId, type, sourceKey, metadata, Economy.now());
 	}
 
 	/**
-	 * Records one learning action in the caller's transaction and advances the streak.
-	 * Idempotent by {@code sourceKey}: a replay records nothing. {@code actionInstant} is the producer's single
-	 * timestamp (daily_mission.md §3.2), so the learning date and the Daily Mission credit fall on the same day.
-	 * Does not assign missions: the producer already ran {@code ensureAssigned} before its own mutation.
+	 * Ghi hoạt động học và cập nhật streak trong transaction của lớp gọi.
+	 * Dùng {@code sourceKey} để bỏ qua sự kiện đã ghi. Giữ {@code actionInstant} do bên phát truyền vào để
+	 * hoạt động học và nhiệm vụ tính cùng ngày. Lớp gọi đã chuẩn bị nhiệm vụ qua {@code ensureAssigned}.
 	 */
 	@Transactional
 	public void record(Long userId, LearningEventType type, String sourceKey, Map<String, Object> metadata,
@@ -137,7 +139,7 @@ public class ProgressService {
 				.metadata(metadata)
 				.createdAt(actionInstant)
 				.build());
-		// Missed days take Streak Freeze units first; the chain then continues from the last covered day (§3.4).
+		// Dùng Streak Freeze cho ngày bỏ lỡ trước. Sau đó nối chuỗi từ ngày gần nhất đã được giữ.
 		LocalDate covered = streakFreezeService.settle(user, today).coveredThrough();
 		int streak = nextStreak(user.getStreakDays(), covered, today);
 		user.setStreakDays(streak);
@@ -148,8 +150,8 @@ public class ProgressService {
 	}
 
 	/**
-	 * Streak after studying on {@code today}: unchanged same day, +1 the day after, else restart at 1.
-	 * {@code covered} is the last day the chain reaches, a frozen day included (a frozen day adds nothing, PD-SF-01).
+	 * Streak giữ nguyên nếu đã học hôm nay, tăng một nếu chuỗi phủ hết đến hôm qua, hoặc bắt đầu lại từ một.
+	 * {@code covered} gồm các ngày được giữ bằng Streak Freeze. Ngày được giữ không cộng thêm streak.
 	 */
 	static int nextStreak(int stored, LocalDate covered, LocalDate today) {
 		if (today.equals(covered)) {
@@ -191,7 +193,7 @@ public class ProgressService {
 		};
 	}
 
-	/** Defaults: last 30 days, last 12 weeks, last 12 months — each within {@link #MAX_HISTORY_DAYS}. */
+	/** Mặc định lấy 30 ngày, 12 tuần hoặc 12 tháng, trong giới hạn {@link #MAX_HISTORY_DAYS}. */
 	private static LocalDate defaultFrom(HistoryPeriod period, LocalDate to) {
 		return switch (period) {
 			case DAY -> to.minusDays(29);
@@ -209,7 +211,7 @@ public class ProgressService {
 				MASTERED_STABILITY);
 	}
 
-	/** Workload, not a learning state; suspended cards are never due. {@code due} is stored in UTC (TD-NOTIF-01). */
+	/** Số thẻ đến hạn dùng để tính khối lượng học. Bỏ thẻ tạm ngừng và đọc {@code due} theo UTC. */
 	private long dueCount(Long userId) {
 		Instant now = Instant.now();
 		LocalDate today = LocalDate.ofInstant(now, ZONE);

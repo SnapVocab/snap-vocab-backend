@@ -15,7 +15,7 @@ import vn.ptit.snapvocab.notification.domain.enumeration.NotificationErrorCode;
 import vn.ptit.snapvocab.notification.exception.NotificationException;
 import vn.ptit.snapvocab.notification.repository.DeviceTokenRepository;
 
-/** A5/A6 (notification.md §4.3). Logs show only the last 8 characters of a token (§4.5). */
+/** Đăng ký và hủy đăng ký thiết bị nhận push. Log chỉ hiện tám ký tự cuối của token. */
 @Slf4j
 @Service
 @RequiredArgsConstructor
@@ -25,7 +25,7 @@ public class DeviceTokenService {
 
 	private final DeviceTokenRepository deviceTokenRepository;
 
-	/** New token, refresh of the caller's own, or a device that switched account: all end in one row owned by the caller. */
+	/** Tạo hoặc cập nhật một dòng token thuộc tài khoản hiện tại, kể cả khi thiết bị vừa đổi tài khoản. */
 	@Transactional
 	public DeviceDTO register(Long userId, String token, DevicePlatform platform) {
 		if (token == null || token.length() > 255 || !EXPO_TOKEN.matcher(token).matches()) {
@@ -43,7 +43,7 @@ public class DeviceTokenService {
 		return new DeviceDTO(platform, now);
 	}
 
-	/** Always answers; only the caller's own token is deleted. */
+	/** Chỉ xóa token thuộc user đang gọi. Trường hợp không tìm thấy vẫn trả kết quả bình thường. */
 	@Transactional
 	public DeviceUnregisterResultDTO unregister(Long userId, String token) {
 		boolean removed = token != null && deviceTokenRepository.deleteOwned(token, userId) > 0;

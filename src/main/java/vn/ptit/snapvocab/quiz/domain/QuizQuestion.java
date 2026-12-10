@@ -63,7 +63,7 @@ public class QuizQuestion {
 	@Column(name = "correct_answer", nullable = false, columnDefinition = "TEXT")
 	private String correctAnswer;
 
-	/** LISTENING: the word's meaning, shown only once the question is answered (it would give the answer away). */
+	/** Chế độ nghe chỉ hiện nghĩa của từ sau khi trả lời vì nghĩa có thể gợi đáp án. */
 	@Column(columnDefinition = "TEXT")
 	private String meaning;
 

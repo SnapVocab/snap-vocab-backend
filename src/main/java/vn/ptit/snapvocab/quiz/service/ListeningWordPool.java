@@ -12,8 +12,8 @@ import vn.ptit.snapvocab.vocab.domain.enumeration.SemanticRole;
 import vn.ptit.snapvocab.vocab.repository.TopicItemAttributeValueRepository;
 
 /**
- * Wrong answers for listening questions are drawn from the system topics' words: common vocabulary, and never
- * another learner's own words. A few thousand short strings, reloaded every few hours so new system topics count.
+ * Lấy từ ở topic hệ thống để dùng làm đáp án nhiễu cho chế độ nghe.
+ * Cache vài giờ rồi đọc lại để sử dụng các từ mới trong danh mục.
  */
 @Component
 public class ListeningWordPool {

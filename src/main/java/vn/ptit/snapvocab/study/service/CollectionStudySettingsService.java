@@ -18,6 +18,7 @@ import vn.ptit.snapvocab.vocab.domain.Collection;
 import vn.ptit.snapvocab.vocab.domain.enumeration.CollectionType;
 import vn.ptit.snapvocab.vocab.repository.CollectionRepository;
 
+/** Đọc và lưu giới hạn học mỗi ngày của user theo từng bộ từ. */
 @Service
 @RequiredArgsConstructor
 @Transactional(readOnly = true)
@@ -28,6 +29,7 @@ public class CollectionStudySettingsService {
     private final CollectionRepository collectionRepository;
     private final UserRepository userRepository;
 
+    /** Tìm bộ từ và kiểm tra user có quyền đọc trước khi dùng thiết lập học. */
     public Collection accessibleCollection(Long userId, Long collectionId) {
         Collection collection = collectionRepository.findById(collectionId)
                 .orElseThrow(() -> new ResourceNotFoundException("Collection not found: " + collectionId));
@@ -39,6 +41,7 @@ public class CollectionStudySettingsService {
         return collection;
     }
 
+    /** Đọc giới hạn học cá nhân của bộ từ, dùng mặc định khi chưa lưu. */
     public CollectionStudySettingsDTO get(Long userId, Long collectionId) {
         accessibleCollection(userId, collectionId);
         return repository.findByUserIdAndCollectionId(userId, collectionId)
@@ -47,11 +50,12 @@ public class CollectionStudySettingsService {
                         DEFAULT_NEW_PER_DAY, DEFAULT_REVIEW_PER_DAY, false));
     }
 
+    /** Kiểm tra quyền đọc bộ từ và cập nhật cấu hình học cá nhân dưới khóa của user. */
     @Transactional(isolation = Isolation.READ_COMMITTED)
     public CollectionStudySettingsDTO update(Long userId, Long collectionId,
             UpdateCollectionStudySettingsRequest request) {
         Collection collection = accessibleCollection(userId, collectionId);
-        // Same lock order as ratings: a settings update cannot race a first review.
+        // Giữ cùng thứ tự khóa với luồng chấm thẻ để thay đổi hạn mức không chạy đua với lần ôn đầu tiên.
         Economy.lockUser(userRepository, userId);
         CollectionStudySettings settings = repository.findByUserIdAndCollectionId(userId, collectionId)
                 .orElseGet(CollectionStudySettings::new);
@@ -62,6 +66,7 @@ public class CollectionStudySettingsService {
         return dto(userId, collectionId, repository.save(settings));
     }
 
+    /** Xóa thiết lập cá nhân để bộ từ quay về giới hạn mặc định. */
     @Transactional(isolation = Isolation.READ_COMMITTED)
     public void reset(Long userId, Long collectionId) {
         accessibleCollection(userId, collectionId);

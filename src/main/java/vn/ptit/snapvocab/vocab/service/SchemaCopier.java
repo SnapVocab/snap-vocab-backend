@@ -17,14 +17,13 @@ import vn.ptit.snapvocab.vocab.repository.SchemaRepository;
 import vn.ptit.snapvocab.vocab.repository.TemplateRepository;
 
 /**
- * Copies a learner's schema for another learner: attribute groups, attributes and every template with its layout.
- * The maps tell the caller which copy stands for which original, so card values and active templates can follow.
- * A template keeps its code, so a Template Builder template ({@code TPL_}) shows in the new owner's library too.
+ * Sao chép nhóm, trường và mọi template của schema riêng cho người nhận.
+ * Dùng các map ID cũ sang mới để tiếp tục sao chép dữ liệu thẻ và gắn lại template đang dùng.
  */
 @Component
 public class SchemaCopier {
 
-	/** The saved copy and, per original id, what replaced it. */
+	/** Schema đã sao chép cùng bảng ánh xạ theo ID nguồn. */
 	public record Copy(Schema schema, Map<Long, SchemaAttributeGroup> groups, Map<Long, SchemaAttribute> attributes,
 			Map<Long, Template> templates) {
 	}
@@ -123,7 +122,7 @@ public class SchemaCopier {
 		return new Copy(schemaRepository.save(copy), groups, attributes, templates);
 	}
 
-	/** The copy of a topic's active template, or null when it had none. */
+	/** Template mới tương ứng với mẫu đang dùng. Trả null nếu topic không có mẫu. */
 	public static Template templateFor(Copy copy, Template original) {
 		return original == null ? null : copy.templates().get(original.getId());
 	}

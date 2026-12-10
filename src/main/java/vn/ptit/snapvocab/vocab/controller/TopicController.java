@@ -29,6 +29,7 @@ import vn.ptit.snapvocab.vocab.domain.dto.topic.TopicSchemaDTO;
 import vn.ptit.snapvocab.vocab.service.DefaultTopicService;
 import vn.ptit.snapvocab.vocab.service.TopicService;
 
+/** Điểm vào để đọc và sửa thẻ, schema và template của topic. */
 @RestController
 @RequiredArgsConstructor
 @RequestMapping("/api/topics")
@@ -40,8 +41,7 @@ public class TopicController {
 	private final UserService userService;
 
 	/**
-	 * The learner's default topic, created on first call (buss_mainflow.md BF-07 step 2). POST because it may create;
-	 * calling it again returns the same topic.
+	 * Lấy topic mặc định cho người học. Dùng POST vì lần đầu có thể tạo bản ghi, lần sau trả chủ đề hiện có.
 	 */
 	@PostMapping("/default")
 	public ResponseEntity<DefaultTopicDTO> getOrCreateDefaultTopic() {
@@ -51,15 +51,16 @@ public class TopicController {
 		return ResponseEntity.ok(defaultTopicService.getOrCreate(userId));
 	}
 
+	/** Lấy một trang thẻ sau khi xác minh topic còn hiển thị với người đang gọi. */
 	@GetMapping("/{topicId}")
 	public ResponseEntity<PaginationObject<List<TopicItemData>>> getTopicItems(
 			@PathVariable Long topicId, Pageable pageable) {
 		log.info("[GET: /{}/items] Fetching topic items for topicId: {}", topicId, topicId);
-		topicService.ensureVisible(topicId); // outside the cache: a cached page must not reach learners once hidden
+		topicService.ensureVisible(topicId); // Kiểm tra trước cache để topic đã ẩn không còn được trả qua dữ liệu trang cũ.
 		return ResponseEntity.ok(topicService.getTopicItems(topicId, pageable));
 	}
 
-	/** Whether the topic already holds this word (AF-07.1), so the app warns when the word is picked, not on save. */
+	/** Cho app biết từ đã có sẵn trong topic ngay lúc chọn, trước khi điền thẻ. */
 	@GetMapping("/{topicId}/items/contains")
 	public ResponseEntity<WordInTopicDTO> containsWord(@PathVariable Long topicId, @RequestParam String word) {
 		return ResponseEntity.ok(new WordInTopicDTO(topicService.containsWord(topicId, word)));
@@ -68,22 +69,24 @@ public class TopicController {
 	public record WordInTopicDTO(boolean exists) {
 	}
 
+	/** Đọc thẻ theo cặp topicId và itemId để giữ phạm vi đúng topic. */
 	@GetMapping("/{topicId}/items/{itemId}")
 	public ResponseEntity<TopicItemData> getTopicItem(
 			@PathVariable Long topicId, @PathVariable Long itemId) {
 		log.info("[GET: /{}/items/{}] Fetching topic item", topicId, itemId);
-		topicService.ensureVisible(topicId); // outside the cache: a cached page must not reach learners once hidden
+		topicService.ensureVisible(topicId); // Kiểm tra trạng thái hiển thị trước khi trả dữ liệu cache.
 		return ResponseEntity.ok(topicService.getTopicItem(topicId, itemId));
 	}
 
+	/** Lấy các nhóm và trường để app biết cách nhập và hiển thị dữ liệu thẻ. */
 	@GetMapping("/{topicId}/schema")
 	public ResponseEntity<TopicSchemaDTO> getTopicSchema(@PathVariable Long topicId) {
 		log.info("[GET: /{}/schema] Fetching topic schema for topicId: {}", topicId, topicId);
-		// No ensureVisible: the study screen draws every card with its topic's schema, and cards learners already
-		// studied in a hidden topic stay due (OQ-CNT-01). The schema is layout only, no topic content.
+		// Vẫn trả schema của topic đã ẩn để app vẽ các thẻ còn trong lịch ôn. Chỉ trả cấu hình, không trả danh sách từ.
 		return ResponseEntity.ok(topicService.getTopicSchema(topicId));
 	}
 
+	/** Tạo cấu trúc thẻ mới và gắn với topic hiện tại. */
 	@PostMapping("/{topicId}/schema")
 	public ResponseEntity<TopicSchemaDTO> createTopicSchema(
 			@PathVariable Long topicId,
@@ -93,6 +96,7 @@ public class TopicController {
 		return ResponseEntity.ok(topicService.createTopicSchema(topicId, createTopicSchemaDTO));
 	}
 
+	/** Chọn một schema đã có cho topic. Service kiểm tra trước khi thay cấu trúc. */
 	@PutMapping("/{topicId}/schema/{schemaId}")
 	public ResponseEntity<TopicSchemaDTO> assignSchemaToTopic(
 			@PathVariable Long topicId,
@@ -103,12 +107,14 @@ public class TopicController {
 		return ResponseEntity.ok(topicService.assignSchemaToTopic(topicId, schemaId));
 	}
 
+	/** Tách cấu trúc dùng chung thành bản sao cần thiết để người học tùy biến riêng cho topic. */
 	@PostMapping("/{topicId}/schema/fork")
 	public ResponseEntity<TopicSchemaDTO> forkTopicSchema(@PathVariable Long topicId) {
 		log.info("[POST: /{}/schema/fork] Forking topic schema for topicId: {}", topicId, topicId);
 		return ResponseEntity.ok(topicService.forkTopicSchema(topicId));
 	}
 
+	/** Đổi mẫu hiển thị đang dùng của topic, với mẫu thuộc cùng schema. */
 	@PutMapping("/{topicId}/active-template/{templateId}")
 	public ResponseEntity<TopicDTO> setActiveTemplate(
 			@PathVariable Long topicId,
@@ -120,6 +126,7 @@ public class TopicController {
 		return ResponseEntity.ok(topicService.setActiveTemplate(topicId, templateId));
 	}
 
+	/** Tạo thẻ mới. Có thể gửi ID lượt scan để ghi nguồn của từ đã lưu. */
 	@PostMapping("/{topicId}/items")
 	public ResponseEntity<TopicItemData> addTopicItem(
 			@PathVariable Long topicId,
@@ -132,6 +139,7 @@ public class TopicController {
 				.body(topicService.addTopicItem(topicId, createTopicItemDTO, scanRequestId));
 	}
 
+	/** Sửa dữ liệu của thẻ theo schema trong topic hiện tại. */
 	@PutMapping("/{topicId}/items/{itemId}")
 	public ResponseEntity<TopicItemData> updateTopicItem(
 			@PathVariable Long topicId,
@@ -142,6 +150,7 @@ public class TopicController {
 		return ResponseEntity.ok(topicService.updateTopicItem(topicId, itemId, updateTopicItemDTO));
 	}
 
+	/** Gỡ thẻ khi qua kiểm tra quyền và ràng buộc lịch sử học. */
 	@DeleteMapping("/{topicId}/items/{itemId}")
 	public ResponseEntity<Void> deleteTopicItem(
 			@PathVariable Long topicId, @PathVariable Long itemId) {
@@ -150,6 +159,7 @@ public class TopicController {
 		return ResponseEntity.noContent().build();
 	}
 
+	/** Lấy lô thẻ kế tiếp theo cursor sau khi kiểm tra topic còn được hiển thị. */
 	@GetMapping("/{topicId}/cursor")
 	public ResponseEntity<CursorPaginationResponse<List<TopicItemData>>> getTopicItemsByCursor(
 			@PathVariable Long topicId, @RequestParam(required = false) Long cursor,
@@ -157,7 +167,7 @@ public class TopicController {
 		log.info(
 				"[GET: /{}/cursor] Fetching topic items by cursor for topicId: {}, cursor: {}, limit: {}",
 				topicId, topicId, cursor, limit);
-		topicService.ensureVisible(topicId); // outside the cache: a cached page must not reach learners once hidden
+		topicService.ensureVisible(topicId); // Kiểm tra trạng thái hiển thị trước khi dùng trang lưu trong cache.
 		return ResponseEntity.ok(topicService.getTopicItemsByCursor(topicId, cursor, limit));
 	}
 }

@@ -4,7 +4,7 @@ import java.time.Instant;
 import java.time.LocalDate;
 import java.util.List;
 
-/** One ranking of one window, immutable once stored (leaderboard_backend.md §5). Entries are in LB-04 order. */
+/** Bản chụp thứ hạng của một kỳ. Các dòng được lưu theo thứ hạng và dùng lại khi đọc. */
 public record LeaderboardSnapshot(LocalDate weekStart, Instant windowEnd, boolean live, Instant computedAt,
 		boolean complete, long eligibleLearners, List<Entry> entries) {
 

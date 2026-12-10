@@ -17,7 +17,7 @@ public class AzureSpeechProperties {
 	private String language = "en-US";
 	private String format = "detailed";
 	private String contentType = "audio/wav; codecs=audio/pcm; samplerate=16000";
-	/** 0 = unlimited per day; guarded by maxAudioMb and maxAudioSeconds. */
+	/** Quota ngày bằng 0 là không giới hạn số lượt. File vẫn chịu giới hạn dung lượng và thời lượng. */
 	private int quotaPerDay = 0;
 	private int maxAudioMb = 5;
 	private int maxAudioSeconds = 15;

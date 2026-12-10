@@ -1,9 +1,8 @@
 package vn.ptit.snapvocab.vocab.exception;
 
 /**
- * WI-NF-01: a SYSTEM collection delete found the collection or one of its items locked by another transaction (a
- * learner writing study data, a quiz being created, an admin edit). The delete does not wait, because waiting there
- * can deadlock with a review; nothing was deleted and the admin can retry.
+ * Không lấy được khóa cần để xóa bộ từ hệ thống. Lượt học, tạo quiz hoặc sửa nội dung có thể đang giữ khóa.
+ * Dừng yêu cầu xóa để tránh chờ vòng với luồng ôn. Admin có thể thử lại sau.
  */
 public class CollectionBusyException extends RuntimeException {
 

@@ -22,7 +22,7 @@ public interface WordRepository extends JpaRepository<Word, Long> {
 	@Query("SELECT t.word.id, t.translation FROM Translation t WHERE t.word.id IN :wordIds AND t.langCode = :lang ORDER BY t.id")
 	List<Object[]> findTranslations(@Param("wordIds") Collection<Long> wordIds, @Param("lang") String lang);
 
-	/** [wordId, definition] written in {@code lang}: the meaning when a word has no translation. */
+	/** Lấy ID từ và định nghĩa theo ngôn ngữ khi cần nghĩa thay thế cho từ thiếu bản dịch. */
 	@Query("""
 			SELECT wd.word.id, d.definition FROM WordDefinition wd JOIN wd.definition d
 			WHERE wd.word.id IN :wordIds AND d.definitionLang = :lang ORDER BY wd.id
@@ -73,16 +73,16 @@ public interface WordRepository extends JpaRepository<Word, Long> {
 			""")
 	Optional<Word> findWordById(@Param("id") Long id);
 
-	/** Which of {@code words} are English entries, lower-cased; no joins (scan stats, admin_overview_backend.md G2). */
+	/** Tra tập từ tiếng Anh đang dùng để thống kê nhãn scan khớp từ điển, dùng chữ thường để đối chiếu. */
 	@Query("SELECT LOWER(w.word) FROM Word w WHERE w.word IN :words AND w.langCode = 'en' AND w.deletedAt IS NULL")
 	List<String> findExistingEnglish(@Param("words") Collection<String> words);
 
-	/** Admin editor: the row lock every write takes first, so two saves of one word serialize. */
+	/** Khóa mục từ trước khi sửa để hai lượt ghi của admin được xử lý tuần tự. */
 	@Lock(LockModeType.PESSIMISTIC_WRITE)
 	@Query("SELECT w FROM Word w WHERE w.id = :id")
 	Optional<Word> lockById(@Param("id") Long id);
 
-	/** Soft-deleted English words, newest deletion first; {@code q} narrows by prefix like suggest. */
+	/** Đọc từ tiếng Anh đã xóa mềm, mới xóa trước, lọc theo tiền tố nếu có q. */
 	@Query("""
 			SELECT w FROM Word w
 			WHERE w.deletedAt IS NOT NULL AND w.langCode = 'en' AND w.word LIKE CONCAT(:q, '%')

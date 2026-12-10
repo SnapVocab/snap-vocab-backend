@@ -17,7 +17,7 @@ public class WellKnownController {
 
 	private final WebAuthnProperties properties;
 
-	/** Android Digital Asset Links file required by Credential Manager for native Passkeys. */
+	/** Trả Digital Asset Links để Android Credential Manager liên kết ứng dụng với domain của passkey. */
 	@GetMapping(value = "/assetlinks.json", produces = MediaType.APPLICATION_JSON_VALUE)
 	public ResponseEntity<List<Map<String, Object>>> assetLinks() {
 		List<String> fingerprints = properties.getAndroidSha256Fingerprints().stream()
@@ -43,7 +43,7 @@ public class WellKnownController {
 		return ResponseEntity.ok(List.of(statement));
 	}
 
-	/** iOS Associated Domains file required for native Passkeys. */
+	/** Trả dữ liệu Associated Domains để iOS liên kết ứng dụng với domain của passkey. */
 	@GetMapping(value = "/apple-app-site-association", produces = MediaType.APPLICATION_JSON_VALUE)
 	public ResponseEntity<Map<String, Object>> appleAppSiteAssociation() {
 		String iosAppId = properties.getIosAppId();

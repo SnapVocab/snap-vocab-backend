@@ -1,8 +1,8 @@
 package vn.ptit.snapvocab.shop.domain.dto;
 
 /**
- * {@code expectedPrice} only detects a stale UI; the charged price is always the server's.
- * Null is checked in ShopService so the error keeps the Shop error shape (no bean validation).
+ * expectedPrice giúp phát hiện app đang xem giá cũ. Phần trừ coin lấy giá đang bán ở backend.
+ * ShopService kiểm tra null để dùng cùng cấu trúc lỗi nghiệp vụ.
  */
 public record PurchaseRequest(Long expectedPrice) {
 }

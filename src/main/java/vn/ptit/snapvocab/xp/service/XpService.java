@@ -19,7 +19,7 @@ import vn.ptit.snapvocab.xp.domain.ExperienceLog;
 import vn.ptit.snapvocab.xp.domain.XpSourceType;
 import vn.ptit.snapvocab.xp.repository.ExperienceLogRepository;
 
-/** The single place XP is written. Every XP source must go through {@link #award} so the booster applies exactly once. */
+/** Mọi luồng cộng XP đi qua {@link #award} để tính booster và chống cộng lại khi request gửi lại. */
 @Service
 @RequiredArgsConstructor
 public class XpService {
@@ -30,7 +30,7 @@ public class XpService {
 	private final LevelRepository levelRepository;
 	private final LevelUpService levelUpService;
 
-	/** Level = highest {@code levels.required_exp <= users.exp}; null if no level is configured that low. */
+	/** Lấy cấp cao nhất mà XP hiện tại đã đạt, cấp kế tiếp và 10 lần cộng XP mới nhất. */
 	@Transactional(readOnly = true)
 	public XpOverviewDTO getOverview(Long userId) {
 		User user = userRepository.findById(userId)
@@ -46,6 +46,7 @@ public class XpService {
 				.toList());
 	}
 
+	/** Tính tỷ lệ XP đã đạt giữa ngưỡng cấp hiện tại và cấp kế tiếp. Cấp cuối trả tiến độ bằng 1. */
 	static XpOverviewDTO.LevelInfo levelInfo(Level current, Level next, long exp) {
 		long min = current.getRequiredExp();
 		if (next == null) {
@@ -57,9 +58,15 @@ public class XpService {
 	}
 
 	/**
-	 * Awards XP idempotently by {@code eventKey} (a replay returns the original log, bonus included, and adds nothing).
-	 * The booster is evaluated at award time on server clock (shop.md §5): active booster and boostable source
-	 * ⇒ {@code bonus = base × (multiplier − 1)}. {@code users.exp} grows by the total, so Weekly XP/Leaderboard count the bonus.
+	 * Cộng XP một lần cho mỗi {@code eventKey}. Request gửi lại nhận bản ghi cũ, gồm cả XP thưởng.
+	 * Nếu nguồn XP hỗ trợ và booster còn hạn theo đồng hồ server, tính {@code bonus = base × (multiplier − 1)}.
+	 * {@code users.exp} tăng theo tổng XP. XP tuần và bảng xếp hạng cũng tính phần thưởng thêm.
+	 *
+	 * @param userId người nhận XP.
+	 * @param source nguồn XP, quyết định có thể áp dụng booster hay không.
+	 * @param baseAmount số XP cơ bản trước khi áp dụng booster.
+	 * @param eventKey khóa nhận diện duy nhất của lần cộng XP.
+	 * @return bản ghi XP đã cấp hoặc bản ghi của lần xử lý trước.
 	 */
 	@Transactional
 	public ExperienceLog award(Long userId, XpSourceType source, int baseAmount, String eventKey) {
@@ -72,10 +79,13 @@ public class XpService {
 			return existing;
 		}
 		Instant now = Economy.now();
+		// Chỉ tra booster còn hạn nếu loại hoạt động này cho phép nhân XP.
 		BoosterActivation booster = source.isBoostable()
 				? activationRepository.findFirstByUserIdAndExpiresAtAfterOrderByExpiresAtDesc(userId, now).orElse(null)
 				: null;
+		// Ví dụ lượt ôn có 2 XP cơ bản, booster hệ số 2 cộng thêm 2, nên bản ghi amount là 4 XP.
 		int bonus = booster == null ? 0 : baseAmount * (ShopItemType.XP_BOOSTER_MULTIPLIER - 1);
+		// Lưu riêng XP cơ bản, phần cộng thêm và tổng để màn hình lịch sử giải thích được số XP đã nhận.
 		ExperienceLog log = experienceLogRepository.save(ExperienceLog.builder()
 				.id(UUID.randomUUID().toString())
 				.user(user)
@@ -87,6 +97,7 @@ public class XpService {
 				.eventKey(eventKey)
 				.createdAt(now)
 				.build());
+		// So XP trước và sau khi cộng để tìm các mốc lên cấp vừa vượt qua trong cùng transaction.
 		long before = user.getExp();
 		user.setExp(before + log.getAmount());
 		levelUpService.onExpGained(user, before, user.getExp());

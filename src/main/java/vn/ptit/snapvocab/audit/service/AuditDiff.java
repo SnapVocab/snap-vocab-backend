@@ -7,15 +7,14 @@ import java.util.ArrayList;
 import java.util.List;
 import vn.ptit.snapvocab.audit.domain.dto.AuditChange;
 
-/** The "changes" of an audit row (§4.3). Use Spring's ObjectMapper: a plain one writes Instant as a number. */
+/** Tính các trường đổi trong bản ghi audit. Dùng ObjectMapper của Spring để Instant được ghi đúng định dạng. */
 public final class AuditDiff {
 
 	private AuditDiff() {
 	}
 
 	/**
-	 * Fields whose JSON value differs, in {@code fields} order. A null side means "did not exist":
-	 * before = null → creation (every non-null field of after), after = null → deletion (snapshot of before).
+	 * So giá trị JSON theo thứ tự danh sách trường. before rỗng là tạo mới, after rỗng là xóa, giữ giá trị của phía có dữ liệu.
 	 */
 	public static List<AuditChange> of(ObjectMapper om, Object before, Object after, List<String> fields) {
 		JsonNode b = before == null ? null : om.valueToTree(before);
@@ -31,7 +30,7 @@ public final class AuditDiff {
 		return out;
 	}
 
-	/** One field changed by a command that has no form (publish, archive): status DRAFT → PUBLISHED. */
+	/** Dựng thay đổi một trường cho hành động không có form, ví dụ trạng thái DRAFT sang PUBLISHED. */
 	public static AuditChange change(ObjectMapper om, String field, Object before, Object after) {
 		return new AuditChange(field, node(om, before), node(om, after));
 	}

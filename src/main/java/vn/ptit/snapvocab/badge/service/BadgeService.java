@@ -41,9 +41,9 @@ import vn.ptit.snapvocab.xp.domain.XpSourceType;
 import vn.ptit.snapvocab.xp.service.XpService;
 
 /**
- * Badges (badges.md §6, §8). Badges are granted only by {@link #sync}; producers never grant, they only record word
- * credits ({@link #recordWordCredit}). Never revoked, no notification. The reward (PD-BDG-14) is paid in the same
- * transaction as the grant and snapshotted on {@code user_badges}: a failure rolls the grant back for the next sync.
+ * Hành động học ghi nhận từ qua {@link #recordWordCredit}. {@link #sync} mới đối chiếu điều kiện và mở huy hiệu.
+ * Phần thưởng được ghi cùng transaction và lưu thông tin đã trả trên {@code user_badges}. Nếu lỗi, lần sync sau sẽ thử lại.
+ * Huy hiệu đã mở được giữ lại và luồng này không phát thông báo.
  */
 @Service
 @RequiredArgsConstructor
@@ -64,7 +64,7 @@ public class BadgeService {
 	private final CoinTransactionRepository coinTransactionRepository;
 	private final ShopMapper shopMapper;
 
-	/** §8.1: read-only; a badge that is due but not synced yet shows {@code earned = false}. */
+	/** API chỉ đọc. Huy hiệu đủ điều kiện vẫn có {@code earned = false} cho đến khi sync. */
 	@Transactional(readOnly = true)
 	public BadgesDTO getBadges(Long userId) {
 		User user = userRepository.findById(userId)
@@ -73,9 +73,9 @@ public class BadgeService {
 	}
 
 	/**
-	 * §6.1: grants every active badge whose threshold is reached and not yet earned, then returns the view. The users
-	 * lock serializes it with quiz complete, add-item and a concurrent sync; UNIQUE(user_id, badge_id) is the last line.
-	 * READ_COMMITTED so a quiz committed while we waited for the lock is counted.
+	 * Mở các huy hiệu đang bật, đã đạt ngưỡng và user chưa sở hữu.
+	 * Khóa user để chạy tuần tự với hoàn thành quiz, thêm thẻ và các lượt sync khác. READ_COMMITTED đọc được lượt vừa commit.
+	 * Ràng buộc duy nhất của cặp user và badge bảo vệ DB khi xử lý đồng thời.
 	 */
 	@Transactional(isolation = Isolation.READ_COMMITTED)
 	public BadgesDTO sync(Long userId) {
@@ -93,11 +93,9 @@ public class BadgeService {
 	}
 
 	/**
-	 * Pays the badge's current reward and returns the grant carrying its snapshot. One event key per user and badge,
-	 * so the ledgers' UNIQUE event_key backs up UNIQUE(user_id, badge_id). Reward XP is never boosted (BADGE_REWARD).
-	 * A reward item has no Coin fallback: badge frames are never sold, so nobody holds one before earning it.
-	 * A reward already on the ledger is not paid again (XpService.award skips the same way): a grant deleted by hand
-	 * comes back unpaid instead of failing every later sync on the duplicate event_key.
+	 * Trao phần thưởng hiện tại và lưu lại cấu hình đã trao. Dùng khóa sự kiện theo user và badge để chống trả hai lần.
+	 * XP huy hiệu không dùng booster. Item thưởng là khung không bán và không quy đổi coin.
+	 * Nếu sổ giao dịch đã có thưởng, tạo lại bản ghi mở huy hiệu mà không trả thưởng lần nữa.
 	 */
 	private UserBadge rewarded(User user, Badge badge) {
 		String eventKey = "BADGE_REWARD:" + user.getId() + ":" + badge.getId();
@@ -121,7 +119,7 @@ public class BadgeService {
 				.build();
 	}
 
-	/** §8.3: idempotent; ids that are not the learner's unseen earned badges are ignored. */
+	/** Chỉ đánh dấu đã xem cho huy hiệu thuộc user và chưa xem. ID khác được bỏ qua. */
 	@Transactional
 	public SeenBadgesResultDTO markSeen(Long userId, List<Long> badgeIds) {
 		if (badgeIds == null || badgeIds.isEmpty() || badgeIds.size() > MAX_SEEN_IDS
@@ -133,8 +131,8 @@ public class BadgeService {
 	}
 
 	/**
-	 * §6.2: called from add-item for a quiz-ready item in the learner's own USER collection, inside its transaction
-	 * and after it locked {@code users}. Counts each normalized word once per account; grants nothing.
+	 * Khi người học thêm thẻ có dữ liệu dùng được cho quiz vào bộ riêng, ghi nhận mỗi từ đã chuẩn hóa một lần mỗi tài khoản.
+	 * Chạy trong cùng transaction sau khi user đã được khóa. Lần sync sau mới trao huy hiệu.
 	 */
 	@Transactional(propagation = Propagation.MANDATORY)
 	public void recordWordCredit(Long userId, byte[] wordHash, Instant actionInstant) {
@@ -157,14 +155,14 @@ public class BadgeService {
 		return values;
 	}
 
-	/** Active badges plus inactive ones the learner earned (§5.4), by sort order. */
+	/** Hiển thị huy hiệu đang bật và huy hiệu đã mở dù admin đã tắt, theo thứ tự danh mục. */
 	private BadgesDTO view(User user, Map<BadgeMetric, Long> values, List<UserBadge> earned) {
 		Map<Long, UserBadge> byBadgeId = earned.stream()
 				.collect(Collectors.toMap(ub -> ub.getBadge().getId(), Function.identity()));
 		List<Badge> shown = badgeRepository.findAllByOrderBySortOrderAscIdAsc().stream()
 				.filter(b -> b.getActive() || byBadgeId.containsKey(b.getId()))
 				.toList();
-		// One lookup for every reward item on screen (at most one per badge).
+		// Tra item thưởng theo lô, mỗi huy hiệu có tối đa một item.
 		List<String> codes = Stream.concat(shown.stream().map(Badge::getRewardItemCode),
 				earned.stream().map(UserBadge::getRewardItemCode)).filter(Objects::nonNull).distinct().toList();
 		Map<String, ShopItem> rewardItems = codes.isEmpty() ? Map.of()

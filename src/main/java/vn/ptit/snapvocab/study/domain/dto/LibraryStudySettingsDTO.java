@@ -3,8 +3,7 @@ package vn.ptit.snapvocab.study.domain.dto;
 import vn.ptit.snapvocab.vocab.domain.enumeration.CollectionType;
 
 /**
- * One row of Settings → "Giới hạn học theo bộ": each collection of the learner's library with its daily limits
- * ({@code customized} = false means the defaults 20 new / 200 review).
+ * Một dòng thiết lập học theo bộ. customized bằng false nghĩa là đang dùng mặc định 20 thẻ mới và 200 lượt ôn.
  */
 public record LibraryStudySettingsDTO(
 		Long collectionId,

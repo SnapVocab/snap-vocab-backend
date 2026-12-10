@@ -54,6 +54,7 @@ public class DataInitializer implements CommandLineRunner {
 		this.environment = environment;
 	}
 
+	/** Chuẩn bị quyền và dữ liệu schema mặc định khi ứng dụng khởi động, rồi bổ sung binding còn thiếu. */
 	@Override
 	@Transactional
 	public void run(String... args) {
@@ -61,8 +62,7 @@ public class DataInitializer implements CommandLineRunner {
 		createAuthorityIfNotFound(AuthoritiesConstants.USER);
 		createAuthorityIfNotFound(AuthoritiesConstants.ANONYMOUS);
 
-		// S-01: the shared admin/"admin" account exists only on dev; other environments grant ROLE_ADMIN to a
-		// personal account with ops/admin/grant-admin.sql.
+		// Chỉ profile dev tạo tài khoản admin dùng chung. Môi trường khác cấp ROLE_ADMIN cho tài khoản cá nhân.
 		if (environment.acceptsProfiles(Profiles.of("dev"))) {
 			createAdminUserIfNotFound();
 		}
@@ -144,7 +144,7 @@ public class DataInitializer implements CommandLineRunner {
 					.elements(new ArrayList<>())
 					.build();
 
-			// FRONT
+			// Mặt trước.
 			standardTemplate.addElement(
 					TemplateElement.builder().position(0).side(CardSide.FRONT)
 							.type(TemplateElementType.SECTION_BREAK).sectionLabel("Thông tin chính").repeatable(false).build());
@@ -158,7 +158,7 @@ public class DataInitializer implements CommandLineRunner {
 					createFieldElement(3, CardSide.FRONT, levelAttr, null, "Cấp độ", true, false, 12,
 							Alignment.CENTER, "#15803D"));
 
-			// BACK
+			// Mặt sau.
 			standardTemplate.addElement(
 					TemplateElement.builder().position(4).side(CardSide.BACK)
 							.type(TemplateElementType.SECTION_BREAK).sectionLabel("Giải nghĩa").repeatable(false).build());
@@ -182,7 +182,7 @@ public class DataInitializer implements CommandLineRunner {
 					createFieldElement(10, CardSide.BACK, contentAttr, SemanticRole.EXAMPLE_SENTENCE, "Câu ví dụ", false, false,
 							15, Alignment.LEFT, "#1E293B"));
 			standardTemplate.addElement(
-					createFieldElement(11, CardSide.BACK, exTranslationAttr, null /* not the word meaning: quiz.md D10-D11 */, "Dịch câu ví dụ", true, false,
+					createFieldElement(11, CardSide.BACK, exTranslationAttr, null /* Bản dịch câu ví dụ không mang vai trò bản dịch của từ. */, "Dịch câu ví dụ", true, false,
 							14, Alignment.LEFT, "#64748B"));
 
 			schema.getTemplates().add(standardTemplate);
@@ -200,7 +200,7 @@ public class DataInitializer implements CommandLineRunner {
 					.elements(new ArrayList<>())
 					.build();
 
-			// FRONT
+			// Mặt trước.
 			listeningTemplate.addElement(
 					TemplateElement.builder().position(0).side(CardSide.FRONT)
 							.type(TemplateElementType.SECTION_BREAK).sectionLabel("Luyện nghe").repeatable(false).build());
@@ -208,7 +208,7 @@ public class DataInitializer implements CommandLineRunner {
 					createFieldElement(1, CardSide.FRONT, audioAttr, SemanticRole.AUDIO, "Nghe phát âm", false, true, 32,
 							Alignment.CENTER, null));
 
-			// BACK
+			// Mặt sau.
 			listeningTemplate.addElement(
 					TemplateElement.builder().position(2).side(CardSide.BACK)
 							.type(TemplateElementType.SECTION_BREAK).sectionLabel("Từ vựng & Giải nghĩa").repeatable(false).build());
@@ -235,7 +235,7 @@ public class DataInitializer implements CommandLineRunner {
 					createFieldElement(9, CardSide.BACK, contentAttr, SemanticRole.EXAMPLE_SENTENCE, "Câu ví dụ", false, false,
 							15, Alignment.LEFT, "#1E293B"));
 			listeningTemplate.addElement(
-					createFieldElement(10, CardSide.BACK, exTranslationAttr, null /* not the word meaning: quiz.md D10-D11 */, "Dịch câu ví dụ", true, false,
+					createFieldElement(10, CardSide.BACK, exTranslationAttr, null /* Bản dịch câu ví dụ không mang vai trò bản dịch của từ. */, "Dịch câu ví dụ", true, false,
 							14, Alignment.LEFT, "#64748B"));
 
 			schema.getTemplates().add(listeningTemplate);
@@ -253,7 +253,7 @@ public class DataInitializer implements CommandLineRunner {
 					.elements(new ArrayList<>())
 					.build();
 
-			// FRONT
+			// Mặt trước.
 			reverseTemplate.addElement(
 					TemplateElement.builder().position(0).side(CardSide.FRONT)
 							.type(TemplateElementType.SECTION_BREAK).sectionLabel("Giải nghĩa").repeatable(false).build());
@@ -270,7 +270,7 @@ public class DataInitializer implements CommandLineRunner {
 					createFieldElement(4, CardSide.FRONT, imageAttr, SemanticRole.IMAGE, "Hình ảnh", true, false, null,
 							Alignment.CENTER, null));
 
-			// BACK
+			// Mặt sau.
 			reverseTemplate.addElement(
 					TemplateElement.builder().position(5).side(CardSide.BACK)
 							.type(TemplateElementType.SECTION_BREAK).sectionLabel("Từ vựng").repeatable(false).build());
@@ -288,7 +288,7 @@ public class DataInitializer implements CommandLineRunner {
 					createFieldElement(9, CardSide.BACK, contentAttr, SemanticRole.EXAMPLE_SENTENCE, "Câu ví dụ", false, false,
 							15, Alignment.LEFT, "#1E293B"));
 			reverseTemplate.addElement(
-					createFieldElement(10, CardSide.BACK, exTranslationAttr, null /* not the word meaning: quiz.md D10-D11 */, "Dịch câu ví dụ", true, false,
+					createFieldElement(10, CardSide.BACK, exTranslationAttr, null /* Bản dịch câu ví dụ không mang vai trò bản dịch của từ. */, "Dịch câu ví dụ", true, false,
 							14, Alignment.LEFT, "#64748B"));
 
 			schema.getTemplates().add(reverseTemplate);

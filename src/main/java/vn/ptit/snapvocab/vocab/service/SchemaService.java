@@ -45,6 +45,7 @@ import vn.ptit.snapvocab.common.exception.BadRequestAlertException;
 import vn.ptit.snapvocab.common.exception.ResourceAlreadyExistException;
 import vn.ptit.snapvocab.common.exception.ResourceNotFoundException;
 
+/** Quản lý cấu trúc dữ liệu thẻ và các template dùng để hiển thị dữ liệu đó. */
 @Service
 @RequiredArgsConstructor
 @Transactional(readOnly = true)
@@ -62,6 +63,7 @@ public class SchemaService {
 	private final SchemaMapper schemaMapper;
 	private final TemplateMapper templateMapper;
 
+	/** Tạo schema từ các nhóm và trường được khai báo trong request. */
 	@Transactional
 	public SchemaDTO createSchema(CreateSchemaDTO createSchemaDTO, Long userId) {
 		log.info("Creating new independent schema: {} for userId: {}", createSchemaDTO.getName(), userId);
@@ -77,11 +79,13 @@ public class SchemaService {
 		return getSchemaById(saved.getId(), userId);
 	}
 
+	/** Tạo schema từ các nhóm và trường được khai báo trong request. */
 	@Transactional
 	public SchemaDTO createSchema(CreateSchemaDTO createSchemaDTO) {
 		return createSchema(createSchemaDTO, null);
 	}
 
+	/** Đọc schema theo ID qua luồng kiểm tra quyền truy cập. */
 	public SchemaDTO getSchemaById(Long schemaId, Long userId) {
 		log.info("Fetching schema by id: {} for userId: {}", schemaId, userId);
 		Schema schema = this.schemaRepository.findById(schemaId)
@@ -93,10 +97,12 @@ public class SchemaService {
 		return this.schemaMapper.toDto(schema, groups);
 	}
 
+	/** Đọc schema theo ID qua luồng kiểm tra quyền truy cập. */
 	public SchemaDTO getSchemaById(Long schemaId) {
 		return getSchemaById(schemaId, null);
 	}
 
+	/** Liệt kê schema mà người gọi có thể sử dụng. */
 	public List<SchemaDTO> getAllSchemas(Long userId) {
 		log.info("Fetching accessible schemas for userId: {}", userId);
 		boolean isAdmin = SecurityUtils.hasCurrentUserThisAuthority(AuthoritiesConstants.ADMIN);
@@ -117,10 +123,12 @@ public class SchemaService {
 				.toList();
 	}
 
+	/** Liệt kê schema mà người gọi có thể sử dụng. */
 	public List<SchemaDTO> getAllSchemas() {
 		return getAllSchemas(null);
 	}
 
+	/** Kiểm tra quyền sửa rồi cập nhật cấu trúc schema và các ràng buộc liên quan. */
 	@Transactional
 	public SchemaDTO updateSchema(Long schemaId, CreateSchemaDTO createSchemaDTO, Long userId) {
 		log.info("Updating schema with id: {} by userId: {}", schemaId, userId);
@@ -129,8 +137,7 @@ public class SchemaService {
 
 		validateSchemaModification(schema, userId);
 
-		// Additive Evolution protection: verify that no attribute currently in use is
-		// being deleted
+		// Kiểm tra các attribute đang được dùng trước khi áp dụng yêu cầu xóa trường.
 		List<SchemaAttributeGroup> existingGroups = this.schemaAttributeGroupRepository
 				.findBySchemaIdWithAttributes(schemaId);
 		Set<String> newGroupAttrKeys = new HashSet<>();
@@ -169,11 +176,13 @@ public class SchemaService {
 		return getSchemaById(updated.getId(), userId);
 	}
 
+	/** Kiểm tra quyền sửa rồi cập nhật cấu trúc schema và các ràng buộc liên quan. */
 	@Transactional
 	public SchemaDTO updateSchema(Long schemaId, CreateSchemaDTO createSchemaDTO) {
 		return updateSchema(schemaId, createSchemaDTO, null);
 	}
 
+	/** Kiểm tra quyền và các ràng buộc trước khi xóa schema. */
 	@Transactional
 	public void deleteSchema(Long schemaId, Long userId) {
 		log.info("Deleting schema with id: {} by userId: {}", schemaId, userId);
@@ -193,28 +202,30 @@ public class SchemaService {
 		this.schemaRepository.delete(schema);
 	}
 
+	/** Kiểm tra quyền và các ràng buộc trước khi xóa schema. */
 	@Transactional
 	public void deleteSchema(Long schemaId) {
 		deleteSchema(schemaId, null);
 	}
 
-	/** Error code: a template still shown by a topic cannot be deleted. */
+	/** Mã lỗi khi template vẫn được một topic dùng để hiển thị. */
 	public static final String TEMPLATE_IN_USE = "TEMPLATE_IN_USE";
 
-	/** Error code: a template field names an attribute the schema does not have, and no name to create one. */
+	/** Mã lỗi khi field trỏ tới attribute không thuộc schema và thiếu tên để tạo trường mới. */
 	public static final String UNKNOWN_ATTRIBUTE = "UNKNOWN_ATTRIBUTE";
 
 	/**
-	 * Code of the single personal copy a learner gets of a schema they do not own. Every template they build on
-	 * that schema lands in the same copy, so it can be reused for the next topic (a topic only shows templates of
-	 * its own schema).
+	 * Mỗi user có một bản sao cho mỗi schema nguồn. Template do họ tự thiết kế dùng cùng bản sao này.
+	 * Topic chỉ dùng template thuộc schema nó đang gắn.
 	 */
 	static String personalCopyCode(Long userId, Long baseSchemaId) {
 		return "CUSTOM_" + userId + "_BASE_" + baseSchemaId;
 	}
 
+	/** Tạo template từ schema có thể truy cập. Dùng bản sao cá nhân nếu schema nguồn thuộc bên khác. */
 	@Transactional
 	public TemplateDTO createTemplate(Long schemaId, CreateTemplateDTO dto, Long userId) {
+		// Tìm schema nguồn rồi gắn các field của template với attribute của schema sẽ dùng.
 		log.info("Creating new template '{}' on schema {} for userId {}", dto.getName(), schemaId, userId);
 		if (userId == null) {
 			throw new AccessDeniedException("Authentication required to create a template");
@@ -234,7 +245,7 @@ public class SchemaService {
 		List<SchemaAttributeGroup> targetGroups;
 		Map<Long, SchemaAttribute> oldAttrToNewAttr = new HashMap<>();
 
-		// Never mutate a system/shared schema directly for a normal user: use their personal copy of it.
+		// Dùng schema hiện tại nếu user là chủ. Với schema dùng chung, tìm hoặc tạo bản sao riêng cho user.
 		if (owns(baseSchema, userId)) {
 			targetSchema = baseSchema;
 			targetGroups = new ArrayList<>(baseGroups);
@@ -282,8 +293,8 @@ public class SchemaService {
 	}
 
 	/**
-	 * "Cập nhật mẫu này": the learner's own template is rewritten in place, so every topic showing it changes. A
-	 * system template is never edited here; the client offers "save as new" instead.
+	 * Sửa trực tiếp template cá nhân, nên các topic đang dùng nó đọc bố cục mới ở lần tải sau.
+	 * Với mẫu hệ thống, client cung cấp lựa chọn lưu thành mẫu mới.
 	 */
 	@Transactional
 	public TemplateDTO updateTemplate(Long schemaId, Long templateId, CreateTemplateDTO dto, Long userId) {
@@ -292,7 +303,7 @@ public class SchemaService {
 
 		template.setName(dto.getName().trim());
 		template.getElements().clear();
-		// Remove the old elements first: the rebuilt ones reuse the same positions.
+		// Xóa phần tử cũ trước khi tạo lại vì danh sách mới dùng lại các vị trí cũ.
 		this.templateRepository.saveAndFlush(template);
 
 		List<SchemaAttributeGroup> groups = new ArrayList<>(
@@ -302,13 +313,13 @@ public class SchemaService {
 		}
 
 		Template saved = this.templateRepository.saveAndFlush(template);
-		// Moves it to the top of "Mẫu thẻ của tôi" even when only its fields changed.
+		// Cập nhật thời điểm sửa để mẫu xuất hiện đầu danh sách kể cả khi chỉ đổi field.
 		this.templateRepository.touch(saved.getId(), Instant.now());
 		log.info("Updated template {} on schema {} for userId {}", saved.getId(), schema.getId(), userId);
 		return this.templateMapper.toDto(saved);
 	}
 
-	/** Only a template no topic shows: deleting one in use would leave those topics without a card layout. */
+	/** Chỉ xóa template chưa được topic nào dùng để các topic còn giữ bố cục thẻ. */
 	@Transactional
 	public void deleteTemplate(Long schemaId, Long templateId, Long userId) {
 		Template template = ownedTemplate(schemaId, templateId, userId);
@@ -320,8 +331,8 @@ public class SchemaService {
 	}
 
 	/**
-	 * "Mẫu thẻ của tôi": the templates the learner built in Template Builder (code {@code TPL_}), newest first, with
-	 * how many topics show each one. Copies made when a topic's schema was forked are not listed.
+	 * Lấy mẫu user tự thiết kế có mã {@code TPL_}, mới sửa trước, kèm số topic đang dùng.
+	 * Bỏ các mẫu được sao chép tự động khi tách schema cho một topic.
 	 */
 	public List<MyTemplateDTO> getMyTemplates(Long userId) {
 		if (userId == null) {
@@ -420,7 +431,7 @@ public class SchemaService {
 		return cloned;
 	}
 
-	/** Base attribute id -> the copy's attribute with the same group and attribute name. */
+	/** Ghép ID trường nguồn với ID trường bản sao qua tên nhóm và tên trường. */
 	private static void mapAttributesByName(List<SchemaAttributeGroup> baseGroups, List<SchemaAttributeGroup> copyGroups,
 			Map<Long, SchemaAttribute> oldAttrToNewAttr) {
 		Map<String, SchemaAttribute> copyByKey = new HashMap<>();
@@ -448,8 +459,8 @@ public class SchemaService {
 	}
 
 	/**
-	 * Builds the template's elements from the request. A field naming an attribute the schema lacks (a field added in
-	 * Template Builder) adds that attribute to the schema. Returns whether any attribute was added.
+	 * Dựng phần tử template từ request. Field mới có tên hợp lệ có thể thêm attribute vào schema.
+	 * Trả trạng thái cho biết schema có thêm attribute hay không.
 	 */
 	private static boolean applyElements(Template template, List<CreateTemplateDTO.CreateTemplateElementDTO> elements,
 			Schema targetSchema, List<SchemaAttributeGroup> targetGroups, Map<Long, SchemaAttribute> oldAttrToNewAttr) {
@@ -498,12 +509,12 @@ public class SchemaService {
 					resolvedAttr = attrByName.get(fDto.getAttributeName().trim().toLowerCase(Locale.ROOT));
 				}
 				if (resolvedAttr == null && (fDto.getAttributeName() == null || fDto.getAttributeName().isBlank())) {
-					// A field of another schema, or a stale id: refuse it rather than invent an unnamed attribute
-					// (it showed up as a duplicate "Từ vựng" field in the add-word form).
+					// Từ chối ID cũ hoặc thuộc schema khác khi request thiếu thông tin để tạo trường mới.
+					// Tránh tự tạo thêm một trường Từ vựng trùng trên form nhập.
 					throw new BadRequestAlertException(UNKNOWN_ATTRIBUTE);
 				}
 				if (resolvedAttr == null) {
-					// Brand-new custom field created in Template Builder (it carries a new attributeName): attach it.
+					// Thêm attribute do user tạo trong trình thiết kế template rồi liên kết với field.
 					if (customTargetGroup == null) {
 						customTargetGroup = SchemaAttributeGroup.builder()
 								.schema(targetSchema)
@@ -557,7 +568,7 @@ public class SchemaService {
 
 	private void validateSchemaAccess(Schema schema, Long userId) {
 		if (schema.isSystem() || schema.getUser() == null) {
-			return; // System schemas or public templates accessible to all
+			return; // Schema hệ thống và mẫu công khai cho phép truy cập dùng chung.
 		}
 		boolean isAdmin = SecurityUtils.hasCurrentUserThisAuthority(AuthoritiesConstants.ADMIN);
 		if (isAdmin) {

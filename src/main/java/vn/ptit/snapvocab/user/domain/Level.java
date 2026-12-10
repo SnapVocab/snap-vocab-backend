@@ -12,8 +12,8 @@ import lombok.Setter;
 import org.hibernate.annotations.ColumnDefault;
 
 /**
- * A level milestone: reached once {@code users.exp >= required_exp}. The reward is paid once per learner on the way
- * up (see LevelUpService); editing a row changes what later level-ups pay, never what was already paid.
+ * Mốc đạt cấp khi XP tích lũy chạm ngưỡng required_exp.
+ * Phần thưởng cấp một lần trên đường lên cấp. Sửa cấu hình chỉ ảnh hưởng các lượt đạt sau.
  */
 @Getter
 @Setter
@@ -35,16 +35,16 @@ public class Level {
 	@Column(length = 100)
 	private String title;
 
-	/** Coin paid on reaching this level. */
+	/** Coin thưởng khi vừa đạt cấp này. */
 	@ColumnDefault("0")
 	@Column(name = "reward_coin", nullable = false)
 	private Integer rewardCoin = 0;
 
-	/** Optional Shop item ({@code shop_items.code}) granted on reaching this level. */
+	/** Mã vật phẩm Shop có thể nhận cùng phần thưởng cấp. */
 	@Column(name = "reward_item_code", length = 64)
 	private String rewardItemCode;
 
-	/** Coin paid instead of the item when it cannot be granted (a frame already owned, a booster at its cap). */
+	/** Coin thay thế khi không thể thêm vật phẩm, ví dụ đã sở hữu khung hoặc booster chạm giới hạn. */
 	@ColumnDefault("0")
 	@Column(name = "reward_item_fallback_coin", nullable = false)
 	private Integer rewardItemFallbackCoin = 0;

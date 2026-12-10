@@ -18,14 +18,14 @@ import lombok.Getter;
 import lombok.NoArgsConstructor;
 import vn.ptit.snapvocab.user.domain.User;
 
-/** Append-only XP ledger. {@code amount = baseAmount + bonusAmount}; Weekly XP / Leaderboard use {@code amount}. */
+/** Sổ XP thêm dòng cho mỗi sự kiện. Tổng amount gồm XP cơ bản và XP booster, dùng để tính XP tuần và bảng xếp hạng. */
 @Entity
 @Table(
 		name = "experience_logs",
 		uniqueConstraints = @UniqueConstraint(name = "uq_experience_logs_event_key", columnNames = "event_key"),
 		indexes = {
 				@Index(name = "idx_experience_logs_user_time", columnList = "user_id, created_at"),
-				// Weekly XP range scan over every user (leaderboard_backend.md §4.1).
+				// Tìm XP của mọi user trong khoảng tuần.
 				@Index(name = "idx_experience_logs_leaderboard",
 						columnList = "created_at, source_type, user_id, amount, bonus_amount")
 		}

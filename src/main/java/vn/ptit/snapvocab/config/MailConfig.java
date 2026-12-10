@@ -22,6 +22,7 @@ public class MailConfig {
 	@Value("${spring.mail.password}")
 	private String password;
 
+	/** Tạo client SMTP dùng chung cho email xác thực, khôi phục và thông báo vận hành. */
 	@Bean
 	public JavaMailSender javaMailSender() {
 		JavaMailSenderImpl javaMailSender = new JavaMailSenderImpl();

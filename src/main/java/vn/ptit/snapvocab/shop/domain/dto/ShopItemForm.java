@@ -3,9 +3,8 @@ package vn.ptit.snapvocab.shop.domain.dto;
 import java.time.Instant;
 
 /**
- * Admin-editable ShopItem fields (shop.md §8). Body of create; PATCH sends any subset plus {@code version}.
- * {@code type} is a string so an unknown value maps to a domain error code, not a parse error.
- * Server-managed fields (status, publishedAt, version on create, timestamps) are rejected, never ignored.
+ * Trường admin có thể đưa vào body tạo hoặc sửa vật phẩm. PATCH gửi trường cần đổi và version.
+ * type là chuỗi để service báo lỗi nghiệp vụ khi loại không hợp lệ. Body không được sửa trường do server quản lý.
  */
 public record ShopItemForm(String code, String type, String name, String description, String iconKey,
 		Boolean purchasable, Long price, Instant availableFrom, Instant availableUntil, Integer sortOrder,

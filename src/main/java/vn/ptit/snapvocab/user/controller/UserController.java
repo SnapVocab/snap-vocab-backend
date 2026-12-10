@@ -17,7 +17,7 @@ import vn.ptit.snapvocab.user.service.UserService;
 import vn.ptit.snapvocab.user.service.UserSettingsService;
 import vn.ptit.snapvocab.common.exception.ResourceNotFoundException;
 
-/** Profile and Settings (BF-04, MH-PROFILE-01..03). A learner only ever sees their own data. */
+/** API hồ sơ và thiết lập cá nhân của người đang đăng nhập. */
 @RestController
 @RequestMapping("/api/users")
 @RequiredArgsConstructor
@@ -26,21 +26,25 @@ public class UserController {
 	private final UserService userService;
 	private final UserSettingsService userSettingsService;
 
+	/** Đọc hồ sơ của người lấy từ thông tin xác thực, kèm ảnh đại diện và vật phẩm đang dùng. */
 	@GetMapping("/me")
 	public ResponseEntity<UserDTO> getProfile() {
 		return ResponseEntity.ok(userService.getProfile(currentEmail()));
 	}
 
+	/** Nhận các trường hồ sơ mới và trả thông tin đã cập nhật. */
 	@PutMapping("/me")
 	public ResponseEntity<UserDTO> updateProfile(@Valid @RequestBody UpdateProfileRequest request) {
 		return ResponseEntity.ok(userService.updateProfile(currentEmail(), request));
 	}
 
+	/** Đọc tùy chọn của người đang đăng nhập hoặc thiết lập mặc định. */
 	@GetMapping("/me/settings")
 	public ResponseEntity<UserSettingsDTO> getSettings() {
 		return ResponseEntity.ok(userSettingsService.get(currentUserId()));
 	}
 
+	/** Cập nhật tùy chọn được gửi. Các trường rỗng giữ giá trị trước đó, trừ cờ xóa giờ nhắc riêng. */
 	@PutMapping("/me/settings")
 	public ResponseEntity<UserSettingsDTO> updateSettings(
 			@Valid @RequestBody UpdateUserSettingsRequest request) {

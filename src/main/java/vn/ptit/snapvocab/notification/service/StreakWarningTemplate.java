@@ -1,15 +1,14 @@
 package vn.ptit.snapvocab.notification.service;
 
 /**
- * STREAK_WARNING copy (notification.md §2.2, COPY-NOTIF-02): rendered once at creation, in the learner's ui_language
- * at that moment. {@code freezeLeft}: a Streak Freeze unit will cover today, so the chain is kept, not lost.
+ * Dựng nội dung cảnh báo khi tạo thông báo. Nếu freezeLeft còn lượt, nhắc user rằng hôm nay sẽ dùng một lượt để giữ chuỗi.
  */
 public final class StreakWarningTemplate {
 
 	private StreakWarningTemplate() {
 	}
 
-	/** {@code language} other than "en" (or missing) renders Vietnamese. */
+	/** Dùng tiếng Việt nếu language rỗng hoặc khác en. */
 	public static SrsReminderTemplate.Rendered render(String language, int streak, boolean freezeLeft) {
 		if ("en".equals(language)) {
 			String body = freezeLeft

@@ -3,19 +3,19 @@ package vn.ptit.snapvocab.share.exception;
 import org.springframework.http.HttpStatus;
 
 public enum ShareErrorCode {
-	/** Only the owner of a learner collection can share it; system collections are already open to everyone. */
+	/** Chỉ chủ bộ từ cá nhân được cấp mã. Bộ hệ thống đã có luồng truy cập công khai. */
 	COLLECTION_NOT_SHAREABLE(HttpStatus.FORBIDDEN),
-	/** No active share has this code: mistyped, or the owner turned sharing off. */
+	/** Mã nhập sai hoặc chủ bộ đã tắt chia sẻ. */
 	SHARE_NOT_FOUND(HttpStatus.NOT_FOUND),
-	/** The text holds nothing shaped like a share code. */
+	/** Văn bản không có đoạn phù hợp định dạng mã chia sẻ. */
 	SHARE_CODE_INVALID(HttpStatus.BAD_REQUEST),
-	/** The learner's own collection. */
+	/** Người nhập là chủ bộ từ. */
 	SHARE_OWN_COLLECTION(HttpStatus.BAD_REQUEST),
-	/** The learner still has a copy of this collection; details carry its id. */
+	/** User còn giữ một bản sao. Details kèm ID bản sao đang có. */
 	SHARE_ALREADY_IMPORTED(HttpStatus.CONFLICT),
-	/** Too many cards to copy at once; details carry the limit. */
+	/** Số thẻ vượt giới hạn sao chép mỗi lần. Details mang giới hạn. */
 	SHARE_TOO_LARGE(HttpStatus.UNPROCESSABLE_ENTITY),
-	/** Too many unknown codes tried this hour, to keep codes from being guessed. */
+	/** Đã thử quá nhiều mã lạ trong giờ, cần chờ đến khi giới hạn mở lại. */
 	SHARE_TOO_MANY_ATTEMPTS(HttpStatus.TOO_MANY_REQUESTS);
 
 	private final HttpStatus status;

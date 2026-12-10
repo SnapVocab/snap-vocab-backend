@@ -14,7 +14,11 @@ import vn.ptit.snapvocab.vocab.domain.dto.topic.TopicDTO;
 @Repository
 public interface TopicRepository extends JpaRepository<Topic, Long> {
 
-	/** Returns the selected topic and all descendants (MariaDB recursive CTE). */
+	/**
+	 * CTE đệ quy bắt đầu ở rootTopicId rồi nối từng cấp theo parent_id.
+	 * Điều kiện cùng collection giữ cây trong đúng bộ từ. Kết quả gồm cả ID gốc và các ID con.
+	 * Ví dụ topic 10 có con 20, topic 20 có con 30 thì rootTopicId bằng 10 trả ba ID 10, 20, 30.
+	 */
 	@Query(value = """
 			WITH RECURSIVE topic_tree AS (
 				SELECT id, collection_id FROM topics WHERE id = :rootTopicId
@@ -54,7 +58,7 @@ public interface TopicRepository extends JpaRepository<Topic, Long> {
 
 	long countByActiveTemplateId(Long templateId);
 
-	/** [templateId, topic count] for each of {@code templateIds} shown by at least one topic. */
+	/** Đếm topic đang dùng mỗi template trong danh sách. Template chưa được dùng sẽ không có dòng kết quả. */
 	@Query("SELECT t.activeTemplate.id, COUNT(t) FROM Topic t WHERE t.activeTemplate.id IN :templateIds GROUP BY t.activeTemplate.id")
 	List<Object[]> countByActiveTemplateIds(@Param("templateIds") java.util.Collection<Long> templateIds);
 
@@ -105,17 +109,21 @@ public interface TopicRepository extends JpaRepository<Topic, Long> {
 	Page<TopicDTO> findByCollectionIdAndParentId(@Param("collectionId") Long collectionId,
 			@Param("parentId") Long parentId, Pageable pageable);
 
-	/** Admin topic delete: the topic row lock serializes it with item adds (their foreign key check reads the row). */
+	/** Khóa ghi dòng topic để kiểm tra hoặc xóa. Lượt thêm thẻ cạnh tranh với khóa này khi DB kiểm tra khóa ngoại. */
 	@Query(value = "SELECT id FROM topics WHERE id = :topicId FOR UPDATE", nativeQuery = true)
 	List<Long> lockForDelete(@Param("topicId") Long topicId);
 
 	long countByParentId(Long parentId);
 
+	/** Xóa trực tiếp bản ghi topic sau khi service đã kiểm tra và xử lý dữ liệu phụ thuộc. */
 	@Modifying
 	@Query(value = "DELETE FROM topics WHERE id = :topicId", nativeQuery = true)
 	int deleteRow(@Param("topicId") Long topicId);
 
-	/** OQ-CNT-01: hide a topic and its subtopics with one timestamp, so restoring the topic brings back exactly them. */
+	/**
+	 * Ghi chung một timestamp, người ẩn và lý do cho các ID còn hiển thị.
+	 * Giữ nguyên các topic đã ẩn từ trước để lần khôi phục chỉ lấy lại nhóm ẩn cùng một thao tác.
+	 */
 	@Modifying(flushAutomatically = true, clearAutomatically = true)
 	@Query(value = """
 			UPDATE topics SET hidden_at = :at, hidden_by = :by, hidden_reason = :reason
@@ -124,6 +132,10 @@ public interface TopicRepository extends JpaRepository<Topic, Long> {
 	int hide(@Param("ids") java.util.Collection<Long> ids, @Param("at") java.time.Instant at, @Param("by") String by,
 			@Param("reason") String reason);
 
+	/**
+	 * Xóa metadata ẩn cho các ID có đúng timestamp của lần ẩn được chọn.
+	 * Giữ topic con bị ẩn ở một lượt khác.
+	 */
 	@Modifying(flushAutomatically = true, clearAutomatically = true)
 	@Query(value = """
 			UPDATE topics SET hidden_at = NULL, hidden_by = NULL, hidden_reason = NULL

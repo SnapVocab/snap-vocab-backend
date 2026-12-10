@@ -15,9 +15,8 @@ import vn.ptit.snapvocab.vocab.domain.enumeration.SemanticRole;
 import vn.ptit.snapvocab.vocab.domain.enumeration.TemplateElementType;
 
 /**
- * PUT /api/admin/templates/{id} (snapAdmin templates_ui.md §8.2): the whole visible element list in display order.
- * {@code position} is ignored (the server numbers 0..n, front side first as sent); an element with {@code id} keeps it.
- * Code, schema and default flag never change here; server-only hidden bindings are kept.
+ * Body thay danh sách phần tử hiển thị. Backend đánh số vị trí theo thứ tự gửi, mặt trước rồi mặt sau.
+ * Phần tử có ID giữ ID đó. Schema, mã, cờ mặc định và binding ẩn tiếp tục do backend quản lý.
  */
 public record UpdateTemplateRequest(
 		@NotNull Long version,
@@ -47,7 +46,7 @@ public record UpdateTemplateRequest(
 			@Pattern(regexp = "#[0-9A-Fa-f]{6}") String color) {
 	}
 
-	/** POST /api/admin/templates/{id}/default. */
+	/** Body chọn template mặc định cho schema hệ thống. */
 	public record DefaultRequest(@NotNull Long version) {
 	}
 }

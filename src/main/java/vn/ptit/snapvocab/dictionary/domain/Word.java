@@ -48,18 +48,16 @@ public class Word extends BaseCreatedAtEntity {
 	@Column(name = "lang_code", length = 20, nullable = false)
 	private String langCode;
 
-	/** Soft delete (FR-13): hidden from suggest, lookup and scan; a learner's saved word still opens by id. */
+	/** Xóa mềm ẩn mục từ khỏi gợi ý, tra từ theo chữ và scan. Mục đã lưu có thể đọc theo ID. */
 	@Column(name = "deleted_at")
 	private Instant deletedAt;
 
-	/** Admin editor's optimistic lock, compared and bumped by AdminWordService (migration_admin_content_v1). */
+	/** Phiên bản mục từ dùng khi cập nhật đồng thời từ trang quản trị. */
 	@ColumnDefault("0")
 	@Column(name = "version", nullable = false)
 	private long version;
 
-	// Ordered by id (import order) so "first meaning/pronunciation" is stable
-	// across
-	// requests; HashSet iteration order made it change between calls.
+	// Sắp theo ID nhập dữ liệu để nghĩa hoặc phiên âm đầu tiên ổn định giữa các lượt gọi API.
 	@OneToMany(fetch = FetchType.LAZY, mappedBy = "word")
 	@JsonIgnoreProperties(value = { "word" }, allowSetters = true)
 	@OrderBy("id ASC")

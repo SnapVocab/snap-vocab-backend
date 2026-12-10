@@ -45,8 +45,8 @@ import vn.ptit.snapvocab.storage.domain.dto.PresignedUploadResponse;
 import vn.ptit.snapvocab.storage.service.StorageService;
 
 /**
- * Admin catalog (badges.md §8.4, §10): P1 reads, P2 edits the display fields and rewards (PD-BDG-14) and switches
- * badges on/off. Never syncs, grants or touches user_badges: a reward change applies to later earners only. One row's {@code version} is enough: unlike missions, no rule spans several rows.
+ * Quản lý danh mục, hình ảnh và phần thưởng huy hiệu. Thay đổi chỉ áp dụng cho người mở huy hiệu về sau.
+ * Kiểm tra version của bản ghi để tránh ghi đè khi hai admin cập nhật đồng thời.
  */
 @Service
 @RequiredArgsConstructor
@@ -55,19 +55,19 @@ public class AdminBadgeService {
 
 	static final int NAME_MAX = 100;
 	static final int DESCRIPTION_MAX = 255;
-	/** Badge art in MinIO: keys come from {@link #imageUploadUrl}; the seeded art is {@code public/badges/<code>.png}. */
+	/** Lưu ảnh huy hiệu trong MinIO dưới public/badges/. Dùng imageUploadUrl để xin key mới. */
 	static final String IMAGE_PREFIX = "public/badges/";
 	static final Pattern IMAGE_KEY = Pattern.compile("^public/badges/[A-Za-z0-9_-]+\\.(png|webp)$");
 	static final long IMAGE_MAX_BYTES = 500 * 1024;
-	/** §5.3: the condition is immutable; a new threshold is a new badge. */
+	/** Giữ nguyên điều kiện của huy hiệu đã tạo. Muốn ngưỡng khác thì tạo huy hiệu mới. */
 	static final List<String> LOCKED = List.of("code", "metric", "threshold");
 	static final Set<String> EDITABLE = Set.of("name", "description", "imageKey", "sortOrder", "isActive",
 			"rewardCoin", "rewardXp", "rewardItemCode");
-	/** Audit "changes", in form order. */
+	/** Đưa chênh lệch vào audit theo thứ tự trường của form. */
 	static final List<String> AUDIT_FIELDS = List.of("name", "description", "imageKey", "sortOrder", "rewardCoin",
 			"rewardXp", "rewardItemCode", "isActive");
 	static final int REWARD_MAX = 1000;
-	/** Badge reward items: frames only, never sold (nobody owns one before earning it, so no Coin fallback). */
+	/** Phần thưởng item chỉ nhận khung không bán, nên lượt trao huy hiệu không cần quy đổi thành coin. */
 	static final Set<ShopItemType> REWARD_ITEM_TYPES = Set.of(ShopItemType.AVATAR_FRAME, ShopItemType.CARD_FRAME);
 
 	private final BadgeRepository badgeRepository;
@@ -78,7 +78,7 @@ public class AdminBadgeService {
 	private final ShopMapper shopMapper;
 	private final StorageService storageService;
 
-	/** Editable state; JSON names match AdminBadgeDTO. */
+	/** Các trường được sửa dùng cùng tên JSON với AdminBadgeDTO. */
 	record Form(String name, String description, String imageKey, Integer sortOrder, Integer rewardCoin,
 			Integer rewardXp, String rewardItemCode, @JsonProperty("isActive") Boolean isActive) {
 	}
@@ -86,8 +86,9 @@ public class AdminBadgeService {
 	public record Violation(String field, BadgeErrorCode code, String message) {
 	}
 
-	// ---- queries ----
+	// Đọc danh mục và ước lượng người chưa nhận.
 
+	/** Lấy danh mục huy hiệu theo thứ tự hiển thị trong trang quản trị. */
 	public List<AdminBadgeDTO> list() {
 		List<Badge> catalog = badgeRepository.findAllByOrderBySortOrderAscIdAsc();
 		if (catalog.isEmpty()) {
@@ -106,13 +107,13 @@ public class AdminBadgeService {
 				.toList();
 	}
 
+	/** Đọc chi tiết một huy hiệu và cấu hình thưởng hiện tại. */
 	public AdminBadgeDTO get(Long id) {
 		return dto(find(id));
 	}
 
 	/**
-	 * PD-BDG-13d: read-only count of activated accounts that reached the threshold and do not hold the badge. Grants
-	 * nothing; badges are only granted by each learner's sync. One aggregate query, per metric.
+	 * Đếm tài khoản đã kích hoạt, đạt ngưỡng nhưng chưa mở huy hiệu. Chỉ đọc, lần sync của từng user mới trao thưởng.
 	 */
 	public RefillEstimateDTO refillEstimate(Long id) {
 		Badge b = find(id);
@@ -126,9 +127,9 @@ public class AdminBadgeService {
 		return new RefillEstimateDTO(eligible, Instant.now().truncatedTo(ChronoUnit.MICROS), b.getVersion());
 	}
 
-	// ---- commands ----
+	// Cập nhật cấu hình huy hiệu.
 
-	/** Presigned PUT for a badge image under {@code public/badges/}; the admin then PATCHes the key as imageKey. */
+	/** Ký URL PUT cho ảnh huy hiệu dưới public/badges/. Sau upload, app quản trị gửi key vào imageKey. */
 	public PresignedUploadResponse imageUploadUrl(String fileName) {
 		String ext = fileName == null ? "" : fileName.substring(fileName.lastIndexOf('.') + 1).toLowerCase(Locale.ROOT);
 		String contentType = switch (ext) {
@@ -140,9 +141,8 @@ public class AdminBadgeService {
 	}
 
 	/**
-	 * P2 (§8.4): display fields and/or {@code isActive}, with the {@code version} the admin read. Editing content keeps
-	 * every earner's badge, earned date and seen state (PD-BDG-13b); switching on/off creates or removes no grant. A body
-	 * that changes nothing saves and records nothing. Optional {@code reason} goes to the activity log.
+	 * Sửa hiển thị, phần thưởng hoặc trạng thái theo version admin đã đọc. Giữ nguyên lịch sử đã mở và đã xem.
+	 * Chỉ ghi DB và audit khi có thay đổi. Nếu request có reason thì ghi kèm audit.
 	 */
 	@Transactional
 	public AdminBadgeDTO patch(Long id, JsonNode body) {
@@ -208,9 +208,9 @@ public class AdminBadgeService {
 		return dto(saved);
 	}
 
-	// ---- field rules (§8.4) ----
+	// Kiểm tra dữ liệu của các trường chỉnh sửa.
 
-	/** Trimmed before the length check, so what is stored is what was validated. */
+	/** Bỏ khoảng trắng hai đầu trước khi kiểm tra độ dài để lưu đúng chuỗi đã kiểm tra. */
 	private static String text(ObjectNode body, String field, String current, int max, List<Violation> errors) {
 		if (!body.has(field)) {
 			return current;
@@ -224,7 +224,7 @@ public class AdminBadgeService {
 		return s;
 	}
 
-	/** Replace only, never clear: a new key must be uploaded already; an unchanged key is not rechecked. */
+	/** Chỉ thay ảnh bằng key đã upload. Key giữ nguyên được dùng lại. */
 	private String imageKey(ObjectNode body, String current, List<Violation> errors) {
 		if (!body.has("imageKey")) {
 			return current;
@@ -274,7 +274,7 @@ public class AdminBadgeService {
 		return v.asInt();
 	}
 
-	/** null clears the item. A new code must name a PUBLISHED, non-purchasable frame; an unchanged code is not rechecked. */
+	/** Giá trị null xóa item thưởng. Mã mới phải trỏ tới một khung PUBLISHED đang không bán. Mã giữ nguyên được dùng lại. */
 	private String rewardItemCode(ObjectNode body, String current, List<Violation> errors) {
 		if (!body.has("rewardItemCode")) {
 			return current;
@@ -311,7 +311,7 @@ public class AdminBadgeService {
 		return v.asBoolean();
 	}
 
-	// ---- helpers ----
+	// Kiểm tra cấu hình và dựng kết quả quản trị.
 
 	static Form formOf(Badge b) {
 		return new Form(b.getName(), b.getDescription(), b.getImageKey(), b.getSortOrder(), b.getRewardCoin(),
@@ -344,7 +344,7 @@ public class AdminBadgeService {
 				Map.of("errors", errors));
 	}
 
-	/** {@code currentVersion} null when a concurrent writer slipped in after our read (the flush lost the race). */
+	/** Trả currentVersion rỗng khi admin khác ghi sau lúc đọc và lượt flush hiện tại thua tranh chấp. */
 	private static BadgeException conflict(Long currentVersion) {
 		return new BadgeException(BadgeErrorCode.VERSION_CONFLICT, "Badge was modified by someone else; reload it",
 				currentVersion == null ? null : Map.of("currentVersion", currentVersion));

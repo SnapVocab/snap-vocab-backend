@@ -57,6 +57,10 @@ import vn.ptit.snapvocab.common.exception.ResourceAlreadyExistException;
 import vn.ptit.snapvocab.common.exception.UserNotActivatedException;
 import vn.ptit.snapvocab.vocab.service.CollectionService;
 
+/**
+ * Điều phối đăng ký, xác minh email, đăng nhập, refresh token và đổi mật khẩu.
+ * Passkey và xác thực thiết bị dùng chung bước cấp token của service này.
+ */
 @Service
 @RequiredArgsConstructor
 @Slf4j
@@ -79,7 +83,9 @@ public class AuthenticationService {
 	@Value("${jwt.access-expiration:900}")
 	private long accessTokenValidityInSeconds;
 
+	/** Xác thực email và mật khẩu rồi cấp access token và refresh token. */
 	public ResponseLoginDTO login(RequestLoginDTO requestLoginDTO) {
+		// Spring Security kiểm tra email và mật khẩu trước, rồi service lấy hồ sơ user để cấp token.
 		log.info("Login attempt");
 
 		UsernamePasswordAuthenticationToken authenticationToken = new UsernamePasswordAuthenticationToken(
@@ -114,12 +120,12 @@ public class AuthenticationService {
 		return response;
 	}
 
-	/** Issues a fresh access + refresh token pair for an already-verified user (e.g. WebAuthn). */
+	/** Cấp access token và refresh token cho user đã được xác thực, ví dụ qua passkey. */
 	public ResponseLoginDTO issueTokensForAuthenticatedUser(User user) {
 		return generateAuthResponse(user);
 	}
 
-	/** Every token pair comes from here (login, email verify, refresh, WebAuthn), so this is the one ban guard. */
+	/** Login, xác minh email, refresh và WebAuthn đều kiểm tra trạng thái khóa tài khoản tại đây trước khi cấp token. */
 	private ResponseLoginDTO generateAuthResponse(User user) {
 		if (user.getBannedAt() != null) {
 			securityAuditLogger.failure("TOKEN_ISSUE", user.getEmail(), "USER_BANNED");
@@ -138,7 +144,7 @@ public class AuthenticationService {
 		String refreshToken = refreshTokenService.createRefreshToken(user.getEmail());
 
 		UserDTO userDTO = userMapper.toDto(user);
-		// The stored value is a storage key; the app needs a URL it can load.
+		// Đổi object key ảnh đại diện thành URL để app có thể tải ảnh.
 		userDTO.setAvatarUrl(avatarUrlService.resolve(user.getAvatarUrl()));
 
 		return ResponseLoginDTO.builder()
@@ -148,6 +154,7 @@ public class AuthenticationService {
 				.build();
 	}
 
+	/** Tạo access token chứa email, thời hạn, quyền và userId khi principal có ID. */
 	public String createToken(Authentication authentication) {
 		String authorities = authentication.getAuthorities().stream()
 				.map(GrantedAuthority::getAuthority).collect(
@@ -170,6 +177,7 @@ public class AuthenticationService {
 				.getTokenValue();
 	}
 
+	/** Tạo hoặc chuẩn bị tài khoản chờ xác minh và gửi mã xác minh email. */
 	@Transactional
 	public ResponseRegisterDTO register(RequestRegisterDTO requestRegisterDTO) {
 		log.debug("Registration attempt");
@@ -224,6 +232,7 @@ public class AuthenticationService {
 		return responseRegisterDTO;
 	}
 
+	/** Xác minh mã email, kích hoạt tài khoản và cấp token cho phiên đầu tiên. */
 	@Transactional
 	public ResponseLoginDTO verifyCode(VerifyMailRequest verifyMailRequest) {
 		boolean valid = this.otpService.verifyOtp(verifyMailRequest.getEmail(),
@@ -252,6 +261,7 @@ public class AuthenticationService {
 		return response;
 	}
 
+	/** Gửi lại mã xác minh email theo điều kiện và giới hạn gửi của tài khoản. */
 	public void resendCode(ResendCodeRequest resendCodeRequest) {
 		User u = this.userRepository.findOneByEmailIgnoreCase(resendCodeRequest.email())
 				.orElseThrow(() -> {
@@ -281,6 +291,7 @@ public class AuthenticationService {
 		securityAuditLogger.success("VERIFICATION_CODE_RESEND", u.getId());
 	}
 
+	/** Bắt đầu luồng khôi phục mật khẩu bằng mã xác minh email. */
 	public void forgotPassword(ForgotPasswordRequest forgotPasswordRequest) {
 		log.debug("Forgot-password request");
 
@@ -313,10 +324,10 @@ public class AuthenticationService {
 		securityAuditLogger.success("PASSWORD_RESET_REQUEST", u.getId());
 	}
 
-	/** Error of a reset code that is wrong, expired or burnt by too many wrong guesses. */
+	/** Dùng chung lỗi cho mã đặt mật khẩu sai, hết hạn hoặc bị khóa vì nhập sai quá nhiều. */
 	public static final String INVALID_RESET_CODE = "INVALID_OR_EXPIRED_CODE";
 
-	/** The reset screen asks this before the new password is typed; the code stays valid for resetPassword. */
+	/** Kiểm tra mã trước khi app mở bước nhập mật khẩu. Bước resetPassword mới tiêu thụ mã hợp lệ. */
 	public void verifyResetCode(VerifyResetCodeRequest request) {
 		if (!otpService.checkOtp(request.email(), request.code(), OtpPurpose.FORGOT_PASSWORD)) {
 			securityAuditLogger.failure("PASSWORD_RESET_CODE_CHECK", request.email(), INVALID_RESET_CODE);
@@ -324,6 +335,7 @@ public class AuthenticationService {
 		}
 	}
 
+	/** Tiêu thụ mã đặt lại mật khẩu, cập nhật mật khẩu và thu hồi phiên cũ. */
 	@Transactional
 	public void resetPassword(ResetPasswordRequest resetPasswordRequest) {
 		log.info("Reset password attempt");
@@ -347,12 +359,14 @@ public class AuthenticationService {
 
 		u.setPassword(passwordEncoder.encode(resetPasswordRequest.newPassword()));
 		userRepository.save(u);
-		refreshTokenService.revokeAllTokens(u.getEmail()); // sessions opened with the old password end here
+		refreshTokenService.revokeAllTokens(u.getEmail()); // Kết thúc các phiên đã mở trước khi đặt lại mật khẩu.
 		revokeFingerprintDevices(u.getId());
 		securityAuditLogger.success("PASSWORD_RESET", u.getId());
 	}
 
+	/** Kiểm tra và thu hồi refresh token cũ trước khi cấp một cặp token mới. */
 	public ResponseLoginDTO refreshToken(RefreshTokenRequest refreshTokenRequest) {
+		// Lấy username từ refresh token còn hiệu lực, thu hồi token cũ rồi cấp cặp token mới.
 		String username;
 		try {
 			username = this.refreshTokenService.getUsernameFromToken(
@@ -377,15 +391,13 @@ public class AuthenticationService {
 		return response;
 	}
 
-	/** Signs the caller out of this device only (BF-02: revoke the refresh token). */
+	/** Đăng xuất thiết bị hiện tại bằng cách thu hồi refresh token do app gửi. */
 	public void logout(String refreshToken) {
 		refreshTokenService.revokeToken(refreshToken);
 	}
 
 	/**
-	 * Changes the password of the signed-in user and signs every device out,
-	 * then hands this device a fresh pair of tokens so the user stays signed in
-	 * where they made the change.
+	 * Đổi mật khẩu cho người đang đăng nhập và kết thúc các phiên cũ. Cấp cặp token mới cho thiết bị hiện tại.
 	 */
 	@Transactional
 	public ResponseLoginDTO changePassword(String email, ChangePasswordRequest request) {
@@ -411,9 +423,7 @@ public class AuthenticationService {
 	}
 
 	/**
-	 * A device token signs in without the password, so it ends with the password: someone who changes or resets it
-	 * because the account may be known to others must not leave a fingerprint login open on another phone.
-	 * The learner turns fingerprint sign-in on again in Settings.
+	 * Thu hồi token đăng nhập sinh trắc học khi user đổi hoặc đặt lại mật khẩu. User có thể bật lại trong Cài đặt.
 	 */
 	private void revokeFingerprintDevices(Long userId) {
 		long revoked = webAuthnCredentialRepository.deleteByUserIdAndTransports(userId, BiometricAuthService.BIOMETRIC_TRANSPORT);

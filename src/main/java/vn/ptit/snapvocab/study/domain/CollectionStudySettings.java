@@ -10,7 +10,7 @@ import vn.ptit.snapvocab.common.domain.BaseTimeEntity;
 import vn.ptit.snapvocab.user.domain.User;
 import vn.ptit.snapvocab.vocab.domain.Collection;
 
-/** Personal limits, including for shared system collections. Absence means 20 new / 200 review. */
+/** Giới hạn cá nhân cho từng bộ từ, kể cả bộ hệ thống. Chưa cấu hình dùng 20 thẻ mới và 200 lượt ôn. */
 @Entity
 @Table(name = "collection_study_settings", uniqueConstraints = @UniqueConstraint(
         name = "uq_collection_study_settings_user_collection", columnNames = {"user_id", "collection_id"}))

@@ -8,12 +8,8 @@ import lombok.NoArgsConstructor;
 import lombok.Setter;
 
 /**
- * Result of scanning one photo: the detected words plus a single annotated
- * image with every bounding box already drawn on it.
- *
- * <p>{@code imageWidth}/{@code imageHeight} describe the coordinate space shared
- * by the annotated image and every {@link ScanItemDTO#getBox() box}, so the
- * client can overlay them without rescaling.
+ * Kết quả nhận diện gồm danh sách vật thể và kích thước ảnh dùng để vẽ khung.
+ * Luồng multipart cũ có thể kèm ảnh đã vẽ sẵn. Các khung dùng cùng hệ tọa độ với kích thước được trả.
  */
 @Getter
 @Setter

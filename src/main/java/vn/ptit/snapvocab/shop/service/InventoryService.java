@@ -34,6 +34,7 @@ import vn.ptit.snapvocab.shop.exception.ShopException;
 import vn.ptit.snapvocab.shop.repository.BoosterActivationRepository;
 import vn.ptit.snapvocab.shop.repository.UserItemRepository;
 
+/** Đọc kho đồ của user, xử lý trang bị khung và kích hoạt vật phẩm. */
 @Service
 @Slf4j
 public class InventoryService {
@@ -66,8 +67,8 @@ public class InventoryService {
 	}
 
 	/**
-	 * Owned items; an empty stackable stays hidden unless it is the booster currently active (shop.md §4.2).
-	 * Streak Freeze quantities already exclude units a pending settlement takes (streak_freeze.md §3.2).
+	 * Trả kho đồ đang sở hữu. Ẩn item có số lượng bằng 0, trừ booster đang hoạt động.
+	 * Số lượt giữ streak hiển thị đã trừ phần dùng cho các ngày bỏ học chưa quyết toán.
 	 */
 	@Transactional(readOnly = true)
 	public InventoryDTO getInventory(Long userId) {
@@ -86,7 +87,7 @@ public class InventoryService {
 		return new InventoryDTO(now, active == null ? null : ShopMapper.toActiveBooster(active), items);
 	}
 
-	/** Equipped avatar and card frames for GET /api/users/me, so the app can apply them at start (shop.md §10.1). */
+	/** Trả khung avatar và khung thẻ đang trang bị để app áp dụng khi đọc hồ sơ. */
 	@Transactional(readOnly = true)
 	public EquippedDTO getEquipped(Long userId) {
 		String frameUrl = null;
@@ -105,13 +106,14 @@ public class InventoryService {
 		return new EquippedDTO(frameUrl, cardFrameUrl);
 	}
 
+	/** Tìm booster còn hiệu lực của user để hiển thị trong app. */
 	@Transactional(readOnly = true)
 	public InventoryDTO.ActiveBooster getActiveBooster(Long userId) {
 		BoosterActivation active = findActive(userId, Economy.now());
 		return active == null ? null : ShopMapper.toActiveBooster(active);
 	}
 
-	/** Naturally idempotent: equipping the equipped item is a no-op (shop.md §7.4). */
+	/** Trang bị item vào slot đã dùng chính item đó sẽ trả trạng thái hiện tại. */
 	@Transactional
 	public EquipmentDTO equip(Long userId, String slotName, Long itemId) {
 		ShopItemType slot = parseSlot(slotName);
@@ -125,7 +127,7 @@ public class InventoryService {
 					"Item " + itemId + " is " + target.getItemType() + ", not " + slot);
 		}
 		if (!Boolean.TRUE.equals(target.getEquipped())) {
-			// Unequip first and flush, otherwise UNIQUE(user_id, equipped_slot) sees two equipped rows.
+			// Bỏ item cũ và flush trước khi trang bị item mới để mỗi slot của user vẫn chỉ có một item.
 			userItemRepository.findByUserIdAndItemTypeAndEquippedTrue(userId, slot).ifPresent(current -> {
 				current.setEquipped(false);
 				userItemRepository.saveAndFlush(current);
@@ -136,7 +138,7 @@ public class InventoryService {
 		return new EquipmentDTO(slot, mapper.toInventoryItem(target));
 	}
 
-	/** Succeeds even when nothing is equipped. */
+	/** Bỏ trang bị thành công cả khi slot đã trống. */
 	@Transactional
 	public EquipmentDTO unequip(Long userId, String slotName) {
 		ShopItemType slot = parseSlot(slotName);
@@ -146,8 +148,8 @@ public class InventoryService {
 	}
 
 	/**
-	 * Activates one XP Booster (shop.md §7.3). The activation row is the idempotency anchor
-	 * (UNIQUE user_id + idempotency_key); a rejected activation consumes nothing and stores no key.
+	 * Kích hoạt một XP Booster. Bản ghi kích hoạt nhận diện lượt gửi lại bằng user_id và idempotency_key.
+	 * Yêu cầu bị từ chối không mất item và không giữ khóa.
 	 */
 	public ActivationResultDTO activate(Long userId, Long itemId, String idempotencyKey) {
 		String key = Economy.requireKey(idempotencyKey);
@@ -192,7 +194,7 @@ public class InventoryService {
 					Map.of("expiresAt", active.getExpiresAt()));
 		}
 
-		// Daily Mission (daily_mission.md §3.2): one actionInstant after validation; assign on the pre-activation state.
+		// Sau khi kiểm tra, chốt thời điểm và gán nhiệm vụ theo trạng thái trước khi dùng booster.
 		Instant actionInstant = Economy.now();
 		LocalDate missionDate = MissionTracker.missionDate(actionInstant);
 		missionTracker.ensureAssigned(userId, missionDate, actionInstant);

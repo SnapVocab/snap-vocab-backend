@@ -31,17 +31,17 @@ import vn.ptit.snapvocab.leaderboard.repository.LeaderboardRepository;
 import vn.ptit.snapvocab.xp.domain.XpSourceType;
 
 /**
- * Computes, caches and refreshes leaderboard snapshots (leaderboard_backend.md §5.6). The ledger is aggregated at
- * most once per window per refresh cycle, never per request (NFR #10).
+ * Tính và cache bảng xếp hạng theo kỳ. Mỗi kỳ tổng hợp sổ XP tối đa một lần trong mỗi chu kỳ làm mới
+ * để nhiều request đọc cùng một snapshot.
  */
 @Slf4j
 @Service
 public class LeaderboardSnapshotService {
 
-	/** LB-01: learning XP only; booster bonus is inside amount. MISSION_REWARD, BADGE_REWARD etc. never count. */
+	/** Chỉ cộng XP từ ôn thẻ và quiz, gồm XP thêm do booster. Loại XP từ nhiệm vụ và huy hiệu khỏi bảng xếp hạng. */
 	public static final Set<XpSourceType> COUNTED_SOURCES = EnumSet.of(XpSourceType.FLASHCARD_REVIEW, XpSourceType.QUIZ);
 	static final List<String> SOURCE_NAMES = COUNTED_SOURCES.stream().map(Enum::name).toList();
-	/** How long a request waits for another instance's cold-start computation before giving up. */
+	/** Thời gian một request chờ instance khác tính snapshot lần đầu. */
 	static final Duration COLD_WAIT = Duration.ofSeconds(10);
 
 	private final LeaderboardRepository repository;
@@ -58,19 +58,19 @@ public class LeaderboardSnapshotService {
 		this.repository = repository;
 		this.store = store;
 		this.clock = clock;
-		// Q1–Q3 must see one state of the ledger (§5.3).
+		// Các truy vấn điểm và thứ hạng phải đọc cùng trạng thái sổ XP.
 		this.readTransaction = new TransactionTemplate(transactionManager);
 		this.readTransaction.setReadOnly(true);
 		this.readTransaction.setIsolationLevel(TransactionDefinition.ISOLATION_REPEATABLE_READ);
 		this.refreshInterval = Duration.ofMillis(refreshIntervalMs);
 		this.meterRegistry = meterRegistry.getIfAvailable(() -> Metrics.globalRegistry);
-		// Exported as leaderboard_refresh_failed_total (§10.1); alert on any increase.
+		// Tăng bộ đếm leaderboard_refresh_failed_total mỗi khi không làm mới được snapshot.
 		this.refreshFailed = Counter.builder("leaderboard.refresh.failed")
 				.description("Leaderboard refresh job runs that threw")
 				.register(this.meterRegistry);
 	}
 
-	/** The snapshot for a window; computes it under the lock when it is missing or a closed one can now be final. */
+	/** Đọc snapshot của kỳ. Nếu thiếu hoặc kỳ vừa đủ điều kiện chốt, lấy khóa và tính lại. */
 	public LeaderboardSnapshot get(LeaderboardWindow window) {
 		LeaderboardSnapshot cached = store.get(window.key());
 		if (cached != null && !finalizable(window, cached)) {
@@ -79,7 +79,7 @@ public class LeaderboardSnapshotService {
 		LeaderboardSnapshot fresh = store.withLock(COLD_WAIT, () -> {
 			LeaderboardSnapshot again = store.get(window.key());
 			if (again != null && !finalizable(window, again)) {
-				return again; // the job or another request got here first
+				return again; // Đọc lại sau khi lấy khóa vì job nền hoặc request khác có thể đã ghi snapshot.
 			}
 			return computeAndStore(window, "request");
 		});
@@ -87,20 +87,20 @@ public class LeaderboardSnapshotService {
 			return fresh;
 		}
 		if (cached != null) {
-			return cached; // lock busy for 10 s: an older snapshot beats an error
+			return cached; // Nếu khóa còn bận sau thời gian chờ, ưu tiên trả snapshot cũ đã có.
 		}
 		throw new IllegalStateException("Leaderboard snapshot unavailable: " + window.key());
 	}
 
-	/** A closed window whose snapshot was taken inside the grace period: compute it once more. */
+	/** Kỳ đã qua cần tính lần cuối nếu snapshot trước được dựng trong khoảng chờ chốt. */
 	private boolean finalizable(LeaderboardWindow window, LeaderboardSnapshot snapshot) {
 		return !window.live() && !snapshot.complete()
 				&& !clock.instant().isBefore(window.end().plus(LeaderboardWindow.GRACE));
 	}
 
 	/**
-	 * LB-03: a ban or unban changes who may appear on every window, closed ones included (PO 2026-11-29). Marks the
-	 * cache stale once the caller's transaction commits; the next {@link #refresh} recomputes every window.
+	 * Khóa hoặc mở khóa tài khoản ảnh hưởng cả kỳ hiện tại và kỳ đã chốt.
+	 * Đánh dấu cache cũ sau khi transaction commit để {@link #refresh} tính lại ở lượt tiếp theo.
 	 */
 	public void eligibilityChanged() {
 		if (TransactionSynchronizationManager.isSynchronizationActive()) {
@@ -119,24 +119,25 @@ public class LeaderboardSnapshotService {
 		try {
 			store.markStale(LeaderboardWindow.previousWeek(clock.instant()).ttl());
 		} catch (RuntimeException e) {
-			// The ban itself stands; the boards keep the old membership until their snapshots expire.
+			// Nếu không đánh dấu được cache cũ, quy tắc khóa tài khoản vẫn áp dụng và snapshot sẽ đổi khi hết hạn.
 			log.warn("Could not mark the leaderboard stale", e);
 		}
 	}
 
-	/** Keeps the live snapshot at most one interval old and finalizes closed ones. One instance works per run. */
+	/** Làm mới snapshot hiện tại và chốt kỳ đã đóng. Mỗi lượt chỉ một instance lấy khóa để chạy. */
 	@Scheduled(fixedDelayString = "${leaderboard.refresh-interval-ms:60000}",
 			initialDelayString = "${leaderboard.refresh-interval-ms:60000}")
+	/** Làm mới các snapshot cần giữ theo thời điểm hiện tại. */
 	public void refresh() {
 		try {
 			store.withLock(Duration.ZERO, () -> {
-				// Taken under the lock before any query, so this run sees the ban that set it.
+				// Đọc cờ làm mới dưới khóa trước khi query để áp dụng thay đổi trạng thái tài khoản đã commit.
 				boolean stale = store.takeStale();
 				try {
 					refreshDue(clock.instant(), stale);
 				} catch (RuntimeException e) {
 					if (stale) {
-						markStale(); // retried by the next run
+						markStale(); // Để lượt làm mới tiếp theo thử lại.
 					}
 					throw e;
 				}
@@ -152,7 +153,7 @@ public class LeaderboardSnapshotService {
 		List<LeaderboardWindow> due = new ArrayList<>();
 		LeaderboardWindow live = LeaderboardWindow.live(now);
 		LeaderboardSnapshot current = store.get(live.key());
-		// Another instance may have refreshed moments ago.
+		// Kiểm tra lại dưới khóa vì instance khác có thể vừa làm mới xong.
 		if (stale || current == null || current.computedAt().isBefore(now.minus(refreshInterval.dividedBy(2)))) {
 			due.add(live);
 		}
@@ -165,7 +166,7 @@ public class LeaderboardSnapshotService {
 				due.add(window);
 			}
 		}
-		// Compute all before storing any, so the boards and the trend baseline change together (no ▲/▼ from a ban).
+		// Tính tất cả kỳ trước khi lưu để thứ hạng hiện tại và mốc so sánh đổi cùng lượt.
 		Map<LeaderboardWindow, LeaderboardSnapshot> fresh = new LinkedHashMap<>();
 		for (LeaderboardWindow window : due) {
 			fresh.put(window, timedCompute(window, "job"));

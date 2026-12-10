@@ -63,6 +63,7 @@ import vn.ptit.snapvocab.mission.service.MissionFacts;
 import vn.ptit.snapvocab.mission.service.MissionTracker;
 import vn.ptit.snapvocab.shop.service.Economy;
 
+/** Quản lý phiên quiz từ lúc tạo câu hỏi, chấm từng thao tác đến lúc chốt kết quả và thưởng. */
 @Service
 @Slf4j
 public class QuizService {
@@ -70,7 +71,7 @@ public class QuizService {
 	private static final int MAX_KEY_LENGTH = 128;
 	private static final int MAX_PAGE_SIZE = 100;
 	public static final Duration SESSION_TTL = Duration.ofHours(24);
-	// ponytail: flat XP per correct unit; move to admin-configurable gamification rules when FR-09 defines amounts
+	// XP cơ bản cố định cho mỗi từ được ghi nhận là trả lời đúng.
 	static final int XP_PER_CORRECT = 10;
 
 	private final QuizRepository quizRepository;
@@ -116,7 +117,9 @@ public class QuizService {
 		this.expiryTransaction.setPropagationBehavior(TransactionDefinition.PROPAGATION_REQUIRES_NEW);
 	}
 
+	/** Tạo hoặc trả lại phiên quiz theo khóa của lượt yêu cầu. Kiểm tra quyền đọc nội dung nguồn. */
 	public QuizPlayDTO create(CreateQuizRequest request, String idempotencyKey) {
+		// Tạo phiên quiz từ nội dung nguồn. Idempotency key giúp nhận diện lượt tạo đã xử lý khi app gửi lại.
 		Long userId = currentUserId();
 		String key = requireKey(idempotencyKey);
 		validate(request);
@@ -143,8 +146,7 @@ public class QuizService {
 				.orElseThrow(() -> new ResourceNotFoundException("Topic not found with id: " + request.topicId()));
 
 		List<QuizContentResolver.ItemContent> items = contentResolver.resolve(topic, request.mode());
-		// WI-QZ-01: quiz_questions.topic_item_id has no foreign key. Share-lock the words: an admin delete then either
-		// finished first (its words are dropped here) or waits for this quiz and sees it. No schema change needed.
+		// quiz_questions.topic_item_id không có khóa ngoại. Khóa đọc các thẻ đang lấy để lượt xóa thẻ hệ thống hoặc hoàn tất trước, hoặc đợi quiz lưu xong rồi thấy bản ghi sử dụng thẻ.
 		if (!items.isEmpty()) {
 			Set<Long> live = new HashSet<>(
 					topicItemRepository.lockForQuiz(items.stream().map(QuizContentResolver.ItemContent::topicItemId).toList()));
@@ -187,16 +189,17 @@ public class QuizService {
 		}
 	}
 
-	/** FILL_BLANK always shows English sentences; LISTENING always plays English and answers in English. */
+	/** Điền từ dùng câu tiếng Anh. Chế độ nghe phát tiếng Anh và yêu cầu đáp án tiếng Anh. */
 	private static boolean hasDirection(QuizMode mode) {
 		return mode == QuizMode.MCQ || mode == QuizMode.MATCHING;
 	}
 
-	/** Answered by picking one of the presented options. */
+	/** Câu hỏi yêu cầu chọn một trong các phương án đã hiển thị. */
 	private static boolean isChoice(QuizMode mode) {
 		return mode == QuizMode.MCQ || mode == QuizMode.LISTENING;
 	}
 
+	/** Lấy phiên đang chơi hoặc trạng thái cuối của phiên thuộc user hiện tại. */
 	@Transactional(readOnly = true)
 	public QuizPlayDTO getQuiz(Long quizId) {
 		expireIfStale(quizId, currentUserId());
@@ -207,6 +210,7 @@ public class QuizService {
 		return toPlay(quiz);
 	}
 
+	/** Đọc kết quả đã chốt của quiz thuộc user hiện tại. */
 	@Transactional(readOnly = true)
 	public QuizResultDTO getResult(Long quizId) {
 		expireIfStale(quizId, currentUserId());
@@ -217,6 +221,7 @@ public class QuizService {
 		return toResult(quiz);
 	}
 
+	/** Lấy các phiên quiz của người gọi theo bộ lọc chế độ và trạng thái. */
 	@Transactional
 	public PaginationObject<List<QuizHistoryItemDTO>> getHistory(int page, int size, QuizMode mode, QuizStatus status) {
 		if (page < 0 || size < 1 || size > MAX_PAGE_SIZE) {
@@ -241,6 +246,7 @@ public class QuizService {
 				.orElseThrow(() -> notFound(quizId));
 	}
 
+	/** Chấm câu trả lời của câu hỏi thường và ghi lại kết quả trước khi đi tiếp. */
 	@Transactional(isolation = Isolation.READ_COMMITTED)
 	public QuestionCheckDTO checkQuestion(Long questionId, CheckQuestionRequest request, String idempotencyKey) {
 		Long userId = currentUserId();
@@ -300,6 +306,7 @@ public class QuizService {
 		return toCheck(question);
 	}
 
+	/** Ghi một lần thử ghép cặp trong vòng matching và trả trạng thái cặp vừa thử. */
 	@Transactional(isolation = Isolation.READ_COMMITTED)
 	public MatchingAttemptDTO attemptPair(Long quizId, int roundNo, MatchingAttemptRequest request,
 			String idempotencyKey) {
@@ -363,8 +370,10 @@ public class QuizService {
 		return toAttempt(attempt);
 	}
 
+	/** Chốt phiên đã làm xong, tính kết quả và cập nhật XP, tiến độ hoặc nhiệm vụ liên quan. */
 	@Transactional(isolation = Isolation.READ_COMMITTED)
 	public QuizResultDTO complete(Long quizId) {
+		// Khóa phiên của user, kiểm tra đã trả lời hết rồi mới chốt kết quả và ghi nhận thưởng.
 		Long userId = currentUserId();
 		expireIfStale(quizId, userId);
 		Quiz quiz = quizRepository.findForUpdate(quizId, userId).orElseThrow(() -> notFound(quizId));
@@ -372,9 +381,10 @@ public class QuizService {
 			return toResult(quiz);
 		}
 		requireActive(quiz);
-		// Lock order quiz row → users (daily_mission.md §3.2), taken before validation; no path locks users then quiz.
+		// Khóa bản ghi quiz trước, rồi khóa user theo thứ tự thống nhất.
 		Economy.lockUser(userRepository, userId);
 
+		// Mọi câu hoặc cặp phải được giải quyết thì phiên mới đủ điều kiện chốt điểm.
 		long unresolved = quiz.getQuestions().stream().filter(q -> !q.isResolved()).count();
 		if (unresolved > 0) {
 			throw new QuizException(QuizErrorCode.QUIZ_HAS_UNRESOLVED_UNITS,
@@ -393,7 +403,7 @@ public class QuizService {
 		quizRepository.saveAndFlush(quiz);
 		int creditedWords = newCorrectWords(quiz, userId, missionDate);
 		if (creditedWords > 0) {
-			// Booster is evaluated here, at write time (shop.md §5.4); eventKey makes a replay add nothing.
+			// Tính booster tại lúc cộng XP. eventKey giúp request gửi lại dùng kết quả đã ghi.
 			xpService.award(userId, XpSourceType.QUIZ, creditedWords * XP_PER_CORRECT, xpEventKey(quiz.getId()));
 		}
 
@@ -404,6 +414,7 @@ public class QuizService {
 		return toResult(quiz);
 	}
 
+	/** Kết thúc phiên khi user bỏ bài và trả trạng thái mới của phiên. */
 	@Transactional(isolation = Isolation.READ_COMMITTED)
 	public QuizLifecycleDTO cancel(Long quizId) {
 		Long userId = currentUserId();
@@ -429,9 +440,8 @@ public class QuizService {
 	}
 
 	/**
-	 * Quiz XP counts a word once per day, like review XP: words answered correctly in this quiz minus those already
-	 * correct in another quiz completed today. Caller holds the users lock under READ_COMMITTED, so a concurrent
-	 * completion of the same user has committed before this read.
+	 * Mỗi từ chỉ được tính XP quiz một lần trong ngày. Lấy các từ đúng trong phiên này rồi bỏ từ đã đúng ở quiz hoàn thành trước đó.
+	 * Khóa user và READ_COMMITTED giúp thấy kết quả của phiên vừa chốt trong lúc request này chờ khóa.
 	 */
 	private int newCorrectWords(Quiz quiz, Long userId, LocalDate day) {
 		Set<Long> words = new HashSet<>();

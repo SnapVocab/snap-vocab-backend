@@ -16,6 +16,7 @@ import vn.ptit.snapvocab.user.domain.User;
 import vn.ptit.snapvocab.user.repository.UserRepository;
 import vn.ptit.snapvocab.common.exception.UserNotActivatedException;
 
+/** Nạp tài khoản và quyền từ database để Spring Security xác thực mật khẩu. */
 @Component("userDetailsService")
 @RequiredArgsConstructor
 @Slf4j
@@ -23,6 +24,7 @@ public class DomainUserDetailsService implements UserDetailsService {
 
 	private final UserRepository userRepository;
 
+	/** Tìm tài khoản theo email và tạo UserDetails cho bước xác thực. */
 	@Override
 	public UserDetails loadUserByUsername(final String username) throws UsernameNotFoundException {
 		log.debug("Authenticating {}", username);

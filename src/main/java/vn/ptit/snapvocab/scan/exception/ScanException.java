@@ -5,9 +5,8 @@ import vn.ptit.snapvocab.common.dto.RestResponse;
 import vn.ptit.snapvocab.scan.domain.enumeration.ScanErrorCode;
 
 /**
- * A scan failure with a machine-readable {@link ScanErrorCode}. The message is
- * for logs only; the app receives the code, plus {@code details} as
- * {@code RestResponse.data} when present (e.g. quota numbers).
+ * Lỗi scan có mã máy đọc được. App nhận code và details nếu có, ví dụ thông tin quota.
+ * Message diễn giải lỗi cho log vận hành.
  */
 public class ScanException extends RuntimeException {
 

@@ -26,8 +26,7 @@ import vn.ptit.snapvocab.notification.service.NotificationService;
 import vn.ptit.snapvocab.security.SecurityUtils;
 
 /**
- * SnapAdmin notification management controller.
- * ROLE_ADMIN is enforced for all /api/admin/** endpoints by SecurityConfiguration.
+ * API quản trị thông báo. Các route này yêu cầu ROLE_ADMIN.
  */
 @RestController
 @RequestMapping("/api/admin/notifications")
@@ -38,7 +37,7 @@ public class AdminNotificationController {
 	private final NotificationService notificationService;
 
 	@GetMapping
-	@Operation(summary = "List notifications with pagination, filters and summary metrics")
+	@Operation(summary = "Danh sách thông báo có phân trang, bộ lọc và số liệu tổng hợp")
 	public ResponseEntity<AdminNotificationPageDTO> list(
 			@RequestParam(defaultValue = "0") int page,
 			@RequestParam(defaultValue = "20") int size,
@@ -49,31 +48,33 @@ public class AdminNotificationController {
 	}
 
 	@GetMapping("/{id}")
-	@Operation(summary = "Get single notification details and engagement stats")
+	@Operation(summary = "Chi tiết thông báo và số liệu người dùng tương tác")
 	public ResponseEntity<AdminNotificationItemDTO> get(@PathVariable Long id) {
 		return ResponseEntity.ok(notificationService.getAdminNotification(id));
 	}
 
 	@GetMapping("/audience-count")
-	@Operation(summary = "Get count of activated learners who will receive system broadcasts")
+	@Operation(summary = "Đếm người học đã kích hoạt sẽ nhận thông báo hệ thống")
 	public ResponseEntity<AudienceCountDTO> audienceCount() {
 		return ResponseEntity.ok(notificationService.getAudienceCount());
 	}
 
 	@GetMapping("/routes")
-	@Operation(summary = "Get whitelist of allowed deep-link navigation routes")
+	@Operation(summary = "Lấy danh sách đích điều hướng được phép dùng trong thông báo")
 	public ResponseEntity<List<NotificationRouteDTO>> routes() {
 		return ResponseEntity.ok(notificationService.getRoutes());
 	}
 
+	/** Tạo nội dung một lần theo dedupeKey rồi thêm một dòng hộp thư cho mỗi tài khoản đủ điều kiện. */
 	@PostMapping
-	@Operation(summary = "Broadcast in-app SYSTEM message to every activated user; dedupeKey makes it one-shot")
+	@Operation(summary = "Gửi thông báo SYSTEM vào hộp thư của mọi tài khoản đã kích hoạt. DedupeKey giúp tránh gửi trùng")
 	public ResponseEntity<SystemNotificationResultDTO> create(@Valid @RequestBody SystemNotificationRequest request) {
 		return ResponseEntity.status(HttpStatus.CREATED).body(notificationService.createSystem(request));
 	}
 
+	/** Gỡ nội dung khỏi hộp thư người nhận. Lịch sử thao tác quản trị được ghi riêng. */
 	@PostMapping("/{id}/revoke")
-	@Operation(summary = "Revoke a SYSTEM notification and immediately purge it from learners' inboxes")
+	@Operation(summary = "Thu hồi thông báo SYSTEM và gỡ khỏi hộp thư người học")
 	public ResponseEntity<NotificationRevokeResultDTO> revoke(
 			@PathVariable Long id,
 			@Valid @RequestBody NotificationRevokeRequest request) {

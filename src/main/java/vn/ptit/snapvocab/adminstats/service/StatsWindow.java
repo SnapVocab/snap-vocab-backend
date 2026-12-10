@@ -6,8 +6,7 @@ import java.time.ZoneId;
 import java.util.List;
 
 /**
- * Calendar days of the Admin stats (admin_overview_backend.md §2.2): an N-day window is
- * {@code [today − (N − 1), today]}, and a day's instants are the half-open {@code [start, end)} in {@code zone}.
+ * Khoảng N ngày tính từ hôm nay lùi N − 1 ngày. Mỗi ngày lấy từ đầu ngày đến trước đầu ngày kế tiếp theo múi giờ đã chọn.
  */
 public record StatsWindow(LocalDate today, ZoneId zone) {
 
@@ -19,7 +18,7 @@ public record StatsWindow(LocalDate today, ZoneId zone) {
 		return new StatsWindow(LocalDate.ofInstant(now, zone), zone);
 	}
 
-	/** First day of the {@code n}-day window ending today. */
+	/** Ngày đầu của khoảng n ngày kết thúc vào hôm nay. */
 	public LocalDate from(int n) {
 		return today.minusDays(n - 1L);
 	}
@@ -32,7 +31,7 @@ public record StatsWindow(LocalDate today, ZoneId zone) {
 		return start(day.plusDays(1));
 	}
 
-	/** Every day of the {@code n}-day window, oldest first, as "yyyy-MM-dd". */
+	/** Liệt kê từng ngày của khoảng n ngày, cũ nhất trước, theo định dạng yyyy-MM-dd. */
 	public List<String> days(int n) {
 		return from(n).datesUntil(today.plusDays(1)).map(LocalDate::toString).toList();
 	}

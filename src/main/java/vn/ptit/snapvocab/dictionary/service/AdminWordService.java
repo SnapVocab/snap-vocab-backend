@@ -48,8 +48,8 @@ import vn.ptit.snapvocab.vocab.exception.ContentErrorCode;
 import vn.ptit.snapvocab.vocab.exception.ContentException;
 
 /**
- * Admin › Từ điển writes (FR-13.02): edit a word, soft-delete it, restore it. The word text itself never changes: topic
- * items, scans and learners' saved words find the word by it.
+ * Admin sửa nội dung, xóa mềm và khôi phục mục từ. Giữ nguyên chữ của mục từ để topic, scan và từ đã lưu
+ * tiếp tục tìm được mục từ đã biết.
  */
 @Service
 @RequiredArgsConstructor
@@ -67,6 +67,7 @@ public class AdminWordService {
 	@PersistenceContext
 	private EntityManager em;
 
+	/** Khóa mục từ rồi cập nhật các bản dịch, phát âm và nghĩa. Ghi audit cho các trường thay đổi. */
 	@Transactional
 	public LookupResultDTO update(Long id, UpdateWordRequest request) {
 		Word word = lock(id);
@@ -87,7 +88,7 @@ public class AdminWordService {
 		Map<Long, WordDefinition> existing = em.createQuery("""
 				SELECT wd FROM WordDefinition wd JOIN FETCH wd.definition WHERE wd.word.id = :id ORDER BY wd.id
 				""", WordDefinition.class).setParameter("id", id).getResultStream()
-				// Ordered like the lookup (id ASC): the audit compares lists, and a reorder is not an edit.
+				// Giữ thứ tự ID như khi tra từ. Audit so sánh theo danh sách, nên đổi thứ tự sẽ tạo khác biệt giả.
 				.collect(Collectors.toMap(WordDefinition::getId, Function.identity(), (x, y) -> x, LinkedHashMap::new));
 		addChange(changes, "meanings", existing.values().stream().map(AdminWordService::meaningLabel).toList(),
 				request.meanings().stream().map(AdminWordService::meaningLabel).toList());
@@ -105,7 +106,7 @@ public class AdminWordService {
 		return wordService.getWordById(id);
 	}
 
-	/** Soft delete (FR-13 rule): the row and everything pointing at it stay; search, lookup and scan stop seeing it. */
+	/** Xóa mềm mục từ bằng thời điểm xóa. Dữ liệu liên kết vẫn còn, nhưng tìm kiếm, tra theo chữ và scan bỏ qua mục này. */
 	@Transactional
 	public LookupResultDTO softDelete(Long id, String rawReason) {
 		String reason = AuditReason.check(rawReason, false, AuditReason.DELETE, null);
@@ -121,6 +122,7 @@ public class AdminWordService {
 		return wordService.getWordById(id);
 	}
 
+	/** Khôi phục mục từ đã xóa mềm để có thể xuất hiện lại khi tra cứu. */
 	@Transactional
 	public LookupResultDTO restore(Long id, String rawReason) {
 		String reason = AuditReason.check(rawReason, false, AuditReason.DELETE, null);
@@ -136,6 +138,7 @@ public class AdminWordService {
 		return wordService.getWordById(id);
 	}
 
+	/** Phân trang các mục từ tiếng Anh đã xóa mềm, mới xóa trước. */
 	@Transactional(readOnly = true)
 	public PaginationObject<List<DeletedWordDTO>> deleted(String q, int page, int size) {
 		if (page < 0 || size < 1 || size > MAX_PAGE_SIZE) {
@@ -153,14 +156,14 @@ public class AdminWordService {
 		return wordRepository.lockById(id).orElseThrow(() -> new ResourceNotFoundException("Word not found: " + id));
 	}
 
-	/** Rules Bean Validation cannot say; returns the IPA labels in body order. */
+	/** Kiểm tra các ràng buộc không diễn đạt được bằng Bean Validation. Trả nhãn IPA theo thứ tự trong request. */
 	private static List<String> check(UpdateWordRequest request) {
 		List<String> pronunciations = new ArrayList<>();
 		for (int i = 0; i < request.pronunciations().size(); i++) {
 			PronunciationInput p = request.pronunciations().get(i);
 			String label = label(p.ipa().strip(), blankToNull(p.region()));
 			if (pronunciations.contains(label)) {
-				// pronunciations has a unique key on (word, ipa, region)
+				// Bảng phát âm yêu cầu mỗi bộ word, ipa và region là duy nhất.
 				throw ContentException.invalid("pronunciations[" + i + "]", "Duplicate pronunciation " + label);
 			}
 			pronunciations.add(label);
@@ -187,7 +190,7 @@ public class AdminWordService {
 		}
 	}
 
-	/** Vietnamese only: other languages come from the import and the editor does not show them. */
+	/** Form quản trị chỉ sửa tiếng Việt. Bản dịch ngôn ngữ khác đến từ dữ liệu nhập. */
 	private void replaceTranslations(Word word, List<String> input) {
 		em.createQuery("DELETE FROM Translation t WHERE t.word.id = :id AND t.langCode = 'vi'")
 				.setParameter("id", word.getId()).executeUpdate();
@@ -201,8 +204,7 @@ public class AdminWordService {
 	}
 
 	/**
-	 * A definition row can belong to many words (47k shared on prod): editing one in place would change every word
-	 * that shares it, so a shared definition is copied first and only this word moves to the copy.
+	 * Một dòng định nghĩa có thể được nhiều mục từ dùng chung. Tạo bản sao trước khi sửa để chỉ mục từ hiện tại đổi nghĩa.
 	 */
 	private void replaceMeanings(Word word, List<MeaningInput> input, Map<Long, WordDefinition> existing) {
 		Set<Long> kept = new HashSet<>();
@@ -242,7 +244,7 @@ public class AdminWordService {
 					current.setDefinitionLang(m.definitionLang());
 					if (!samePos) {
 						current.setPos(pos);
-						current.setSubPos(null); // a sub-category of the old part of speech no longer applies
+						current.setSubPos(null); // Xóa phân loại phụ thuộc từ loại cũ sau khi đổi từ loại.
 					}
 				}
 			}

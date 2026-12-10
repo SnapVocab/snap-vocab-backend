@@ -15,7 +15,7 @@ import vn.ptit.snapvocab.vocab.domain.dto.template.TemplateDTO;
 import vn.ptit.snapvocab.vocab.domain.dto.template.UpdateTemplateRequest;
 import vn.ptit.snapvocab.vocab.service.AdminTemplateService;
 
-/** Admin › Mẫu thẻ writes (snapAdmin templates_ui.md §8). Reads stay on GET /api/schemas. ROLE_ADMIN. */
+/** API quản trị mẫu hệ thống. Luồng đọc mẫu của app vẫn dùng API schema. */
 @RestController
 @RequestMapping("/api/admin/templates")
 @RequiredArgsConstructor
@@ -25,13 +25,13 @@ public class AdminTemplateController {
 	private final AdminTemplateService service;
 
 	@PutMapping("/{id}")
-	@Operation(summary = "Replace a system template's visible elements; version required; Quiz bindings checked; audited")
+	@Operation(summary = "Đổi phần hiển thị của template hệ thống. Cần version, có kiểm tra các trường dùng cho quiz và ghi audit")
 	public ResponseEntity<TemplateDTO> update(@PathVariable Long id, @Valid @RequestBody UpdateTemplateRequest body) {
 		return ResponseEntity.ok(service.update(id, body));
 	}
 
 	@PostMapping("/{id}/default")
-	@Operation(summary = "Make this the schema's default template (what the app draws); version required; audited")
+	@Operation(summary = "Đặt template mặc định để app hiển thị thẻ. Cần version và có ghi audit")
 	public ResponseEntity<TemplateDTO> makeDefault(@PathVariable Long id,
 			@Valid @RequestBody UpdateTemplateRequest.DefaultRequest body) {
 		return ResponseEntity.ok(service.makeDefault(id, body.version()));

@@ -23,7 +23,7 @@ import vn.ptit.snapvocab.dictionary.domain.dto.AdminWordDTOs.UpdateWordRequest;
 import vn.ptit.snapvocab.dictionary.domain.dto.LookupResultDTO;
 import vn.ptit.snapvocab.dictionary.service.AdminWordService;
 
-/** Admin › Từ điển writes. Reads stay on /api/words (GET /api/words/{id} also opens a soft-deleted word). ROLE_ADMIN. */
+/** API quản trị từ điển dành cho admin. Đọc chi tiết dùng API từ điển chung, kể cả mở từ đã xóa mềm bằng ID. */
 @RestController
 @RequestMapping("/api/admin/words")
 @RequiredArgsConstructor
@@ -33,27 +33,27 @@ public class AdminWordController {
 	private final AdminWordService service;
 
 	@GetMapping("/deleted")
-	@Operation(summary = "Soft-deleted words, newest first, optionally by prefix")
+	@Operation(summary = "Danh sách từ đã xóa mềm, mới nhất trước, có thể lọc theo tiền tố")
 	public ResponseEntity<PaginationObject<List<DeletedWordDTO>>> deleted(@RequestParam(defaultValue = "") String q,
 			@RequestParam(defaultValue = "0") int page, @RequestParam(defaultValue = "30") int size) {
 		return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(service.deleted(q, page, size));
 	}
 
 	@PutMapping("/{id}")
-	@Operation(summary = "Replace IPA, Vietnamese translations and meanings; version required; audited")
+	@Operation(summary = "Thay phát âm IPA, bản dịch tiếng Việt và nghĩa. Cần version, có ghi audit")
 	public ResponseEntity<LookupResultDTO> update(@PathVariable Long id, @Valid @RequestBody UpdateWordRequest body) {
 		return ResponseEntity.ok(service.update(id, body));
 	}
 
 	@DeleteMapping("/{id}")
-	@Operation(summary = "Soft delete (reason optional, 10..500); audited")
+	@Operation(summary = "Xóa mềm mục từ và ghi audit. Nếu có lý do, độ dài từ 10 đến 500 ký tự")
 	public ResponseEntity<LookupResultDTO> delete(@PathVariable Long id,
 			@RequestBody(required = false) AuditReasonRequest body) {
 		return ResponseEntity.ok(service.softDelete(id, body == null ? null : body.reason()));
 	}
 
 	@PostMapping("/{id}/restore")
-	@Operation(summary = "Undo a soft delete; audited")
+	@Operation(summary = "Khôi phục mục từ đã xóa mềm và ghi audit")
 	public ResponseEntity<LookupResultDTO> restore(@PathVariable Long id,
 			@RequestBody(required = false) AuditReasonRequest body) {
 		return ResponseEntity.ok(service.restore(id, body == null ? null : body.reason()));

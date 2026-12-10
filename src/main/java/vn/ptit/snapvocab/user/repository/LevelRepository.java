@@ -17,6 +17,6 @@ public interface LevelRepository extends JpaRepository<Level, Integer> {
 
 	List<Level> findAllByOrderByLevelNumberAsc();
 
-	/** Levels reached by going from {@code before} XP to {@code after} XP. */
+	/** Tìm các mốc cấp được vượt khi XP tăng từ before lên after. */
 	List<Level> findByRequiredExpGreaterThanAndRequiredExpLessThanEqualOrderByLevelNumberAsc(Long before, Long after);
 }

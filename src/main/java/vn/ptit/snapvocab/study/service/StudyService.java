@@ -66,16 +66,20 @@ import vn.ptit.snapvocab.vocab.service.TopicService;
 import vn.ptit.snapvocab.xp.domain.XpSourceType;
 import vn.ptit.snapvocab.xp.service.XpService;
 
+/**
+ * Lập hàng đợi học theo topic, collection hoặc toàn thư viện.
+ * Khi nhận rating, kiểm tra quota, tính lịch ôn bằng FSRS rồi phát sự kiện tiến độ.
+ */
 @Service
 @RequiredArgsConstructor
 public class StudyService {
 
-	/** specs.md M4 done criteria: review = 2 XP; an active XP Booster doubles it (shop.md S6). */
+	/** XP cơ bản cho lần ôn đầu tiên của một thẻ trong ngày. XpService áp dụng booster nếu còn hạn. */
 	static final int XP_PER_REVIEW = 2;
-	/** Transport batch size only. Daily budgets belong to each collection. */
+	/** Kích thước một lượt tải thẻ. Hạn mức học mỗi ngày tính riêng theo collection. */
 	static final int STUDY_QUEUE_BATCH_SIZE = 20;
 	private static final ZoneOffset FSRS_ZONE = ZoneOffset.UTC;
-	// The app currently targets Vietnam. Keep study-day calculation independent from the server zone.
+	// Chốt ngày học theo giờ Việt Nam để kết quả không phụ thuộc múi giờ của máy chủ.
 	private static final ZoneId STUDY_ZONE = ZoneId.of("Asia/Ho_Chi_Minh");
 	private static final List<CardState> REVIEWABLE_STATES = List.of(
 			CardState.NEW, CardState.LEARNING, CardState.REVIEW, CardState.RELEARNING);
@@ -96,10 +100,11 @@ public class StudyService {
 	private final ApplicationEventPublisher eventPublisher;
 	private final MnemonicService mnemonicService;
 	private final Scheduler scheduler = Scheduler.builder().build();
-	/** PD-ANL-07 off switch: the review's learning event then carries only the fields it had before. */
+	/** Bật để ghi thêm trạng thái thẻ và khả năng nhớ trước lượt ôn vào sự kiện học. */
 	@Value("${snapvocab.study.review-metadata:true}")
 	private boolean reviewMetadata = true;
 
+	/** Lập hàng đợi thẻ trong topic gốc và các topic con mà user được học. */
 	@Transactional
 	public StudyQueueDTO getQueue(Long userId, Long rootTopicId) {
         Topic topic = getAccessibleTopic(userId, rootTopicId);
@@ -107,13 +112,14 @@ public class StudyService {
                 topicRepository.findDescendantIdsIncludingSelf(rootTopicId)));
 	}
 
+	/** Lập hàng đợi thẻ theo hạn mức học mới và ôn tập của một collection. */
 	@Transactional
 	public StudyQueueDTO getCollectionQueue(Long userId, Long collectionId) {
 		getAccessibleCollection(userId, collectionId);
         return buildQueue(userId, Map.of(collectionId, topicRepository.findIdsByCollectionId(collectionId)));
 	}
 
-	/** The Learn tab's session: every collection in the learner's library (learn_ui.md UI-LEARN-03). */
+	/** Lấy hàng đợi của tab Học từ các collection trong thư viện của user. */
 	@Transactional
 	public StudyQueueDTO getTodayQueue(Long userId) {
         Map<Long, List<Long>> scopes = new LinkedHashMap<>();
@@ -123,6 +129,7 @@ public class StudyService {
         return buildQueue(userId, scopes);
 	}
 
+    /** Tóm tắt hạn mức và số thẻ còn có thể học hôm nay. */
 	@Transactional(readOnly = true)
     public StudyTodayDTO getToday(Long userId) {
         List<Collection> collections = activeLibraryCollections(userId);
@@ -151,7 +158,7 @@ public class StudyService {
                 newPerDay, false, false, tomorrow, words);
     }
 
-	/** "Bộ từ của bạn": most due first, then most recently studied (learn_ui.md §8.2 D). */
+	/** Danh sách bộ từ của user, ưu tiên bộ có nhiều thẻ đến hạn rồi đến bộ được học gần đây. */
 	@Transactional(readOnly = true)
 	public List<StudyCollectionDTO> getLibrary(Long userId) {
 		Map<Long, StudyQueueRepository.StudiedCollection> studied = studyQueueRepository
@@ -239,8 +246,7 @@ public class StudyService {
     }
 
     /**
-     * Settings → "Giới hạn học theo bộ": the library's collections with their daily limits in one call, so the screen
-     * does not open the collection list and make the learner find each collection's ⋮ menu (UX audit #12).
+     * Trả bộ từ và hạn mức ngày cho màn Giới hạn học theo bộ để app tải toàn bộ thiết lập trong một lần.
      */
     @Transactional(readOnly = true)
     public List<LibraryStudySettingsDTO> getLibrarySettings(Long userId) {
@@ -260,7 +266,7 @@ public class StudyService {
                             settings == null ? CollectionStudySettingsService.DEFAULT_REVIEW_PER_DAY : settings.getReviewCardsPerDay(),
                             settings != null);
                 })
-                // Own collections first, then system ones; each by name.
+                // Xếp bộ riêng trước bộ hệ thống. Trong mỗi nhóm, sắp theo tên.
                 .sorted(Comparator.comparing((LibraryStudySettingsDTO row) -> row.type() != CollectionType.USER)
                         .thenComparing(LibraryStudySettingsDTO::name, String.CASE_INSENSITIVE_ORDER))
                 .toList();
@@ -274,7 +280,7 @@ public class StudyService {
         return libraryCollections(userId, ids);
     }
 
-	/** Own collections plus system collections already studied or personally configured. */
+	/** Thư viện gồm bộ từ riêng và bộ hệ thống user đã học hoặc đã cấu hình. */
 	private List<Collection> libraryCollections(Long userId, Set<Long> studiedIds) {
 		Map<Long, Collection> byId = new LinkedHashMap<>();
 		collectionRepository.findByOwnerId(userId).forEach(collection -> byId.put(collection.getId(), collection));
@@ -303,11 +309,13 @@ public class StudyService {
 		return studyQueueRepository.findNewItems(userId, topicIds, PageRequest.of(0, limit));
 	}
 
+	/** Nhận rating cho một thẻ trong cây topic đã chọn và chuyển sang luồng cập nhật FSRS. */
 	@Transactional(isolation = Isolation.READ_COMMITTED)
 	public ReviewResultDTO submitRating(Long userId, Long rootTopicId, Long topicItemId, Rating rating) {
 		return submitRating(userId, rootTopicId, topicItemId, rating, null);
 	}
 
+	/** Nhận rating cho một thẻ trong cây topic đã chọn và chuyển sang luồng cập nhật FSRS. */
 	@Transactional(isolation = Isolation.READ_COMMITTED)
 	public ReviewResultDTO submitRating(Long userId, Long rootTopicId, Long topicItemId, Rating rating,
 			String idempotencyKey) {
@@ -320,12 +328,14 @@ public class StudyService {
 		return review(userId, root.getCollection(), item, rating, idempotencyKey);
 	}
 
+	/** Kiểm tra thẻ thuộc collection đã chọn trước khi áp dụng rating. */
 	@Transactional(isolation = Isolation.READ_COMMITTED)
 	public ReviewResultDTO submitCollectionRating(Long userId, Long collectionId, Long topicItemId,
 			Rating rating) {
 		return submitCollectionRating(userId, collectionId, topicItemId, rating, null);
 	}
 
+	/** Kiểm tra thẻ thuộc collection đã chọn trước khi áp dụng rating. */
 	@Transactional(isolation = Isolation.READ_COMMITTED)
 	public ReviewResultDTO submitCollectionRating(Long userId, Long collectionId, Long topicItemId,
 			Rating rating, String idempotencyKey) {
@@ -337,12 +347,13 @@ public class StudyService {
 		return review(userId, collection, item, rating, idempotencyKey);
 	}
 
+	/** Chấm thẻ từ tab Học cho client chưa gửi khóa chống xử lý lặp. */
 	@Transactional(isolation = Isolation.READ_COMMITTED)
 	public ReviewResultDTO submitTodayRating(Long userId, Long topicItemId, Rating rating) {
 		return submitTodayRating(userId, topicItemId, rating, null);
 	}
 
-	/** Review from the Learn tab's session, where cards come from any collection in the library. */
+	/** Nhận rating từ tab Học. Tìm collection qua thẻ và kiểm tra quyền trước khi cập nhật FSRS. */
 	@Transactional(isolation = Isolation.READ_COMMITTED)
 	public ReviewResultDTO submitTodayRating(Long userId, Long topicItemId, Rating rating, String idempotencyKey) {
 		TopicItem item = getItem(topicItemId);
@@ -352,21 +363,22 @@ public class StudyService {
 	}
 
 	/**
-	 * {@code idempotencyKey} is optional (older apps send none). With one, a retried POST whose first attempt
-	 * committed finds its learning event and gets the card's current state back without a second rating.
+	 * App cũ có thể gửi rating mà thiếu {@code idempotencyKey}. Khi có key, lần gửi lại sẽ tìm sự kiện học
+	 * đã commit và trả trạng thái hiện tại của thẻ để tránh áp dụng rating lần hai.
 	 */
 	private ReviewResultDTO review(Long userId, Collection collection, TopicItem item, Rating rating,
 			String idempotencyKey) {
 		String key = idempotencyKey == null ? null : Economy.requireKey(idempotencyKey);
-		// READ_COMMITTED ensures the quota query sees the previous writer after waiting for this lock,
-		// even when collection access was checked before the lock (MariaDB defaults to REPEATABLE_READ).
-		// Keep the same writer lock order as quizzes, progress and mission rewards.
+		// Khóa theo user để xử lý tuần tự các lượt học. READ_COMMITTED giúp truy vấn quota
+		// thấy lượt vừa commit trong lúc request này chờ khóa, kể cả khi đã đọc collection trước đó.
+		// Giữ thứ tự lấy khóa thống nhất với quiz, progress và nhận thưởng nhiệm vụ.
 		Economy.lockUser(userRepository, userId);
 		if (key != null && learningEventRepository.existsBySourceKey(SrsReviewCompletedEvent.keyedSourceKey(userId, key))) {
 			FsrsRecord done = studyQueueRepository.findForUpdate(userId, item.getId()).orElseThrow();
 			return new ReviewResultDTO(item.getId(), done.getState(), done.getDue(), done.getStability(),
 					done.getDifficulty(), done.getReps(), done.getLapses(), 0, false, done.getForgetCount());
 		}
+		// Dùng cùng thời điểm để tính quota, lịch ôn và tiến độ nhiệm vụ của lượt chấm này.
 		Instant reviewedAt = Economy.now();
 		LocalDate today = LocalDate.ofInstant(reviewedAt, STUDY_ZONE);
 		missionTracker.ensureAssigned(userId, today, reviewedAt);
@@ -374,6 +386,8 @@ public class StudyService {
 		dailyProgressRepository.findForUpdate(userId, collection.getId(), today)
 				.orElseThrow(() -> new IllegalStateException("Daily progress row was not created"));
 
+		// Kiểm tra thẻ đã chiếm một lượt trong hạn mức của bộ từ hôm nay chưa.
+		// Ví dụ chấm thẻ 42 hai lần trong hôm nay. Cả hai rating cập nhật lịch nhưng chỉ lần đầu chiếm quota và nhận XP.
 		boolean alreadyCounted = dailyCardRepository.existsByUserIdAndCollectionIdAndStudyDateAndTopicItemId(
 				userId, collection.getId(), today, item.getId());
 		FsrsRecord record = studyQueueRepository.findForUpdate(userId, item.getId()).orElse(null);
@@ -388,7 +402,7 @@ public class StudyService {
             throw new StudyQuotaExceededException();
         }
 		boolean wasMastered = isMastered(record);
-		// PD-ANL-07: read before reviewCard, from the card as stored; only written to the event, never to scheduling.
+		// Lấy trạng thái thẻ trước khi chạy FSRS để ghi sự kiện phân tích. Lịch ôn được tính riêng.
 		String stateBefore = null;
 		Integer daysSince = null;
 		Double retrievability = null;
@@ -399,6 +413,7 @@ public class StudyService {
 				retrievability = Math.round(scheduler.getCardRetrievability(previousCard, reviewedAt) * 10_000) / 10_000.0;
 			}
 		}
+		// FSRS tính trạng thái, ngày đến hạn và độ ổn định mới từ rating. Các dòng sau lưu lại kết quả đó.
 		Card nextCard = scheduler.reviewCard(previousCard, rating, reviewedAt).card();
 
 		if (record == null) {
@@ -431,16 +446,16 @@ public class StudyService {
 			dailyCard.setStudyDate(today);
 			dailyCard.setTopicItem(item);
 			dailyCardRepository.save(dailyCard);
-			// XP only for a card's first review of the study day; re-rating it that day earns none (PO 2026-10-18).
+			// Chỉ cộng XP ở lần ôn đầu tiên của thẻ trong ngày học.
 			xpAwarded = xpService.award(userId, XpSourceType.FLASHCARD_REVIEW, XP_PER_REVIEW,
 					"FLASHCARD_REVIEW:" + userId + ":" + item.getId() + ":" + today).getAmount();
 		}
-		// Every accepted rating is one study action (master 2026-10-31): learning event via ProgressEventListener.
+		// Mỗi rating hợp lệ tạo sự kiện học để ProgressEventListener cập nhật tiến độ.
 		SrsReviewCompletedEvent event = new SrsReviewCompletedEvent(userId, collection.getId(), item.getId(),
 				record.getReps(), rating, reviewedAt, key, stateBefore, daysSince, retrievability);
 		eventPublisher.publishEvent(event);
 		if (!alreadyCounted) {
-			// STUDY_N_CARDS counts distinct cards per study day, like review XP (daily_mission.md §5.1).
+			// Nhiệm vụ học thẻ đếm thẻ khác nhau trong ngày, nên lần chấm lại của cùng thẻ không tăng tiến độ.
 			missionTracker.apply(userId, today, MissionTriggerEvent.SRS_REVIEW_COMPLETED,
 					"SRS_CARD_DAY:" + userId + ":" + item.getId() + ":" + today, MissionFacts.NONE, reviewedAt);
 		}

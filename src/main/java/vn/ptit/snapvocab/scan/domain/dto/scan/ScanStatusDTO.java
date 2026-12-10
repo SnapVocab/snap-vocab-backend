@@ -10,8 +10,7 @@ import vn.ptit.snapvocab.scan.domain.enumeration.ScanErrorCode;
 import vn.ptit.snapvocab.scan.domain.enumeration.ScanStatus;
 
 /**
- * Poll response for GET /api/scan/{requestId}. {@code result} is set only when
- * DONE, {@code errorCode} only when FAILED.
+ * Kết quả khi app poll requestId. Trường result có khi DONE và errorCode có khi FAILED.
  */
 @Getter
 @Setter

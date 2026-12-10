@@ -9,7 +9,7 @@ public enum XpSourceType {
 	BADGE_REWARD(false),
 	ADMIN_ADJUSTMENT(false);
 
-	/** XP Booster only multiplies learning activity (shop.md S6). */
+	/** Booster chỉ áp dụng cho nguồn XP từ các hoạt động được hỗ trợ. */
 	private final boolean boostable;
 
 	XpSourceType(boolean boostable) {

@@ -59,7 +59,7 @@ import vn.ptit.snapvocab.user.service.AuthenticationService;
 import vn.ptit.snapvocab.user.service.AvatarUrlService;
 import vn.ptit.snapvocab.user.service.RefreshTokenService;
 
-/** Admin › Người học: read a learner, lock/unlock the account, send the app's password-reset email. */
+/** Admin mở hồ sơ người học, khóa hoặc mở khóa tài khoản và gửi email đặt lại mật khẩu. */
 @Service
 @RequiredArgsConstructor
 public class AdminUserService {
@@ -79,6 +79,7 @@ public class AdminUserService {
 	private final LeaderboardSnapshotService leaderboardSnapshots;
 	private final ObjectMapper objectMapper;
 
+	/** Tìm tài khoản người học theo bộ lọc, sắp xếp và phân trang. */
 	@Transactional(readOnly = true)
 	public ListResponse list(String q, String status, String activity, String sort, int page, int size) {
 		if (page < 0 || size < 1 || size > MAX_PAGE_SIZE) {
@@ -106,6 +107,7 @@ public class AdminUserService {
 						sum.getBanned()));
 	}
 
+	/** Ghép hồ sơ, trạng thái tài khoản, hoạt động học và số dư của một user. */
 	@Transactional(readOnly = true)
 	public Detail detail(Long id) {
 		AdminUserRepository.Row r = repository.row(id, yesterdayStart()).orElseThrow(() -> notFound(id));
@@ -154,7 +156,7 @@ public class AdminUserService {
 				timeline(row, ban, perDay, today, coins, scans, badges, repository.recentQuizzes(id)));
 	}
 
-	/** Locks the account: no new tokens (AuthenticationService), refresh tokens revoked; learning data kept. */
+	/** Khóa tài khoản và thu hồi refresh token. AuthenticationService sẽ từ chối cấp token mới. Dữ liệu học vẫn được giữ. */
 	@Transactional
 	public Detail ban(Long id, String rawReason) {
 		String reason = AuditReason.check(rawReason, true, AuditReason.BAN, null);
@@ -169,13 +171,13 @@ public class AdminUserService {
 		userRepository.save(user);
 		auditService.record(AuditAction.LEARNER_BANNED, target(user),
 				List.of(AuditDiff.change(objectMapper, "accountStatus", before, "BANNED")), reason, null, null);
-		// ponytail: an access token already issued lives out its TTL (15 min); add a per-request ban check if
-		// that window matters.
+		// Access token đã cấp vẫn sống đến hết TTL. Có thể kiểm tra ban trên mỗi request nếu cần chặn sớm hơn.
 		refreshTokenService.revokeAllTokens(user.getEmail());
 		leaderboardSnapshots.eligibilityChanged();
 		return detail(id);
 	}
 
+	/** Mở khóa tài khoản đã bị khóa và cập nhật điều kiện tham gia bảng xếp hạng. */
 	@Transactional
 	public Detail unban(Long id, String rawReason) {
 		String reason = AuditReason.check(rawReason, false, AuditReason.BAN, null);
@@ -193,7 +195,7 @@ public class AdminUserService {
 		return detail(id);
 	}
 
-	/** The app's forgot-password email (a code), so the learner sets the new password; 400 before email verify. */
+	/** Gửi mã đặt lại mật khẩu để người học tự đặt mật khẩu mới. Trả 400 nếu email chưa xác minh. */
 	@Transactional
 	public void sendPasswordReset(Long id) {
 		User user = learnerForUpdate(id);
@@ -204,7 +206,7 @@ public class AdminUserService {
 	private User learnerForUpdate(Long id) {
 		User user = userRepository.findByIdForUpdate(id).orElseThrow(() -> notFound(id));
 		if (user.getAuthorities().stream().anyMatch(a -> AuthoritiesConstants.ADMIN.equals(a.getName()))) {
-			throw notFound(id); // admins are not learners: never listed, shown or locked here
+			throw notFound(id); // Chỉ quản lý tài khoản người học ở màn này. Tài khoản admin nằm ngoài danh sách, chi tiết và thao tác khóa.
 		}
 		return user;
 	}
@@ -216,7 +218,7 @@ public class AdminUserService {
 				r.getExp());
 	}
 
-	/** At most 10 recent events, newest first, from what the profile already loaded. */
+	/** Lấy tối đa 10 sự kiện gần nhất từ dữ liệu hồ sơ đã tải. */
 	private static List<Event> timeline(Row row, Ban ban, Map<LocalDate, Long> perDay, LocalDate today,
 			List<Coin> coins, List<Scan> scans, List<Badge> badges, List<AdminUserRepository.QuizRow> quizzes) {
 		List<Event> out = new ArrayList<>();
@@ -257,7 +259,7 @@ public class AdminUserService {
 		};
 	}
 
-	/** "ALL" or blank = no filter; anything else must name a value of {@code type}. */
+	/** ALL hoặc rỗng là lấy mọi trạng thái. Giá trị khác phải thuộc kiểu bộ lọc. */
 	private static <E extends Enum<E>> String filter(String value, Class<E> type) {
 		if (value == null || value.isBlank() || "ALL".equals(value)) {
 			return null;

@@ -36,9 +36,9 @@ public class LookupResultDTO {
     private List<RelationLookupDTO> relations;
 
     private Instant createdAt;
-    /** Set when an admin soft-deleted the word; only reachable by id then (saved words, Admin). */
+    /** Có giá trị khi mục từ đã xóa mềm. Khi đó vẫn đọc được bằng ID nếu luồng gọi cần hiển thị lại. */
     private Instant deletedAt;
-    /** Admin editor's optimistic lock (PUT /api/admin/words/{id}). */
+    /** Version để admin gửi lại khi ghi và phát hiện chỉnh sửa đồng thời. */
     private long version;
 }
 

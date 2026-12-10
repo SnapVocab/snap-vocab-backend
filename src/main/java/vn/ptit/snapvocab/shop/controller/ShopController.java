@@ -29,7 +29,7 @@ import vn.ptit.snapvocab.shop.service.InventoryService;
 import vn.ptit.snapvocab.shop.service.ShopService;
 import vn.ptit.snapvocab.shop.service.WalletService;
 
-/** Learner Shop API (shop.md §10.1). The owner is always the JWT subject; no endpoint accepts a userId. */
+/** API cửa hàng dành cho người học. Xác định user qua JWT của request. */
 @RestController
 @RequestMapping("/api")
 @RequiredArgsConstructor
@@ -43,13 +43,14 @@ public class ShopController {
 	private final WalletService walletService;
 
 	@GetMapping("/shop/items")
-	@Operation(summary = "Items on sale with the caller's ownership and purchase eligibility")
+	@Operation(summary = "Danh sách vật phẩm đang bán, kèm số lượng đang sở hữu và khả năng mua")
 	public ResponseEntity<List<ShopItemDTO>> catalog(@RequestParam(required = false) String type) {
 		return ResponseEntity.ok(shopService.getCatalog(currentUserId(), type));
 	}
 
+	/** Nhận giá app vừa hiển thị và khóa cho lần mua. Service dùng giá hiện tại để quyết định có thể trừ tiền. */
 	@PostMapping("/shop/items/{itemId}/purchase")
-	@Operation(summary = "Buy one unit with coin; replay-safe via Idempotency-Key")
+	@Operation(summary = "Mua một vật phẩm bằng coin. Idempotency-Key giúp tránh trừ coin lần hai")
 	public ResponseEntity<PurchaseResultDTO> purchase(@PathVariable Long itemId,
 			@RequestBody(required = false) PurchaseRequest request,
 			@RequestHeader(value = IDEMPOTENCY_KEY, required = false) String idempotencyKey) {
@@ -58,13 +59,13 @@ public class ShopController {
 	}
 
 	@GetMapping("/me/items")
-	@Operation(summary = "Inventory: owned items, equipped state, active booster and server time")
+	@Operation(summary = "Kho vật phẩm, trạng thái trang bị, booster đang chạy và giờ máy chủ")
 	public ResponseEntity<InventoryDTO> inventory() {
 		return ResponseEntity.ok(inventoryService.getInventory(currentUserId()));
 	}
 
 	@PutMapping("/me/equipment/{slot}")
-	@Operation(summary = "Equip an AVATAR_FRAME or CARD_FRAME; replaces the item currently in the slot")
+	@Operation(summary = "Trang bị khung avatar hoặc khung thẻ, thay vật phẩm đang ở vị trí đó")
 	public ResponseEntity<EquipmentDTO> equip(@PathVariable String slot,
 			@RequestBody(required = false) EquipRequest request) {
 		Long itemId = request == null ? null : request.itemId();
@@ -72,20 +73,21 @@ public class ShopController {
 	}
 
 	@DeleteMapping("/me/equipment/{slot}")
-	@Operation(summary = "Unequip a slot (back to default)")
+	@Operation(summary = "Gỡ vật phẩm đang trang bị để về giao diện mặc định")
 	public ResponseEntity<EquipmentDTO> unequip(@PathVariable String slot) {
 		return ResponseEntity.ok(inventoryService.unequip(currentUserId(), slot));
 	}
 
+	/** Yêu cầu sử dụng một booster trong kho. Dùng cùng khóa khi gửi lại chính lượt kích hoạt đó. */
 	@PostMapping("/me/items/{itemId}/activate")
-	@Operation(summary = "Activate one XP Booster; replay-safe via Idempotency-Key")
+	@Operation(summary = "Kích hoạt một XP Booster. Idempotency-Key giúp tránh dùng thêm lượt khi gửi lại")
 	public ResponseEntity<ActivationResultDTO> activate(@PathVariable Long itemId,
 			@RequestHeader(value = IDEMPOTENCY_KEY, required = false) String idempotencyKey) {
 		return ResponseEntity.ok(inventoryService.activate(currentUserId(), itemId, idempotencyKey));
 	}
 
 	@GetMapping("/me/wallet")
-	@Operation(summary = "Coin balance and ledger history, newest first")
+	@Operation(summary = "Số dư coin và lịch sử giao dịch, mới nhất trước")
 	public ResponseEntity<WalletDTO> wallet(@RequestParam(required = false) Long cursor,
 			@RequestParam(defaultValue = "20") int size) {
 		return ResponseEntity.ok(walletService.getWallet(currentUserId(), cursor, size));

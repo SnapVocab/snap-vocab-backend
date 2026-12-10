@@ -41,15 +41,15 @@ public class WebAuthnCredential extends BaseTimeEntity {
 	@JoinColumn(name = "user_id", nullable = false)
 	private User user;
 
-	/** Base64URL-encoded credential ID (without padding). */
+	/** ID credential mã hóa Base64URL không có phần đệm. */
 	@Column(name = "credential_id", length = 512, nullable = false, unique = true)
 	private String credentialId;
 
-	/** Base64URL-encoded WebAuthn user handle bound to this credential. */
+	/** User handle của WebAuthn mã hóa Base64URL, dùng để đối chiếu chủ credential. */
 	@Column(name = "user_handle", length = 128, nullable = false)
 	private String userHandle;
 
-	/** CBOR-serialized COSEKey public key extracted from the attestation object. */
+	/** Public key COSE ở dạng CBOR lấy từ phản hồi đăng ký passkey. */
 	@Column(name = "public_key_cose", nullable = false, length = 2048)
 	private byte[] publicKeyCose;
 
@@ -60,7 +60,7 @@ public class WebAuthnCredential extends BaseTimeEntity {
 	@Builder.Default
 	private long signCount = 0L;
 
-	/** Comma-separated authenticator transports (e.g. "internal,hybrid"). */
+	/** Các kiểu kết nối authenticator phân tách bằng dấu phẩy, ví dụ internal,hybrid. */
 	@Column(name = "transports", length = 255)
 	private String transports;
 

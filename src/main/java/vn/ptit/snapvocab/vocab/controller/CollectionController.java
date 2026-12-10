@@ -25,6 +25,7 @@ import vn.ptit.snapvocab.vocab.service.CollectionService;
 import vn.ptit.snapvocab.vocab.service.TopicService;
 import vn.ptit.snapvocab.user.service.UserService;
 
+/** Điểm vào đọc, tạo và quản lý bộ từ và các topic trong bộ. */
 @RestController
 @RequestMapping("/api/collections")
 @RequiredArgsConstructor
@@ -34,6 +35,7 @@ public class CollectionController {
 	private final TopicService topicService;
 	private final UserService userService;
 
+	/** Nếu có type thì chọn nhánh bộ từ hệ thống hoặc bộ riêng. Không có type thì trả danh sách có thể đọc. */
 	@GetMapping
 	public ResponseEntity<List<CollectionDTO>> getCollections(
 			@RequestParam(required = false) CollectionType type) {
@@ -47,28 +49,33 @@ public class CollectionController {
 		return ResponseEntity.ok(this.collectionService.getAllCollections(currentUserId));
 	}
 
+	/** Lấy danh sách bộ từ hệ thống ở route công khai. */
 	@GetMapping("/system")
 	public ResponseEntity<List<CollectionDTO>> getSystemCollections() {
 		return ResponseEntity.ok(this.collectionService.getSystemCollections());
 	}
 
+	/** Trả danh sách bộ từ hệ thống cho client mở khám phá. */
 	@GetMapping("/public")
 	public ResponseEntity<List<CollectionDTO>> getPublicCollections() {
 		return ResponseEntity.ok(this.collectionService.getSystemCollections());
 	}
 
+	/** Lấy riêng bộ từ do người đang đăng nhập sở hữu. */
 	@GetMapping("/my")
 	public ResponseEntity<List<CollectionDTO>> getMyCollections() {
 		Long currentUserId = userService.getCurrentUserId().orElse(null);
 		return ResponseEntity.ok(this.collectionService.getMyCollections(currentUserId));
 	}
 
+	/** Đọc một bộ từ theo ID và để service kiểm tra quyền truy cập. */
 	@GetMapping("/{collectionId:[0-9]+}")
 	public ResponseEntity<CollectionDTO> getCollectionById(@PathVariable Long collectionId) {
 		Long currentUserId = userService.getCurrentUserId().orElse(null);
 		return ResponseEntity.ok(this.collectionService.getCollectionById(collectionId, currentUserId));
 	}
 
+	/** Tạo bộ từ cho người gọi hoặc tạo bộ hệ thống nếu có quyền admin. */
 	@PostMapping
 	public ResponseEntity<CollectionDTO> createCollection(
 			@Valid @RequestBody CreateCollectionDTO createCollectionDTO) {
@@ -77,6 +84,7 @@ public class CollectionController {
 				this.collectionService.createCollection(createCollectionDTO, currentUserId));
 	}
 
+	/** Gửi tên và mô tả dịch mới tới service theo ID của bộ từ. */
 	@PutMapping("/{collectionId:[0-9]+}")
 	public ResponseEntity<CollectionDTO> updateCollection(
 			@PathVariable Long collectionId,
@@ -86,6 +94,7 @@ public class CollectionController {
 				this.collectionService.updateCollection(collectionId, updateCollectionDTO, currentUserId));
 	}
 
+	/** Yêu cầu xóa bộ từ. Service kiểm tra quyền, khóa và dữ liệu học cần bảo vệ. */
 	@DeleteMapping("/{collectionId:[0-9]+}")
 	public ResponseEntity<Void> deleteCollection(@PathVariable Long collectionId) {
 		Long currentUserId = userService.getCurrentUserId().orElse(null);
@@ -93,6 +102,7 @@ public class CollectionController {
 		return ResponseEntity.noContent().build();
 	}
 
+	/** Phân trang topic trong bộ từ theo cha được chọn. */
 	@GetMapping("/{collectionId:[0-9]+}/topics")
 	public ResponseEntity<PaginationObject<List<TopicDTO>>> getTopicsFromCollection(@PathVariable Long collectionId,
 			@RequestParam(required = false) Long parentId, Pageable pageable) {
@@ -100,6 +110,7 @@ public class CollectionController {
 				this.topicService.getTopicsByCollection(collectionId, parentId, pageable));
 	}
 
+	/** Thêm topic vào bộ từ đang mở. */
 	@PostMapping("/{collectionId:[0-9]+}/topics")
 	public ResponseEntity<TopicDTO> createCollectionTopic(
 			@PathVariable Long collectionId,

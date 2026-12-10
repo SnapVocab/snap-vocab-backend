@@ -65,8 +65,8 @@ public class Topic extends BaseTimeEntity {
 	private Template activeTemplate;
 
 	/**
-	 * Admin soft delete of a SYSTEM topic (OQ-CNT-01, PO 2026-11-26): gone from the catalog, new cards, Quiz and AI
-	 * stories; cards learners already study keep their review schedule. Kept until an admin restores or purges it.
+	 * Thời điểm admin ẩn topic hệ thống khỏi danh mục, tạo thẻ mới, quiz và truyện.
+	 * Giữ lịch ôn của người đã học thẻ. Admin có thể khôi phục hoặc xóa hẳn khi đủ điều kiện.
 	 */
 	@Column(name = "hidden_at")
 	private java.time.Instant hiddenAt;

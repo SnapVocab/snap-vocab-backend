@@ -30,6 +30,7 @@ import vn.ptit.snapvocab.vocab.domain.enumeration.SemanticRole;
 import vn.ptit.snapvocab.vocab.repository.TopicItemAttributeValueRepository;
 import vn.ptit.snapvocab.common.exception.ResourceNotFoundException;
 
+/** Tra từ điển tiếng Anh, gợi ý theo tiền tố và quản lý danh sách Từ của tôi. */
 @Service
 @Transactional
 @RequiredArgsConstructor
@@ -42,14 +43,18 @@ public class WordService {
 	private final UserService userService;
 	private final TopicItemAttributeValueRepository topicItemAttributeValueRepository;
 
+	/** Tra mục từ theo chữ tiếng Anh rồi gắn trạng thái đã lưu của người đang đăng nhập. */
 	public LookupResultDTO getWordByEnglish(String englishWord) {
+		// Tra mục từ tiếng Anh đang khả dụng rồi bổ sung inMyVocabulary theo danh sách đã lưu của user.
 		log.info("Fetching word by english text: {}", englishWord);
 		Word word = wordRepository.findByWordAndLangCodeEn(englishWord)
 				.orElseThrow(() -> new ResourceNotFoundException("Word not found: " + englishWord));
 		return convertToLookupResult(word);
 	}
 
+	/** Tra nhiều mục từ theo lô. Các từ không tìm thấy không xuất hiện trong kết quả. */
 	public List<LookupResultDTO> getWordsByEnglish(BatchLookupRequest batchLookupRequest) {
+		// Tra cả nhóm từ và tập ID đã lưu theo lô để dùng cho màn hình kết quả scan.
 		List<Word> words = wordRepository.findWordsByLangCodeEn(batchLookupRequest.words());
 		if (words.isEmpty()) {
 			return List.of();
@@ -72,6 +77,7 @@ public class WordService {
 		return result;
 	}
 
+	/** Tìm các mục từ bắt đầu bằng chuỗi user đang gõ và trả kết quả theo trang. */
 	public PaginationObject<List<WordSuggestDTO>> getSuggestions(@Valid String q, Pageable pageable) {
 		Page<WordSuggestDTO> wordSuggestDTOPage = wordRepository.findWordSuggestByLangCodeEn(q,
 				pageable);
@@ -87,21 +93,24 @@ public class WordService {
 		return paginationObject;
 	}
 
+	/** Đọc mục từ theo ID và bổ sung trạng thái lưu của user. */
 	public LookupResultDTO getWordById(Long id) {
 		return wordRepository.findWordById(id)
 				.map(this::convertToLookupResult)
 				.orElseThrow(() -> new ResourceNotFoundException("Word not found: " + id));
 	}
 
+	/** Lưu một mục từ còn khả dụng vào danh sách cá nhân. */
 	public void addMyWord(Long wordId) {
 		Long userId = currentUserId();
-		// A soft-deleted word is not offered anymore; one already saved stays in the list (getMyWords).
+		// Chỉ cho lưu mục từ còn khả dụng. Danh sách Từ của tôi vẫn hiển thị từ đã lưu trước khi admin xóa mềm.
 		if (wordRepository.findById(wordId).filter(word -> word.getDeletedAt() == null).isEmpty()) {
 			throw new ResourceNotFoundException("Word not found: " + wordId);
 		}
 		userWordRepository.addWord(userId, wordId);
 	}
 
+	/** Xóa liên kết giữa user hiện tại và mục từ đã lưu. */
 	public void removeMyWord(Long wordId) {
 		userWordRepository.removeWord(currentUserId(), wordId);
 	}
@@ -109,8 +118,7 @@ public class WordService {
 	static final String MEANING_LANG = "vi";
 
 	/**
-	 * "Từ của tôi", newest first. Each word carries its meaning and the learner's topics that already hold it, in three
-	 * batched queries per page.
+	 * Lấy Từ của tôi theo thứ tự mới lưu trước. Mỗi trang ghép nghĩa tiếng Việt và các topic đã chứa từ bằng truy vấn theo lô.
 	 */
 	@Transactional(readOnly = true)
 	public PaginationObject<List<MyWordDTO>> getMyWords(Pageable pageable) {
@@ -133,7 +141,7 @@ public class WordService {
 		return result;
 	}
 
-	/** First translation, else first definition, in {@link #MEANING_LANG}. */
+	/** Lấy bản dịch tiếng Việt đầu tiên có nội dung. Nếu thiếu, lấy định nghĩa tiếng Việt. */
 	private Map<Long, String> meanings(List<Long> wordIds) {
 		Map<Long, String> meanings = new HashMap<>();
 		if (wordIds.isEmpty()) {

@@ -14,8 +14,8 @@ import vn.ptit.snapvocab.shop.domain.enumeration.ShopItemType;
 import vn.ptit.snapvocab.shop.repository.ShopItemRepository;
 
 /**
- * design.md §7, same rule as the admin's priceHint: ×1.5 band, at least 3 items on sale to compare. Never blocks a
- * save; past it the admin must give a reason (admin_audit_log_backend.md §4.5.1).
+ * So giá với khoảng tham chiếu hệ số 1,5 khi có ít nhất ba món cùng loại đang bán.
+ * Nếu vượt ngưỡng, admin cần nhập lý do để lưu.
  */
 @Component
 @RequiredArgsConstructor
@@ -29,7 +29,7 @@ class PriceGuardrail {
 
 	private final ShopItemRepository repository;
 
-	/** Message when the price is far outside what {@code type} sells for right now; empty otherwise. */
+	/** Trả thông báo nếu giá lệch nhiều so với các vật phẩm cùng loại đang bán. */
 	Optional<String> check(Long selfId, ShopItemType type, Boolean purchasable, Long price) {
 		if (!Boolean.TRUE.equals(purchasable) || price == null) {
 			return Optional.empty();

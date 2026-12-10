@@ -102,6 +102,7 @@ import vn.ptit.snapvocab.vocab.repository.TopicItemAttributeValueRepository;
 import vn.ptit.snapvocab.vocab.repository.TopicItemRepository;
 import vn.ptit.snapvocab.vocab.repository.TopicRepository;
 
+/** Quản lý topic, schema và template đang dùng, cùng dữ liệu thẻ được lưu theo từng attribute. */
 @Service
 @RequiredArgsConstructor
 @Transactional(readOnly = true)
@@ -136,28 +137,17 @@ public class TopicService {
 			"descriptionTranslation");
 
 	/**
-	 * Retrieves paginated vocabulary items for a given topic with EAV attributes aggregated into a
-	 * clean, client-friendly structure, including the topic schema definition.
-	 * <p>
-	 * Query Strategy:
-	 * <ol>
-	 * <li>Fetch paginated {@code topicItemIds} for the given topic ID.</li>
-	 * <li>Batch fetch attribute rows for those IDs (avoiding N+1 queries).</li>
-	 * <li>Aggregate rows into dynamic item properties and extract schema metadata
-	 * with English labels.</li>
-	 * </ol>
-	 *
-	 * @param topicId  The topic ID to fetch items for.
-	 * @param pageable Pagination parameters (page, size, sort).
-	 * @return A {@link PaginationObject} containing the aggregated items, pagination meta, and schema
-	 * metadata.
+	 * Lấy một trang thẻ và dựng lại các nhóm EAV cho app. Lấy trang ID trước rồi đọc toàn bộ dòng giá trị theo lô để tránh mỗi thẻ một query.
+	 * @param topicId topic cần đọc.
+	 * @param pageable trang, kích thước và thứ tự sắp xếp.
+	 * @return danh sách thẻ và thông tin phân trang.
 	 */
 	@Cacheable(cacheNames = "topic-items", key = "#topicId + ':page:' + #pageable.pageNumber + ':size:' + #pageable.pageSize")
 	public PaginationObject<List<TopicItemData>> getTopicItems(Long topicId, Pageable pageable) {
 		this.validateTopicAccess(topicId);
 		log.info("Fetching topic items for topic ID: {}", topicId);
 
-		// Step 1: Query paginated IDs for the target topic
+		// Lấy trang ID trước để phép phân trang tính theo thẻ thay vì theo số dòng giá trị.
 		Page<Long> topicItemIds = this.topicItemRepository.findIdsByTopicId(topicId, pageable);
 		log.info("Found {} topic items for topic ID: {}", topicItemIds.getContent().size(), topicId);
 
@@ -174,6 +164,7 @@ public class TopicService {
 				.build();
 	}
 
+	/** Đọc một thẻ thuộc topic và ghép lại các nhóm dữ liệu từ các dòng attribute. */
 	public TopicItemData getTopicItem(Long topicId, Long itemId) {
 		validateTopicAccess(topicId);
 
@@ -191,10 +182,10 @@ public class TopicService {
 			return new ArrayList<>();
 		}
 
-		// Step 2: Batch fetch EAV attribute rows for the item IDs
+		// Đọc các dòng giá trị EAV theo lô cho danh sách item đã lấy.
 		List<TopicItemAttributeRow> rows = this.topicItemRepository.findAttributeRows(topicItemIds);
 
-		// Step 3: Aggregate item data values by single vs multiple groups
+		// Gom giá trị theo item. Nhóm đơn thành object, nhóm lặp thành các object theo từng instance.
 		Map<Long, Instant> createdAtByItem = new LinkedHashMap<>();
 		Map<Long, Map<String, Object>> singleGroupsByItem = new LinkedHashMap<>();
 		Map<Long, Map<String, Map<Long, Map<String, Object>>>> multiGroupsByItem = new LinkedHashMap<>();
@@ -209,7 +200,7 @@ public class TopicService {
 			String value = row.getValue();
 
 			if (!multiple) {
-				// Single group: flatten directly into a Map<attribute, value>
+				// Nhóm đơn là một object chứa tên trường và giá trị.
 				Map<String, Object> itemGroups = singleGroupsByItem.computeIfAbsent(itemId,
 						k -> new LinkedHashMap<>());
 				@SuppressWarnings("unchecked")
@@ -220,7 +211,7 @@ public class TopicService {
 					groupAttrs.put(attrName, value);
 				}
 			} else {
-				// Multiple group: collect instances by instanceId preserving position order
+				// Nhóm lặp được gom theo ID của mỗi instance và giữ thứ tự vị trí.
 				Map<String, Map<Long, Map<String, Object>>> itemMultiGroups = multiGroupsByItem.computeIfAbsent(
 						itemId,
 						k -> new LinkedHashMap<>());
@@ -237,7 +228,7 @@ public class TopicService {
 			}
 		}
 
-		// Step 4: Assemble TopicItemData list in original ID order
+		// Dựng lại TopicItemData theo thứ tự ID ban đầu để giữ thứ tự của trang hoặc hàng đợi.
 		List<TopicItemData> items = new ArrayList<>();
 		for (Long itemId : topicItemIds) {
 			Map<String, Object> groupMap = singleGroupsByItem.getOrDefault(itemId, new LinkedHashMap<>());
@@ -259,15 +250,13 @@ public class TopicService {
 		return items;
 	}
 
-	/** Builds item DTOs for another application module while preserving requested order. */
+	/** Dựng DTO cho module gọi theo đúng thứ tự ID được yêu cầu. */
 	public List<TopicItemData> getTopicItemsByIds(List<Long> topicItemIds) {
 		return buildTopicItemDataList(topicItemIds);
 	}
 
 	/**
-	 * Builds structured schema metadata from attribute rows. Returns a {@link TopicSchemaDTO}
-	 * containing a list of groups, where each group has a list of attributes. Preserves group and
-	 * attribute position ordering.
+	 * Dựng danh sách nhóm và attribute từ các dòng đã đọc, giữ thứ tự của cấu hình schema.
 	 */
 	private TopicSchemaDTO buildSchema(List<TopicItemAttributeRow> rows, Long topicId) {
 		Map<String, SchemaAttributeGroupDTO> groupMap = new LinkedHashMap<>();
@@ -322,12 +311,11 @@ public class TopicService {
 	}
 
 	/**
-	 * Retrieves the full schema definition for a topic directly from the database, containing a list
-	 * of groups and their respective lists of attributes.
+	 * Tải định nghĩa nhóm và trường của schema theo topic trực tiếp từ DB.
 	 */
 	@Cacheable(cacheNames = "topic-schema", key = "#topicId")
 	public TopicSchemaDTO getTopicSchema(Long topicId) {
-		readableTopic(topicId); // not ensureVisible: reviews of a hidden topic's cards still draw with this schema
+		readableTopic(topicId); // Thẻ của topic đã ẩn vẫn cần schema khi user ôn theo lịch đã có.
 		log.info("Fetching topic schema for topic ID: {}", topicId);
 		Topic topic = this.topicRepository.findById(topicId)
 				.orElse(null);
@@ -348,6 +336,7 @@ public class TopicService {
 		return dto;
 	}
 
+	/** Lấy một trang topic theo bộ từ và topic cha, đồng thời kiểm tra quyền đọc. */
 	@Cacheable(cacheNames = "topic-tree", key = "#collectionId + ':parent:' + (#parentId != null ? #parentId : 'root') + ':page:' + #pageable.pageNumber + ':size:' + #pageable.pageSize")
 	public PaginationObject<List<TopicDTO>> getTopicsByCollection(Long collectionId, Long parentId,
 			Pageable pageable) {
@@ -374,9 +363,11 @@ public class TopicService {
 				.build();
 	}
 
+	/** Kiểm tra quyền thêm topic và gắn schema, template để dùng cho các thẻ mới. */
 	@Transactional
 	@Caching(evict = {@CacheEvict(cacheNames = "topic-tree", allEntries = true)})
 	public TopicDTO createCollectionTopic(Long collectionId, CreateTopicDTO createTopicDTO) {
+		// Kiểm tra quyền thêm topic trước, rồi chọn schema và template để gắn vào topic mới.
 		Collection collection = collectionRepository.findById(collectionId)
 				.orElseThrow(
 						() -> new ResourceNotFoundException("Collection not found with id: " + collectionId));
@@ -428,7 +419,7 @@ public class TopicService {
 					});
 		}
 
-		// Resolve active template (from DTO if requested, or schema default)
+		// Ưu tiên template client chọn. Nếu thiếu, lấy template mặc định hoặc template đầu tiên của schema.
 		Template activeTemplate = null;
 		if (createTopicDTO.getActiveTemplateId() != null) {
 			activeTemplate = this.templateRepository.findById(createTopicDTO.getActiveTemplateId())
@@ -466,8 +457,8 @@ public class TopicService {
 	}
 
 	/**
-	 * Admin audit row for system content or an admin editing a learner's topic; a learner on their own collection is
-	 * not audited (admin_audit_log_backend.md §4.4.4).
+	 * Ghi audit khi sửa nội dung hệ thống hoặc khi admin sửa topic của người học.
+	 * Người học sửa topic của mình không tạo bản ghi audit admin.
 	 */
 	private void auditTopic(AuditAction action, Topic topic, Supplier<List<AuditChange>> diff) {
 		if (topic.getCollection() == null || !CollectionService.auditable(topic.getCollection())) {
@@ -481,7 +472,7 @@ public class TopicService {
 				auditParents(topic)), changes, null, null, null);
 	}
 
-	/** Collection id, then the root topic id for a subtopic (admin_audit_log_backend.md §4.4.4). */
+	/** Lưu ID bộ từ làm cha trong audit. Với topic con, kèm ID topic gốc để truy theo cây topic. */
 	private static List<Long> auditParents(Topic topic) {
 		List<Long> parents = new ArrayList<>(List.of(topic.getCollection().getId()));
 		if (topic.getParent() != null) {
@@ -503,6 +494,7 @@ public class TopicService {
 		return schema == null ? null : schema.getName();
 	}
 
+	/** Kiểm tra quyền đọc topic để các module học và quiz dùng chung. */
 	public void validateTopicAccess(Long topicId) {
 		ensureVisible(readableTopic(topicId));
 	}
@@ -515,9 +507,8 @@ public class TopicService {
 	}
 
 	/**
-	 * A hidden topic (OQ-CNT-01) is not found for learners: no browsing, new Quiz or AI story. Their cards from it are
-	 * served by the study queue (getTopicItemsByIds) and drawn with the topic schema, neither of which comes through
-	 * here. Admins still reach it.
+	 * Người học không mở topic đã ẩn để duyệt hay tạo quiz và truyện mới.
+	 * Hàng đợi học và API schema vẫn phục vụ thẻ đang ôn. Admin vẫn truy cập để quản trị.
 	 */
 	public void ensureVisible(Long topicId) {
 		topicRepository.findById(topicId).ifPresent(this::ensureVisible);
@@ -549,7 +540,7 @@ public class TopicService {
 		}
 	}
 
-	/** The current user when {@code topic} is in their own USER collection, else null (admin or system edits). */
+	/** Trả ID người học nếu topic thuộc bộ cá nhân của họ. Trường hợp admin hoặc bộ hệ thống trả null. */
 	private static Long ownUserCollectionLearner(Topic topic) {
 		Collection collection = topic.getCollection();
 		if (collection == null || collection.getType() != CollectionType.USER || collection.getOwner() == null) {
@@ -559,6 +550,7 @@ public class TopicService {
 		return SecurityUtils.getCurrentUserId().filter(ownerId::equals).orElse(null);
 	}
 
+	/** Áp dụng quy tắc sở hữu của collection trước khi cho sửa topic. */
 	public void validateTopicWriteAccess(Topic topic) {
 		Collection collection = topic.getCollection();
 		if (collection == null) {
@@ -587,6 +579,7 @@ public class TopicService {
 		}
 	}
 
+	/** Tạo schema mới cho topic sau khi kiểm tra quyền và dữ liệu cấu hình. */
 	@Transactional
 	@CacheEvict(cacheNames = "topic-schema", key = "#topicId")
 	public TopicSchemaDTO createTopicSchema(Long topicId,
@@ -629,6 +622,7 @@ public class TopicService {
 		return getTopicSchema(topicId);
 	}
 
+	/** Chọn schema khác cho topic và cập nhật template tương ứng nếu đủ điều kiện. */
 	@Transactional
 	@CacheEvict(cacheNames = "topic-schema", key = "#topicId")
 	public TopicSchemaDTO assignSchemaToTopic(Long topicId, Long schemaId) {
@@ -652,6 +646,7 @@ public class TopicService {
 		return getTopicSchema(topicId);
 	}
 
+	/** Tạo bản sao schema để tùy biến và chuyển dữ liệu thẻ sang các attribute tương ứng. */
 	@Transactional
 	@CacheEvict(cacheNames = "topic-schema", key = "#topicId")
 	public TopicSchemaDTO forkTopicSchema(Long topicId) {
@@ -674,7 +669,7 @@ public class TopicService {
 			return getTopicSchema(topicId);
 		}
 
-		// 1. Create a cloned Schema
+		// 1. Tạo bản ghi schema cá nhân từ schema nguồn.
 		User topicOwner = topic.getCollection() != null ? topic.getCollection().getOwner() : null;
 		Schema forkedSchema = Schema.builder()
 				.name(topic.getName() + " Schema (Custom)")
@@ -686,7 +681,7 @@ public class TopicService {
 				.templates(new ArrayList<>())
 				.build();
 
-		// 2. Clone Groups and Attributes
+		// 2. Sao chép nhóm và trường để có attribute riêng.
 		List<SchemaAttributeGroup> oldGroups = this.schemaAttributeGroupRepository.findBySchemaIdWithAttributes(
 				originalSchema.getId());
 		Map<Long, SchemaAttributeGroup> oldGroupToNewGroup = new HashMap<>();
@@ -721,7 +716,7 @@ public class TopicService {
 			oldGroupToNewGroup.put(oldGroup.getId(), newGroup);
 		}
 
-		// 3. Clone Templates of the original Schema
+		// 3. Sao chép template, chuyển liên kết field sang attribute mới.
 		List<Template> oldTemplates = this.templateRepository.findBySchemaId(originalSchema.getId());
 		Template clonedActiveTemplate = null;
 		for (Template oldTemplate : oldTemplates) {
@@ -781,7 +776,7 @@ public class TopicService {
 
 		Schema savedForkedSchema = this.schemaRepository.save(forkedSchema);
 
-		// 4. Update Topic active template & schema
+		// 4. Gắn schema và template tương ứng cho topic.
 		if (clonedActiveTemplate != null) {
 			topic.setActiveTemplate(clonedActiveTemplate);
 		}
@@ -791,7 +786,7 @@ public class TopicService {
 		auditTopic(AuditAction.TOPIC_SCHEMA_CHANGED, topic,
 				() -> List.of(AuditDiff.change(objectMapper, "schema", originalSchema.getName(), savedForkedSchema.getName())));
 
-		// 5. Remap TopicItem EAV values for this topic
+		// 5. Chuyển các giá trị EAV của riêng topic này sang attribute mới.
 		List<TopicItem> items = this.topicItemRepository.findByTopicIdWithEav(topicId);
 		for (TopicItem item : items) {
 			if (item.getGroupInstances() != null) {
@@ -817,6 +812,7 @@ public class TopicService {
 		return getTopicSchema(topicId);
 	}
 
+	/** Kiểm tra template thuộc schema của topic rồi đổi template đang dùng. */
 	@Transactional
 	@Caching(evict = {@CacheEvict(cacheNames = "topic-tree", allEntries = true)})
 	public TopicDTO setActiveTemplate(Long topicId, Long templateId) {
@@ -850,13 +846,14 @@ public class TopicService {
 		return this.topicMapper.toDto(saved);
 	}
 
+	/** Điểm vào cũ chưa triển khai. Tạo template qua SchemaService. */
 	public TemplateDTO createTopicTemplate() {
 		return null;
 	}
 
 	/**
-	 * READ_COMMITTED like the other Daily Mission producers: the topic is read before the users lock is taken, and
-	 * under REPEATABLE READ that early snapshot would hide a mission set committed while this call waited for the lock.
+	 * Dùng READ_COMMITTED để sau khi lấy khóa user, truy vấn nhiệm vụ có thể thấy bộ vừa được transaction khác commit.
+	 * Topic đã được đọc trước khóa nên REPEATABLE READ có thể dùng snapshot cũ.
 	 */
 	@Transactional(isolation = Isolation.READ_COMMITTED)
 	@CacheEvict(cacheNames = "topic-items", allEntries = true)
@@ -865,18 +862,23 @@ public class TopicService {
 	}
 
 	/**
-	 * {@code scanRequestId}: the scan the word was saved from. It feeds the SCAN_WORD_SAVED mission and the Admin scan
-	 * funnel ({@code source_scan_id}, admin_analytics_backend.md §7); an unknown, foreign or unfinished scan, or a word
-	 * the scan did not detect, still saves the word (daily_mission.md §6.1).
+	 * Thêm một thẻ theo schema của topic và trả dữ liệu vừa lưu.
+	 *
+	 * @param topicId topic nhận thẻ mới.
+	 * @param createTopicItemDTO các nhóm dữ liệu của thẻ, đặt tên theo schema đang dùng.
+	 * @param scanRequestId job scan nguồn nếu có. ID hợp lệ dùng cho thống kê, còn nhiệm vụ scan
+	 * chỉ tính nếu kết quả job có phát hiện từ đã lưu. Thẻ vẫn được lưu khi nguồn scan không hợp lệ.
+	 * @return dữ liệu thẻ và ID tạo trong DB.
 	 */
 	@Transactional(isolation = Isolation.READ_COMMITTED)
 	@CacheEvict(cacheNames = "topic-items", allEntries = true)
 	public TopicItemData addTopicItem(Long topicId, CreateTopicItemDTO createTopicItemDTO, String scanRequestId) {
+		// Schema quy định trường được lưu. Template đang dùng xác định trường nào là từ chính để kiểm tra trùng.
 		Topic topic = this.topicRepository.findById(topicId)
 				.orElseThrow(() -> new ResourceNotFoundException("Topic not found with id: " + topicId));
 
 		validateTopicWriteAccess(topic);
-		// Daily Mission counts only words a learner adds to their own USER collection (daily_mission.md §5.5).
+		// Chỉ tính nhiệm vụ và huy hiệu khi người học tự thêm từ vào bộ cá nhân của mình.
 		Long learnerId = ownUserCollectionLearner(topic);
 		if (learnerId != null) {
 			Economy.lockUser(userRepository, learnerId);
@@ -887,6 +889,7 @@ public class TopicService {
 			throw new BadRequestAlertException("Topic has no assigned schema");
 		}
 
+		// Tải định nghĩa từng nhóm và trường trước khi đọc giá trị client gửi.
 		List<SchemaAttributeGroup> schemaGroups = schemaAttributeGroupRepository.findBySchemaIdWithAttributes(
 				topic.getSchema().getId());
 
@@ -902,6 +905,8 @@ public class TopicService {
 		Map<String, Object> responseGroups = new LinkedHashMap<>();
 
 		// xử lý mapping và validate từng SchemaAttributeGroup
+		// Ví dụ main nhận một object có word và translation, còn examples nhận mảng các object có content.
+		// Định nghĩa của schema quyết định nhóm nào là object và nhóm nào có nhiều bản ghi.
 		for (var groupDef : schemaGroups) {
 			String groupName = groupDef.getName();
 			Object rawGroupData = inputGroups.get(groupName);
@@ -925,7 +930,7 @@ public class TopicService {
 						.values(new ArrayList<>())
 						.build();
 
-				// Validate & add values
+				// Kiểm tra trường bắt buộc và kiểu dữ liệu, rồi thêm các giá trị hợp lệ vào nhóm.
 				Map<String, Object> savedAttrs = buildAndValidateValues(groupInstance,
 						groupDef.getAttributes(), attrData);
 				if (!groupInstance.getValues().isEmpty()) {
@@ -998,11 +1003,11 @@ public class TopicService {
 				badgeService.recordWordCredit(learnerId, wordHash, actionInstant);
 			}
 			if (wordHash != null && sourceScan != null && scanDetected(sourceScan, wordHash)) {
-				// One credit per word per scan: saving it again, or into another topic, does not count twice.
+				// Mỗi từ được tính một lần cho mỗi job scan dù lưu lại hoặc lưu vào topic khác.
 				String sourceKey = "SCAN_SAVE:" + scanRequestId + ":" + HexFormat.of().formatHex(wordHash);
 				missionTracker.apply(learnerId, missionDate, MissionTriggerEvent.SCAN_WORD_SAVED, sourceKey,
 						MissionFacts.NONE, actionInstant);
-				// Saving a scanned word is a learning activity (PO 2026-10-22): streak and KEEP_DAILY_STREAK.
+				// Ghi hoạt động học khi lưu từ nhận diện được để tính streak và nhiệm vụ giữ streak.
 				progressService.record(learnerId, LearningEventType.WORD_SCANNED_AND_SAVED, sourceKey,
 						Map.of("topicItemId", savedItem.getId(), "scanRequestId", scanRequestId), actionInstant);
 			}
@@ -1018,19 +1023,19 @@ public class TopicService {
 				.build();
 	}
 
-	/** Error code of a word saved twice into one topic (buss_mainflow.md BF-07 AF-07.1). */
+	/** Mã lỗi khi từ chính đã có trong cùng topic. */
 	public static final String WORD_ALREADY_IN_TOPIC = "WORD_ALREADY_IN_TOPIC";
 
 	/**
-	 * AF-07.1: one learner does not save the same word twice into one topic. The word is whatever the active template
-	 * binds to TARGET_WORD, compared trimmed and case-insensitively; a template with no such binding cannot tell, so
-	 * it saves as before.
+	 * Kiểm tra trùng trong cùng topic bằng trường template gắn TARGET_WORD. So sau khi bỏ khoảng trắng hai đầu và chuẩn hóa hoa thường.
+	 * Nếu template thiếu binding này thì không xác định được từ chính để kiểm tra.
 	 */
 	void rejectDuplicateWord(Topic topic, TopicItem newItem) {
 		Set<Long> targetAttributeIds = targetWordAttributeIds(topic);
 		if (targetAttributeIds.isEmpty()) {
 			return;
 		}
+		// Nếu template gắn TARGET_WORD với main.word, hai giá trị Apple và apple khớp sau khi chuẩn hóa.
 		Set<String> newWords = newItem.getGroupInstances().stream()
 				.flatMap(group -> group.getValues().stream())
 				.filter(value -> value.getAttribute() != null && targetAttributeIds.contains(value.getAttribute().getId()))
@@ -1043,8 +1048,8 @@ public class TopicService {
 	}
 
 	/**
-	 * AF-07.1 asked before saving, so the app can say "already in this topic" when the word is picked instead of after
-	 * the whole card is filled in. Same rule as {@link #rejectDuplicateWord}: false when the topic cannot tell.
+	 * Cho app kiểm tra từ đã có trước khi user điền nội dung thẻ. Dùng cùng quy tắc với {@link #rejectDuplicateWord}.
+	 * Trả false nếu không có binding nhận diện từ chính.
 	 */
 	public boolean containsWord(Long topicId, String word) {
 		Topic topic = readableTopic(topicId);
@@ -1057,7 +1062,7 @@ public class TopicService {
 		return !normalized.isEmpty() && holdsAnyWord(topic, targetWordAttributeIds(topic), Set.of(normalized));
 	}
 
-	/** The schema attributes the topic's active template binds to TARGET_WORD; empty when it has none. */
+	/** Lấy các attribute mang role TARGET_WORD trong template đang dùng. Trả tập rỗng nếu chưa có binding. */
 	private Set<Long> targetWordAttributeIds(Topic topic) {
 		if (topic.getActiveTemplate() == null) {
 			return Set.of();
@@ -1082,7 +1087,7 @@ public class TopicService {
 		return value == null ? "" : value.trim().toLowerCase(Locale.ROOT);
 	}
 
-	/** The word the audit row shows: the Quiz target, else main.word as sent, else "#id" (§4.4.4). */
+	/** Hiển thị trong audit từ chính dùng cho quiz, giá trị main.word đã gửi hoặc ID nếu thiếu cả hai. */
 	private String itemWord(Topic topic, Long topicItemId, Map<String, Object> inputGroups) {
 		return quizContentResolver.resolveQuizReady(topic, topicItemId)
 				.map(content -> content.targetWord())
@@ -1092,8 +1097,8 @@ public class TopicService {
 	}
 
 	/**
-	 * The caller's own finished scan, only for a word saved to their own USER collection; anything else is dropped
-	 * with a WARN, so saving never fails over stats (admin_analytics_backend.md §7, G3).
+	 * Chỉ gắn nguồn nếu job scan đã hoàn thành, thuộc người gọi và thẻ được lưu vào bộ cá nhân của họ.
+	 * Bỏ qua nguồn sai để việc lưu thẻ không bị chặn bởi dữ liệu thống kê.
 	 */
 	private ScanRequest scanSource(Long learnerId, Topic topic, String scanRequestId) {
 		if (scanRequestId == null || scanRequestId.isBlank()) {
@@ -1113,6 +1118,7 @@ public class TopicService {
 				.anyMatch(word -> Arrays.equals(MissionTracker.wordHash(word), wordHash));
 	}
 
+	/** Kiểm tra quyền và schema rồi thay dữ liệu nhóm của một thẻ trong topic. */
 	@Transactional
 	@CacheEvict(cacheNames = "topic-items", allEntries = true)
 	public TopicItemData updateTopicItem(Long topicId, Long itemId,
@@ -1136,9 +1142,9 @@ public class TopicService {
 				: Collections.emptyMap();
 
 		Map<String, String> before = flatValues(topicItem);
-		// Replace all EAV values while retaining the TopicItem row and its ID (and FSRS link).
+		// Thay toàn bộ giá trị EAV và giữ nguyên ID thẻ để lịch FSRS vẫn liên kết đúng.
 		topicItem.getGroupInstances().clear();
-		// Delete old group rows before inserting replacements with the same unique positions.
+		// Xóa nhóm cũ trước khi tạo lại để dùng được các vị trí duy nhất cũ.
 		topicItemRepository.flush();
 		Map<String, Object> responseGroups = replaceItemGroups(topicItem, schemaGroups, inputGroups);
 
@@ -1153,7 +1159,8 @@ public class TopicService {
 				.build();
 	}
 
-	// READ_COMMITTED so the learner reads after the item lock see every transaction that held the lock before us.
+	// Đọc theo READ_COMMITTED sau khi khóa item để thấy dữ liệu mà transaction trước vừa commit.
+	/** Xóa một thẻ và dữ liệu liên quan sau khi kiểm tra quyền và lịch sử học cần bảo vệ. */
 	@Transactional(isolation = Isolation.READ_COMMITTED)
 	@CacheEvict(cacheNames = "topic-items", allEntries = true)
 	public void deleteTopicItem(Long topicId, Long itemId) {
@@ -1165,8 +1172,7 @@ public class TopicService {
 				.orElseThrow(() -> new ResourceNotFoundException(
 						"Topic item not found with id: " + itemId + " in topic: " + topicId));
 
-		// WI-04 (PO 2026-11-20 "protect learning history"): the deletes below would drop every learner's history on a
-		// shared item, so a SYSTEM item someone studied is refused, with no force. Personal topics are unchanged.
+		// Bảo vệ lịch sử học trên thẻ hệ thống. Nếu thẻ đã có người học thì từ chối xóa thay vì xóa lịch sử qua các bước dưới.
 		if (topic.getCollection() != null && topic.getCollection().getType() == CollectionType.SYSTEM) {
 			topicItemRepository.lockForDelete(itemId);
 			Set<Long> learners = new HashSet<>(topicItemRepository.findItemLearners(itemId));
@@ -1184,8 +1190,7 @@ public class TopicService {
 	}
 
 	/**
-	 * Admin › Chủ đề: rename or re-describe a SYSTEM topic (FR-14.05). Schema, template and parent keep their own
-	 * endpoints; learner topics are out of reach here.
+	 * Admin sửa tên hoặc mô tả của topic hệ thống. Schema, template và quan hệ cha được quản lý qua luồng riêng.
 	 */
 	@Transactional
 	@Caching(evict = {@CacheEvict(cacheNames = "topic-tree", allEntries = true),
@@ -1204,11 +1209,8 @@ public class TopicService {
 	}
 
 	/**
-	 * Deletes a SYSTEM topic nobody has studied (FR-14.05). A topic with subtopics, or with any learner's SRS card,
-	 * daily card, quiz or AI story, is refused with 409 and nothing changes: deleting it would drop their history,
-	 * and hiding a studied topic (soft delete) is a product decision still open for the PO. The topic row and its
-	 * items are locked first, so a learner starting on one of them either finished before (and is counted) or waits
-	 * and then fails on the missing row.
+	 * Xóa topic hệ thống khi không có topic con và chưa gắn với lịch ôn, thẻ học ngày, quiz hoặc truyện.
+	 * Khóa topic và item trước. Nếu người học đã ghi dữ liệu trước khi khóa, từ chối xóa với 409 để giữ lịch sử.
 	 */
 	@Transactional(isolation = Isolation.READ_COMMITTED)
 	@Caching(evict = {@CacheEvict(cacheNames = "topic-tree", allEntries = true),
@@ -1236,14 +1238,13 @@ public class TopicService {
 		topicItemRepository.deleteValuesOfTopic(topicId);
 		topicItemRepository.deleteGroupsOfTopic(topicId);
 		topicItemRepository.deleteItemsOfTopic(topicId);
-		// Prod still has the legacy templates.topic_id foreign key (all NULL, 2026-11-09; not mapped). A template
-		// pointing here would make this fail as 409 CONCURRENT_MODIFICATION and roll back: nothing is lost.
+		// DB cũ có thể còn khóa ngoại templates.topic_id. Nếu template vẫn trỏ vào topic, trả CONCURRENT_MODIFICATION và rollback.
 		topicRepository.deleteRow(topicId);
 	}
 
 	/**
-	 * OQ-CNT-01 (PO 2026-11-26): soft delete. The topic and its subtopics leave the catalog, new cards, Quiz and AI
-	 * stories; learners keep reviewing cards they already study, and their progress stays. Reason 10..500 required.
+	 * Ẩn topic cùng các topic con khỏi danh mục và các lượt tạo thẻ, quiz, truyện mới.
+	 * Giữ lịch ôn và tiến độ đã có. Lý do ẩn phải dài từ 10 đến 500 ký tự.
 	 */
 	@Transactional
 	@Caching(evict = {@CacheEvict(cacheNames = "topic-tree", allEntries = true),
@@ -1261,13 +1262,13 @@ public class TopicService {
 		String by = SecurityUtils.getCurrentUserLogin().orElse(null);
 		AuditTarget target = new AuditTarget(AuditTargetType.TOPIC, String.valueOf(topicId), topic.getName(), null,
 				auditParents(topic));
-		int hidden = topicRepository.hide(branch, at, by, reason); // clears the persistence context
+		int hidden = topicRepository.hide(branch, at, by, reason); // Xóa trạng thái đã nạp trong persistence context trước bước tiếp theo.
 		audit.record(AuditAction.TOPIC_HIDDEN, target, List.of(AuditDiff.change(objectMapper, "status", "VISIBLE",
 						"HIDDEN"), AuditDiff.change(objectMapper, "topicCount", null, hidden)), reason, null, null);
 		return hiddenTopic(topicRepository.findById(topicId).orElseThrow());
 	}
 
-	/** Brings back the topic and the subtopics hidden together with it; a subtopic of a hidden topic waits for it. */
+	/** Khôi phục topic và các topic con bị ẩn cùng nó. Khôi phục cha trước nếu cha vẫn đang ẩn. */
 	@Transactional
 	@Caching(evict = {@CacheEvict(cacheNames = "topic-tree", allEntries = true),
 			@CacheEvict(cacheNames = "topic-items", allEntries = true),
@@ -1291,7 +1292,7 @@ public class TopicService {
 		return topicMapper.toDto(topicRepository.findById(topicId).orElseThrow());
 	}
 
-	/** The collection's hidden topics, newest first, with how many learners have study data in each (and its branch). */
+	/** Liệt kê topic đã ẩn, mới nhất trước và kèm số người học có dữ liệu trên cả nhánh topic. */
 	@Transactional(readOnly = true)
 	public List<HiddenTopicDTO> hiddenSystemTopics(Long collectionId) {
 		Collection collection = collectionRepository.findById(collectionId)
@@ -1316,7 +1317,7 @@ public class TopicService {
 		Topic topic = topicRepository.findById(topicId)
 				.orElseThrow(() -> new ResourceNotFoundException("Topic not found with id: " + topicId));
 		if (topic.getCollection() == null || topic.getCollection().getType() != CollectionType.SYSTEM) {
-			// The admin endpoints manage system content only; a learner's topic is theirs.
+			// Endpoint admin này chỉ nhận topic hệ thống. Topic riêng do người học quản lý.
 			throw new ResourceNotFoundException("System topic not found with id: " + topicId);
 		}
 		return topic;
@@ -1335,7 +1336,7 @@ public class TopicService {
 		return s == null || s.isBlank() ? null : s.strip();
 	}
 
-	/** "group[i].attribute" → value, so an audit row shows exactly which values an edit changed. */
+	/** Dùng đường dẫn nhóm và trường làm khóa, ví dụ group[i].attribute, để audit chỉ đúng giá trị đã đổi. */
 	private static Map<String, String> flatValues(TopicItem item) {
 		Map<String, String> flat = new java.util.TreeMap<>();
 		for (var instance : item.getGroupInstances()) {
@@ -1365,7 +1366,7 @@ public class TopicService {
 		return flat;
 	}
 
-	/** One audit change per item edit: the item's word, then only the values that differ (null = absent). */
+	/** Một dòng thay đổi audit cho mỗi lần sửa thẻ, gồm từ và các giá trị khác trước đó. Null thể hiện trường không có giá trị. */
 	private List<AuditChange> changedValues(String word, Map<String, String> before, Map<String, String> after) {
 		Map<String, String> b = new LinkedHashMap<>();
 		Map<String, String> a = new LinkedHashMap<>();
@@ -1500,7 +1501,7 @@ public class TopicService {
 			if (rawVal != null) {
 				String strVal = rawVal.toString().trim();
 				if (!strVal.isEmpty()) {
-					// Validate datatype
+					// Kiểm tra chuỗi nhập có đúng kiểu cấu hình của trường.
 					validateDataType(attr, strVal);
 
 					TopicItemAttributeValue valEntity = TopicItemAttributeValue.builder()
@@ -1544,6 +1545,7 @@ public class TopicService {
 		}
 	}
 
+	/** Lấy trang thẻ tiếp theo theo cursor để app cuộn danh sách. */
 	public CursorPaginationResponse<List<TopicItemData>> getTopicItemsByCursor(Long topicId,
 			Long cursor, Long limit) {
 		validateTopicAccess(topicId);
@@ -1560,7 +1562,7 @@ public class TopicService {
 		// Lấy nextCursor
 		Long nextCursor = targetIds.isEmpty() ? null : targetIds.get(targetIds.size() - 1);
 
-		// The first page also says how many items the topic holds; later pages skip the count.
+		// Chỉ đếm tổng số thẻ ở trang đầu. Trang sau tiếp tục theo cursor để tránh lặp truy vấn đếm.
 		Long total = cursor == null ? this.topicItemRepository.countByTopicIdIn(List.of(topicId)) : null;
 
 		if (targetIds.isEmpty()) {

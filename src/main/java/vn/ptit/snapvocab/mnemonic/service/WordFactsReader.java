@@ -11,9 +11,8 @@ import vn.ptit.snapvocab.vocab.domain.enumeration.SemanticRole;
 import vn.ptit.snapvocab.vocab.repository.TopicItemAttributeValueRepository;
 
 /**
- * Reads word, meaning, definition and example of cards in one or two queries. Roles come from each topic's active
- * template; a card whose template binds no word falls back to attribute names ("word", "translation", ...), like the
- * story picker does.
+ * Đọc theo lô từ, nghĩa, định nghĩa và ví dụ theo role của template đang dùng.
+ * Nếu template thiếu binding từ chính, thử tìm bằng tên attribute quen thuộc như word và translation.
  */
 @Component
 @RequiredArgsConstructor

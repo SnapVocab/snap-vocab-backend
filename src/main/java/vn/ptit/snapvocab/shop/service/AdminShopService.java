@@ -49,12 +49,12 @@ import vn.ptit.snapvocab.shop.domain.enumeration.ShopItemType;
 import vn.ptit.snapvocab.shop.exception.ShopException;
 import vn.ptit.snapvocab.shop.repository.ShopItemRepository;
 
-/** Admin catalog management (shop.md §4.1, §8): DRAFT → PUBLISHED → ARCHIVED, field locks, validation. */
+/** Quản lý trạng thái item từ DRAFT đến PUBLISHED và ARCHIVED, gồm quyền sửa trường theo trạng thái. */
 @Service
 @RequiredArgsConstructor
 public class AdminShopService {
 
-	// Developer-defined limits (shop.md §2.3, §8.3).
+	// Các giới hạn dữ liệu của form tạo và sửa item.
 	static final int MAX_PAGE_SIZE = 100;
 	static final long PRICE_MIN = 1;
 	static final long PRICE_MAX = 100_000;
@@ -64,7 +64,7 @@ public class AdminShopService {
 	static final int MAX_QUANTITY_MIN = 1;
 	static final int MAX_QUANTITY_MAX = 10;
 	static final int MAX_QUANTITY_DEFAULT = 5;
-	// Streak Freeze holdings (streak_freeze.md PD-SF-03): more than a few and a long break still keeps the chain.
+	// Giới hạn số lượt giữ streak có thể sở hữu để thời gian nghỉ được bảo vệ vẫn có điểm dừng.
 	static final int FREEZE_MAX_QUANTITY_MIN = 1;
 	static final int FREEZE_MAX_QUANTITY_MAX = 5;
 	static final int FREEZE_MAX_QUANTITY_DEFAULT = 2;
@@ -78,8 +78,8 @@ public class AdminShopService {
 	static final long FRAME_MAX_BYTES = 300 * 1024;
 	static final long CARD_FRAME_MAX_BYTES = 500 * 1024;
 	/**
-	 * One window for every card frame (PD-CF-03): the app draws card content inside it. Relative to the asset, origin
-	 * top-left. Mirrored in SnapVocab card-frame.ts; change both together.
+	 * Mỗi khung thẻ có một vùng nội dung, lấy góc trên bên trái ảnh làm gốc tọa độ.
+	 * Client dựng nội dung theo cùng quy tắc, nên hai bên cần dùng cùng hệ tọa độ.
 	 */
 	static final Map<String, Object> CARD_FRAME_CONTRACT = Map.of("aspectRatio", "3:4", "designWidth", 1080,
 			"designHeight", 1440, "contentWindow", Map.of("x", 0.09, "y", 0.09, "width", 0.82, "height", 0.82));
@@ -88,7 +88,7 @@ public class AdminShopService {
 	private static final Set<ShopItemStatus> UNTIL_ARCHIVED = EnumSet.of(ShopItemStatus.DRAFT, ShopItemStatus.PUBLISHED);
 	private static final Set<ShopItemStatus> ALWAYS = EnumSet.allOf(ShopItemStatus.class);
 
-	/** shop.md §8.2 — statuses in which each form field may change. Drives FIELD_LOCKED and the form metadata. */
+	/** Khai báo trạng thái cho phép sửa từng field. Dùng cho mã FIELD_LOCKED và metadata của form. */
 	static final Map<String, Set<ShopItemStatus>> EDITABLE_IN = Map.ofEntries(
 			entry("code", DRAFT_ONLY), entry("type", DRAFT_ONLY),
 			entry("frameAssetKey", DRAFT_ONLY), entry("boostDurationMinutes", DRAFT_ONLY),
@@ -96,7 +96,7 @@ public class AdminShopService {
 			entry("price", UNTIL_ARCHIVED), entry("purchasable", UNTIL_ARCHIVED), entry("availableFrom", UNTIL_ARCHIVED),
 			entry("availableUntil", UNTIL_ARCHIVED), entry("maxQuantity", UNTIL_ARCHIVED));
 
-	/** Type-specific fields; any field the type does not list must be null. */
+	/** Chỉ điền các field mà loại item cho phép. Field ngoài loại để null. */
 	private static final Map<ShopItemType, List<String>> TYPE_FIELDS = Map.of(
 			ShopItemType.AVATAR_FRAME, List.of("frameAssetKey"),
 			ShopItemType.CARD_FRAME, List.of("frameAssetKey"),
@@ -106,7 +106,7 @@ public class AdminShopService {
 	private static final ShopItemForm NEW_ITEM = new ShopItemForm(null, null, null, null, null, false, null, null,
 			null, 0, null, null, null);
 
-	/** Audit "changes" of a create/update, in ShopItemForm order (admin_audit_log_backend.md §4.4.1). */
+	/** Ghi chênh lệch vào audit theo thứ tự trường trên form. */
 	static final List<String> AUDIT_FIELDS = List.of("code", "type", "name", "description", "iconKey", "purchasable",
 			"price", "availableFrom", "availableUntil", "sortOrder", "frameAssetKey", "boostDurationMinutes",
 			"maxQuantity");
@@ -119,14 +119,15 @@ public class AdminShopService {
 	private final AdminAuditService audit;
 	private final PriceGuardrail priceGuardrail;
 
-	// ---- queries ----
+	// Đọc danh mục và cấu hình form.
 
+	/** Lọc danh mục cửa hàng theo trạng thái, loại và từ khóa rồi phân trang. */
 	@Transactional(readOnly = true)
 	public PaginationObject<List<AdminShopItemDTO>> list(String status, String type, String q, int page, int size) {
 		if (page < 0 || size < 1 || size > MAX_PAGE_SIZE) {
 			throw invalid("page", ShopErrorCode.VALIDATION_ERROR, "page >= 0 and 1 <= size <= " + MAX_PAGE_SIZE);
 		}
-		// ponytail: '%' and '_' in q act as LIKE wildcards; they only widen the match, escape if that ever matters.
+		// Dấu phần trăm và gạch dưới trong q được hiểu là ký tự đại diện của LIKE.
 		String pattern = q == null || q.isBlank() ? null : "%" + q.trim().toLowerCase(Locale.ROOT) + "%";
 		Page<ShopItem> result = repository.search(parseFilter(ShopItemStatus.class, "status", status),
 				parseFilter(ShopItemType.class, "type", type), pattern,
@@ -142,11 +143,13 @@ public class AdminShopService {
 				.build();
 	}
 
+	/** Đọc item và thông tin cấu hình dùng cho form admin. */
 	@Transactional(readOnly = true)
 	public AdminShopItemDTO get(Long id) {
 		return toDto(find(id));
 	}
 
+	/** Trả quy tắc và kiểu dữ liệu để trang admin dựng form theo từng loại item. */
 	@Transactional(readOnly = true)
 	public ShopItemTypeMetadataDTO itemTypes() {
 		List<FieldSpec> common = List.of(
@@ -155,7 +158,7 @@ public class AdminShopService {
 						.options(Arrays.stream(ShopItemType.values()).map(Enum::name).toList()).build(),
 				spec("name", InputType.TEXT).required(true).requiredToPublish(true).min(1L).max((long) NAME_MAX).build(),
 				spec("description", InputType.TEXTAREA).max((long) DESCRIPTION_MAX).build(),
-				// requiredToPublish holds for XP_BOOSTER and STREAK_FREEZE; frames (EQUIP) may publish without an icon.
+				// Booster và lượt giữ streak cần icon khi đăng bán. Khung có thể dùng chính hình khung.
 				spec("iconKey", InputType.IMAGE).requiredToPublish(true).formats(ASSET_FORMATS).maxBytes(ICON_MAX_BYTES)
 						.dimensions("square, >= 256x256").build(),
 				spec("purchasable", InputType.BOOLEAN).required(true).requiredToPublish(true).defaultValue(false).build(),
@@ -195,8 +198,9 @@ public class AdminShopService {
 		return FieldSpec.builder().name(name).inputType(inputType).editableIn(EDITABLE_IN.get(name));
 	}
 
-	// ---- commands ----
+	// Tạo, cập nhật và đổi trạng thái vật phẩm.
 
+	/** Tạo item trong danh mục sau khi kiểm tra dữ liệu hiển thị, giá và cấu hình theo loại. */
 	@Transactional
 	public AdminShopItemDTO create(JsonNode body) {
 		ObjectNode request = objectBody(body);
@@ -213,6 +217,7 @@ public class AdminShopService {
 		return toDto(saved);
 	}
 
+	/** Kiểm tra các trường được phép sửa ở trạng thái hiện tại trước khi cập nhật item. */
 	@Transactional
 	public AdminShopItemDTO update(Long id, JsonNode body) {
 		ShopItem item = find(id);
@@ -240,7 +245,7 @@ public class AdminShopService {
 			throw new ShopException(ShopErrorCode.FIELD_LOCKED, "Fields locked while " + item.getStatus() + ": " + locked,
 					Map.of("fields", locked, "status", item.getStatus()));
 		}
-		// A published/archived item stays publishable: its icon cannot be dropped or pointed at a missing upload.
+		// Khi item đã công bố hoặc lưu trữ, dữ liệu icon vẫn phải hợp lệ theo cấu hình.
 		validate(next, item.getId(), item.getStatus() != ShopItemStatus.DRAFT);
 		List<AuditChange> changes = AuditDiff.of(objectMapper, current, next, AUDIT_FIELDS);
 		if (changes.isEmpty()) {
@@ -254,14 +259,14 @@ public class AdminShopService {
 		return toDto(saved);
 	}
 
-	/** The price starts to count for learners now, so the guardrail is always checked. */
+	/** Kiểm tra giới hạn giá khi item bắt đầu ảnh hưởng đến giá mua của người học. */
 	@Transactional
 	public AdminShopItemDTO publish(Long id, String reason) {
 		ShopItem item = find(id);
 		requireStatus(item, ShopItemStatus.DRAFT, "publish");
 		ShopItemForm form = formOf(item);
 		validate(form, item.getId(), true);
-		// One live Streak Freeze item: maxQuantity is per item, so a second one would double what a learner can hold.
+		// Chỉ cho một item giữ streak đang bán vì giới hạn sở hữu tính theo từng item.
 		if (item.getType() == ShopItemType.STREAK_FREEZE
 				&& repository.existsByTypeAndStatusAndIdNot(ShopItemType.STREAK_FREEZE, ShopItemStatus.PUBLISHED, id)) {
 			throw invalid("type", ShopErrorCode.INVALID_SHOP_ITEM_CONFIG, "only one STREAK_FREEZE item can be PUBLISHED");
@@ -278,8 +283,8 @@ public class AdminShopService {
 	}
 
 	/**
-	 * Stops sales for good; ownership, equip and activation of owned units are untouched (shop.md §4.1).
-	 * Always needs a reason (design.md §8.3).
+	 * Ngừng bán vĩnh viễn và giữ quyền sở hữu, trang bị hoặc kích hoạt của item đã có.
+	 * Admin phải nhập lý do lưu trữ.
 	 */
 	@Transactional
 	public AdminShopItemDTO archive(Long id, String reason) {
@@ -298,7 +303,7 @@ public class AdminShopService {
 		return toDto(saved);
 	}
 
-	/** Hard delete, DRAFT only: a draft was never sellable or grantable, so nobody can own it. */
+	/** Chỉ xóa hẳn bản nháp. Bản nháp chưa từng bán hay dùng làm thưởng nên chưa có người sở hữu. */
 	@Transactional
 	public void delete(Long id) {
 		ShopItem item = find(id);
@@ -324,7 +329,7 @@ public class AdminShopService {
 				null, null, version);
 	}
 
-	/** Presigned PUT for an icon/frame under {@code public/shop/} (shop.md §10.2, purpose SHOP_ASSET). */
+	/** Ký URL PUT cho icon hoặc khung dưới public/shop/. */
 	public PresignedUploadResponse assetUploadUrl(String fileName) {
 		String ext = fileName == null ? "" : fileName.substring(fileName.lastIndexOf('.') + 1).toLowerCase(Locale.ROOT);
 		String contentType = switch (ext) {
@@ -335,15 +340,15 @@ public class AdminShopService {
 		return storageService.createUploadUrl(ASSET_PREFIX + UUID.randomUUID() + "." + ext, contentType);
 	}
 
-	// ---- validation ----
+	// Kiểm tra dữ liệu nhập và giới hạn nghiệp vụ.
 
 	public record Violation(String field, ShopErrorCode code, String message) {
 	}
 
 	/**
-	 * Full rule set of shop.md §8.3. Every save enforces structure, limits and type config; {@code publishing}
-	 * (publish, or any save of a non-DRAFT item) additionally requires the icon and checks uploaded assets in storage. All violations are reported at once;
-	 * the first one decides the top-level error code.
+	 * Mỗi lần lưu kiểm tra cấu trúc, giới hạn và cấu hình theo loại.
+	 * Khi đăng bán hoặc sửa item ngoài DRAFT, kiểm tra cả icon và object đã upload.
+	 * Trả toàn bộ vi phạm. Vi phạm đầu tiên quyết định mã lỗi chung.
 	 */
 	private void validate(ShopItemForm f, Long id, boolean publishing) {
 		List<Violation> v = new ArrayList<>();
@@ -365,7 +370,7 @@ public class AdminShopService {
 		if (f.description() != null && f.description().length() > DESCRIPTION_MAX) {
 			v.add(new Violation("description", ShopErrorCode.VALIDATION_ERROR, "at most " + DESCRIPTION_MAX + " characters"));
 		}
-		// Frames draw their own artwork everywhere (avatar / mini card), so an icon is optional for them; checked if sent.
+		// Khung tự hiển thị hình trên avatar hoặc thẻ, nên icon là tùy chọn. Nếu có thì vẫn kiểm tra.
 		boolean iconRequired = publishing && (type == null || !type.isEquippable());
 		checkAsset(v, "iconKey", f.iconKey(), ICON_MAX_BYTES, iconRequired, publishing, ShopErrorCode.VALIDATION_ERROR);
 		if (f.purchasable() == null) {
@@ -426,8 +431,8 @@ public class AdminShopService {
 	}
 
 	/**
-	 * Keys must come from the admin upload flow. Existence and size are checked from publish on, so a draft
-	 * can be saved while the upload is still in flight. Pixel size/alpha are checked by the admin client only.
+	 * Key phải do luồng upload admin cấp. Bản nháp có thể lưu khi ảnh đang tải, còn lúc đăng bán phải kiểm tra tồn tại và dung lượng.
+	 * Kích thước pixel và độ trong suốt do client quản trị kiểm tra.
 	 */
 	private void checkAsset(List<Violation> v, String field, String key, long maxBytes, boolean required,
 			boolean publishing, ShopErrorCode code) {
@@ -451,9 +456,9 @@ public class AdminShopService {
 		}
 	}
 
-	// ---- helpers ----
+	// Ghép trường cập nhật và dựng kết quả.
 
-	/** A copy, so "reason" can be taken out before merge (which rejects unknown keys). */
+	/** Sao chép body để tách reason trước khi ghép các trường có thể sửa. */
 	private static ObjectNode objectBody(JsonNode body) {
 		if (body == null || !body.isObject()) {
 			throw invalid("body", ShopErrorCode.VALIDATION_ERROR, "JSON object required");
@@ -461,7 +466,7 @@ public class AdminShopService {
 		return ((ObjectNode) body).deepCopy();
 	}
 
-	/** Price guardrail on a validated form, before it is applied (a catalog query would flush a dirty item). */
+	/** Kiểm tra giới hạn giá trên form đã hợp lệ trước khi sửa entity. Truy vấn danh mục có thể kích hoạt flush. */
 	private String guardrail(Long id, ShopItemForm f) {
 		return priceGuardrail.check(id, ShopItemType.valueOf(f.type()), f.purchasable(), f.price()).orElse(null);
 	}
@@ -470,7 +475,7 @@ public class AdminShopService {
 		return AuditTarget.of(AuditTargetType.SHOP_ITEM, item.getId(), item.getName(), item.getCode());
 	}
 
-	/** Overlays the JSON body onto {@code base}; unknown or server-managed fields are rejected, never ignored. */
+	/** Áp dụng các trường có trong body. Từ chối trường lạ hoặc do server quản lý. */
 	private ShopItemForm merge(ShopItemForm base, JsonNode body, boolean allowVersion) {
 		if (body == null || !body.isObject()) {
 			throw invalid("body", ShopErrorCode.VALIDATION_ERROR, "JSON object required");
@@ -504,7 +509,7 @@ public class AdminShopService {
 				i.getBoostDurationMinutes(), i.getMaxQuantity());
 	}
 
-	/** Only called after {@link #validate}, so every value is well-formed. */
+	/** Đưa dữ liệu form vào entity sau khi đã chạy {@link #validate}. */
 	private static void apply(ShopItemForm f, ShopItem item) {
 		item.setCode(f.code());
 		item.setType(ShopItemType.valueOf(f.type()));
@@ -521,7 +526,7 @@ public class AdminShopService {
 		item.setMaxQuantity(f.maxQuantity());
 	}
 
-	/** JPA {@code @Version} catches a writer that slipped in after our read. */
+	/** JPA {@code @Version} phát hiện bản ghi đã bị admin khác thay đổi sau thời điểm đọc. */
 	private ShopItem save(ShopItem item) {
 		try {
 			return repository.saveAndFlush(item);

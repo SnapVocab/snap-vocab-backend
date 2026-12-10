@@ -43,7 +43,7 @@ public class QuizContentResolver {
 
 	public static Set<SemanticRole> requiredRoles(QuizMode mode) {
 		return switch (mode) {
-			// LISTENING asks for the spelling, but reveals the meaning afterwards.
+			// Câu nghe yêu cầu chọn cách viết, rồi mới hiện nghĩa để người học đối chiếu.
 			case MCQ, MATCHING, LISTENING -> EnumSet.of(SemanticRole.TARGET_WORD, SemanticRole.NATIVE_TRANSLATION);
 			case FILL_BLANK -> EnumSet.of(SemanticRole.TARGET_WORD, SemanticRole.EXAMPLE_SENTENCE);
 		};
@@ -61,16 +61,15 @@ public class QuizContentResolver {
 		return contents(valueRepository.findItemValues(topicIds, roleByAttribute.keySet()), roleByAttribute);
 	}
 
-	/** A parent topic (e.g. system "Pronoun") holds no words itself, so its quiz draws from its subtopics too. */
+	/** Topic cha có thể chỉ chứa các topic con. Lấy từ ở cả nhánh để tạo quiz cho topic đã chọn. */
 	private static void collectTopicIds(Topic topic, List<Long> ids) {
 		ids.add(topic.getId());
 		topic.getChildren().forEach(child -> collectTopicIds(child, ids));
 	}
 
 	/**
-	 * Whether one item of {@code topic} can be an MCQ/MATCHING unit: the active template binds exactly one attribute to
-	 * TARGET_WORD and NATIVE_TRANSLATION, and the item has exactly one non-blank value for each. Same rule as
-	 * {@link #resolve}; Daily Mission uses it to decide which saved words count (daily_mission.md §5.5).
+	 * Một thẻ dùng được cho trắc nghiệm hoặc ghép cặp khi template gắn đúng một trường TARGET_WORD và một trường NATIVE_TRANSLATION.
+	 * Mỗi trường phải có đúng một giá trị có nội dung. Nhiệm vụ thêm từ cũng dùng quy tắc này.
 	 */
 	public Optional<ItemContent> resolveQuizReady(Topic topic, Long topicItemId) {
 		Template template = topic.getActiveTemplate();
@@ -81,7 +80,7 @@ public class QuizContentResolver {
 		try {
 			roleByAttribute = roleByAttribute(template, QuizMode.MCQ);
 		} catch (QuizException unboundOrAmbiguous) {
-			// Thrown by the static binding check only, never by a transactional call: the caller's transaction is intact.
+			// Chỉ kiểm tra liên kết trường trực tiếp rồi báo lỗi. Giao dịch của bên gọi vẫn đang mở.
 			return Optional.empty();
 		}
 		return contents(valueRepository.findValuesOfItem(topicItemId, roleByAttribute.keySet()), roleByAttribute)
@@ -119,7 +118,7 @@ public class QuizContentResolver {
 		return items;
 	}
 
-	/** Also the admin template editor's save rule (AdminTemplateService): one rule for Quiz and for saving. */
+	/** Trình sửa template và Quiz dùng cùng quy tắc kiểm tra binding. */
 	public static Map<SemanticRole, Set<Long>> bindings(List<TemplateField> fields, Set<SemanticRole> required) {
 		Map<SemanticRole, Set<Long>> result = new EnumMap<>(SemanticRole.class);
 		for (TemplateField field : fields) {

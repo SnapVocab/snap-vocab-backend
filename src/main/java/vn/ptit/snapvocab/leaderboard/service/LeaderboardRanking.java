@@ -5,7 +5,7 @@ import java.util.Comparator;
 import java.util.List;
 import vn.ptit.snapvocab.leaderboard.domain.LeaderboardSnapshot;
 
-/** LB-04 and LB-07 as pure functions over snapshot entries. */
+/** Các phép tính thứ hạng dựa trên dữ liệu snapshot. */
 final class LeaderboardRanking {
 
 	static final Comparator<LeaderboardSnapshot.Entry> ORDER = Comparator
@@ -16,7 +16,7 @@ final class LeaderboardRanking {
 	private LeaderboardRanking() {
 	}
 
-	/** Sorts and assigns shared ranks: scores 120, 90, 90, 40 → ranks 1, 2, 2, 4. Drops scores ≤ 0. */
+	/** Bỏ điểm không dương và xếp đồng hạng khi bằng điểm. Ví dụ 120, 90, 90, 40 cho hạng 1, 2, 2, 4. */
 	static List<LeaderboardSnapshot.Entry> rank(List<LeaderboardSnapshot.Entry> unranked) {
 		List<LeaderboardSnapshot.Entry> sorted = unranked.stream().filter(e -> e.score() > 0).sorted(ORDER).toList();
 		List<LeaderboardSnapshot.Entry> ranked = new ArrayList<>(sorted.size());
@@ -42,7 +42,7 @@ final class LeaderboardRanking {
 		return -1;
 	}
 
-	/** XP to pass the nearest higher score group; entries [0, rank − 2] all score higher. Null at rank 1. */
+	/** XP cần để vượt nhóm điểm cao hơn gần nhất. Hạng đầu trả null vì không có nhóm để vượt. */
 	static Long xpToNextRank(List<LeaderboardSnapshot.Entry> entries, int index) {
 		LeaderboardSnapshot.Entry me = entries.get(index);
 		return me.rank() == 1 ? null : entries.get(me.rank() - 2).score() - me.score() + 1;

@@ -23,8 +23,9 @@ public class LeaderboardController {
 
 	private final LeaderboardService leaderboardService;
 
+	/** Chọn tuần và số dòng top. Service xác định người đang gọi để bổ sung hạng cá nhân. */
 	@GetMapping
-	@Operation(summary = "Weekly XP leaderboard: top rows, my rank, gap and trend from one snapshot (MH-GAME-01)")
+	@Operation(summary = "Bảng XP tuần gồm top đầu, hạng của tôi, khoảng cách và biến động thứ hạng từ cùng một snapshot")
 	public ResponseEntity<LeaderboardDTO> get(@RequestParam(defaultValue = "CURRENT") LeaderboardWeek week,
 			@RequestParam(defaultValue = "50") int limit) {
 		Long userId = SecurityUtils.getCurrentUserId()
