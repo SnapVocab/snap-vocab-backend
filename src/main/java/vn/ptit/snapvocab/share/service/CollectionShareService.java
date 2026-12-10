@@ -35,16 +35,16 @@ import vn.ptit.snapvocab.vocab.repository.TopicRepository;
 import vn.ptit.snapvocab.vocab.service.CollectionService;
 
 /**
- * Sharing a learner's collection with a code. The owner turns sharing on and off; off then on gives a new code, and
- * learners who imported before keep their copies. Importing copies the collection as it is at that moment.
+ * Chủ bộ từ bật chia sẻ để lấy mã. Tắt rồi bật lại sẽ cấp mã mới.
+ * Khi nhập mã, người nhận có bản sao của bộ từ tại thời điểm nhập. Bản sao vẫn tồn tại nếu chủ tắt chia sẻ sau đó.
  */
 @Service
 @Slf4j
 public class CollectionShareService {
 
-	/** Biggest collection copied in one request. */
+	/** Số thẻ tối đa có thể sao chép trong một lần nhập mã. */
 	public static final int MAX_CARDS = 5000;
-	/** Unknown codes a learner may try per hour before lookups are refused. */
+	/** Giới hạn số lượt nhập mã sai trong một giờ. */
 	public static final int MAX_FAILED_LOOKUPS_PER_HOUR = 20;
 	private static final int CODE_ATTEMPTS = 10;
 	private static final DateTimeFormatter HOUR = DateTimeFormatter.ofPattern("yyyyMMddHH").withZone(ZoneOffset.UTC);
@@ -85,8 +85,9 @@ public class CollectionShareService {
 		this.clock = clock;
 	}
 
-	// ------------------------------------------------------------------ owner
+	// Các thao tác dành cho chủ bộ từ.
 
+	/** Trả trạng thái chia sẻ và mã hiện có của bộ từ mà user sở hữu. */
 	@Transactional(readOnly = true)
 	public ShareStatusDTO status(Long userId, Long collectionId) {
 		ownedCollection(userId, collectionId);
@@ -95,7 +96,7 @@ public class CollectionShareService {
 				.orElseGet(ShareStatusDTO::off);
 	}
 
-	/** Turns sharing on. Already on: keeps the code and only updates the image choice. */
+	/** Bật chia sẻ. Nếu đã bật, giữ mã hiện tại và cập nhật tùy chọn sao chép hình ảnh. */
 	@Transactional
 	public ShareStatusDTO enable(Long userId, Long collectionId, Boolean includeImages) {
 		Collection collection = ownedCollection(userId, collectionId);
@@ -112,7 +113,7 @@ public class CollectionShareService {
 		return toStatus(shareRepository.save(share));
 	}
 
-	/** Changes the image choice of the current code; applies to later imports only. */
+	/** Đổi tùy chọn ảnh của mã đang dùng. Chỉ ảnh hưởng những lượt nhập sau. */
 	@Transactional
 	public ShareStatusDTO update(Long userId, Long collectionId, Boolean includeImages) {
 		ownedCollection(userId, collectionId);
@@ -124,7 +125,7 @@ public class CollectionShareService {
 		return toStatus(share);
 	}
 
-	/** Turns sharing off: the code stops working; copies already made stay with their learners. */
+	/** Tắt mã chia sẻ. Các bản sao đã nhập vẫn thuộc người nhận. */
 	@Transactional
 	public void disable(Long userId, Long collectionId) {
 		ownedCollection(userId, collectionId);
@@ -136,8 +137,9 @@ public class CollectionShareService {
 		});
 	}
 
-	// ------------------------------------------------------------------ learner
+	// Các thao tác xem trước và nhập của người nhận.
 
+	/** Tra mã chia sẻ còn hoạt động và trả thông tin bộ từ để user xem trước khi nhập. */
 	@Transactional(readOnly = true)
 	public SharePreviewDTO preview(Long userId, String input) {
 		CollectionShare share = findShare(userId, input);
@@ -155,9 +157,9 @@ public class CollectionShareService {
 	}
 
 	/**
-	 * READ_COMMITTED: a second request for the same import (a retry after a client timeout) waits on the share lock,
-	 * then sees the first one's copy and gets SHARE_ALREADY_IMPORTED. Under REPEATABLE READ it kept the snapshot from
-	 * before the lock and made a second copy.
+	 * Nếu app gửi lại sau timeout, request sau chờ khóa bản ghi chia sẻ. READ_COMMITTED giúp nó đọc được
+	 * bản sao mà request đầu vừa commit và trả SHARE_ALREADY_IMPORTED. Snapshot cũ của REPEATABLE READ
+	 * có thể chưa thấy bản sao đó.
 	 */
 	@Transactional(isolation = Isolation.READ_COMMITTED)
 	public ShareImportResultDTO importShare(Long userId, String input) {
@@ -169,6 +171,7 @@ public class CollectionShareService {
 		if (isOwner(source, userId)) {
 			throw new ShareException(ShareErrorCode.SHARE_OWN_COLLECTION, "This is the learner's own collection");
 		}
+		// Ví dụ người học đã nhập bộ gốc 12 thành bộ riêng 39. Nếu 39 vẫn còn, trả thông tin bản sao đó thay vì tạo thêm.
 		Long existing = existingCopy(userId, source.getId());
 		if (existing != null) {
 			throw new ShareException(ShareErrorCode.SHARE_ALREADY_IMPORTED, "The learner already has a copy",
@@ -199,7 +202,7 @@ public class CollectionShareService {
 				copy.cardCount());
 	}
 
-	// ------------------------------------------------------------------ helpers
+	// Tra mã chia sẻ và kiểm tra điều kiện nhập.
 
 	private Collection ownedCollection(Long userId, Long collectionId) {
 		Collection collection = collectionRepository.findById(collectionId)
@@ -211,7 +214,7 @@ public class CollectionShareService {
 		return collection;
 	}
 
-	/** Every miss (no code in the text, or no active share with it) counts towards the hourly limit. */
+	/** Mỗi lần không tìm thấy mã trong nội dung hoặc không có chia sẻ đang bật đều tính vào giới hạn. */
 	private CollectionShare findShare(Long userId, String input) {
 		RAtomicLong misses = redissonClient.getAtomicLong(
 				"share:miss:" + userId + ":" + HOUR.format(clock.instant()));
@@ -231,7 +234,7 @@ public class CollectionShareService {
 		return share;
 	}
 
-	/** The learner's copy of this collection that still exists, if any. */
+	/** Tìm bản sao bộ từ mà user đã nhập và vẫn còn giữ. */
 	private Long existingCopy(Long userId, Long sourceCollectionId) {
 		for (CollectionImport record : importRepository.findByUserIdAndSourceCollectionIdOrderByIdDesc(userId,
 				sourceCollectionId)) {
@@ -260,7 +263,7 @@ public class CollectionShareService {
 		return collection.getOwner() != null && collection.getOwner().getId().equals(userId);
 	}
 
-	/** First name only: the preview tells whose collection it is without exposing the email. */
+	/** Chỉ trả tên để nhận ra chủ bộ từ khi xem trước và giữ email riêng tư. */
 	static String ownerName(User owner) {
 		if (owner == null) {
 			return null;

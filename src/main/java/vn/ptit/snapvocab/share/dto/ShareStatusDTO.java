@@ -3,8 +3,8 @@ package vn.ptit.snapvocab.share.dto;
 import java.time.Instant;
 
 /**
- * The owner's view of a collection's sharing. {@code code} is shown as "SV-K7QM-4XPA" and is null while sharing is
- * off. {@code importCount} counts imports of the current code only.
+ * Trạng thái chia sẻ khi chủ bộ từ xem. code có dạng SV-K7QM-4XPA và rỗng nếu đang tắt.
+ * importCount chỉ đếm lượt nhập của mã hiện tại.
  */
 public record ShareStatusDTO(boolean active, String code, boolean includeImages, int importCount, Instant createdAt) {
 

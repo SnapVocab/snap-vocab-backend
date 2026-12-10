@@ -1,5 +1,5 @@
 package vn.ptit.snapvocab.share.dto;
 
-/** {@code code}: the code, or the whole pasted share message; the code is picked out of it. */
+/** code là mã hoặc cả tin nhắn chia sẻ. Service tách mã từ văn bản. */
 public record ShareImportRequest(String code) {
 }

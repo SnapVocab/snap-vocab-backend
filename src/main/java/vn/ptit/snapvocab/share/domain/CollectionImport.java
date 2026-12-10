@@ -19,9 +19,8 @@ import vn.ptit.snapvocab.common.domain.BaseTimeEntity;
 import vn.ptit.snapvocab.user.domain.User;
 
 /**
- * One learner taking a copy of a shared collection. The ids are plain columns, not foreign keys: the learner may
- * delete the copy (then importing again is allowed) and the owner may delete the original, and neither should be
- * blocked by this history.
+ * Lịch sử một lượt nhập bộ từ. Giữ ID nguồn và bản sao mà không ràng buộc khóa ngoại để hai bên có thể xóa bộ.
+ * Nếu người nhận xóa bản sao, lượt nhập mới được phép.
  */
 @Entity
 @Table(name = "collection_imports",

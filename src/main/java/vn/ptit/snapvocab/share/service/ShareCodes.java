@@ -8,8 +8,8 @@ import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
 /**
- * Share codes look like "SV-K7QM-4XPA": 8 random characters with no 0/O or 1/I/L to misread. They are stored
- * without the prefix and dashes. A learner may paste the whole share message; the code is picked out of it.
+ * Tạo mã ngẫu nhiên dạng SV-K7QM-4XPA và tránh ký tự dễ nhầm như 0/O hoặc 1/I/L.
+ * DB giữ tám ký tự lõi. Người học có thể dán cả tin nhắn chứa mã.
  */
 public final class ShareCodes {
 
@@ -17,10 +17,10 @@ public final class ShareCodes {
 	public static final int LENGTH = 8;
 	private static final String PREFIX = "SV";
 
-	/** "SV-K7QM-4XPA", "sv k7qm 4xpa", "SVK7QM4XPA" anywhere in a message. */
+	/** Nhận dạng mã có tiền tố trong tin nhắn, kể cả khi khác hoa thường hoặc cách đặt dấu nối. */
 	private static final Pattern WITH_PREFIX = Pattern.compile(
 			"(?<![A-Z0-9])SV[\\s\\-_.]*([A-Z0-9]{4})[\\s\\-_.]*([A-Z0-9]{4})(?![A-Z0-9])");
-	/** "K7QM-4XPA" or "K7QM4XPA" when typed alone, without the prefix. */
+	/** Cho phép nhập riêng tám ký tự lõi khi không kèm lời nhắn. */
 	private static final Pattern BARE = Pattern.compile("^([A-Z0-9]{4})[\\s\\-_.]*([A-Z0-9]{4})$");
 
 	private ShareCodes() {
@@ -38,14 +38,13 @@ public final class ShareCodes {
 		return generate(new SecureRandom());
 	}
 
-	/** "K7QM4XPA" → "SV-K7QM-4XPA". */
+	/** Định dạng mã để hiển thị. Ví dụ K7QM4XPA thành SV-K7QM-4XPA. */
 	public static String display(String code) {
 		return PREFIX + "-" + code.substring(0, 4) + "-" + code.substring(4);
 	}
 
 	/**
-	 * The stored form of the code inside {@code input}, or empty when there is none or it uses characters a code
-	 * never has. Accepts a whole pasted share message.
+	 * Tách và chuẩn hóa mã để tra DB. Trả rỗng nếu input không chứa mã có ký tự hợp lệ.
 	 */
 	public static Optional<String> extract(String input) {
 		if (input == null) {
