@@ -3,15 +3,15 @@ package vn.ptit.snapvocab.mnemonic.exception;
 import org.springframework.http.HttpStatus;
 
 public enum MnemonicErrorCode {
-	/** No review record of this word for the learner. */
+	/** Người học chưa có bản ghi ôn của từ này. */
 	ITEM_NOT_FOUND(HttpStatus.NOT_FOUND),
-	/** Forgotten fewer than {@code MnemonicService.MIN_FORGET_COUNT} times. */
+	/** Số lần quên chưa đạt ngưỡng MIN_FORGET_COUNT. */
 	NOT_A_LEECH(HttpStatus.BAD_REQUEST),
-	/** The card has no word to build a mnemonic on. */
+	/** Thẻ thiếu từ chính để tạo mẹo. */
 	WORD_MISSING(HttpStatus.BAD_REQUEST),
-	/** Daily generations used up; details carry the limit. */
+	/** Đã dùng hết lượt tạo trong ngày. Details mang giới hạn. */
 	MNEMONIC_QUOTA_EXCEEDED(HttpStatus.TOO_MANY_REQUESTS),
-	/** Every configured AI provider failed or returned an unusable answer; nothing was charged. */
+	/** Các provider thất bại hoặc không trả nội dung dùng được. Lượt tạo được hoàn lại. */
 	AI_UNAVAILABLE(HttpStatus.SERVICE_UNAVAILABLE);
 
 	private final HttpStatus status;

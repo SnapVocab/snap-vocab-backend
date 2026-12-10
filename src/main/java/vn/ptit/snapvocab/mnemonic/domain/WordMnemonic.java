@@ -22,8 +22,8 @@ import vn.ptit.snapvocab.user.domain.User;
 import vn.ptit.snapvocab.vocab.domain.TopicItem;
 
 /**
- * A learner's own AI mnemonic for one card. Kept per user, not in the card's fields: system cards are shared, so a
- * mnemonic written into them would show up for everyone. Deleting the word, its topic or the user removes it.
+ * Mẹo nhớ AI lưu riêng theo người học và thẻ để mỗi người có nội dung của mình.
+ * Khi xóa từ, topic hoặc user, bản ghi tương ứng cũng bị gỡ.
  */
 @Entity
 @Table(name = "word_mnemonics", uniqueConstraints = @UniqueConstraint(
@@ -51,7 +51,7 @@ public class WordMnemonic extends BaseTimeEntity {
 	@Column(nullable = false, length = 20)
 	private MnemonicType type;
 
-	/** The Vietnamese hook the mnemonic hangs on, highlighted by the app; may be null. */
+	/** Từ hoặc cụm tiếng Việt làm gợi ý liên tưởng, có thể rỗng. */
 	@Column(length = 120)
 	private String keyword;
 

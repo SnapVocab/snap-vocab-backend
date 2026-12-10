@@ -35,8 +35,8 @@ import vn.ptit.snapvocab.vocab.domain.FsrsRecord;
 import vn.ptit.snapvocab.vocab.domain.enumeration.CardState;
 
 /**
- * AI mnemonics for leech words: once a card has been forgotten {@link #MIN_FORGET_COUNT} times the learner may ask
- * the configured LLM chain for an Anh–Việt association, kept per learner (see {@link WordMnemonic}).
+ * Khi một thẻ bị quên đủ {@link #MIN_FORGET_COUNT} lần, user có thể nhờ LLM tạo liên tưởng Anh–Việt.
+ * Mẹo nhớ lưu riêng cho từng user trong {@link WordMnemonic}.
  */
 @Service
 @RequiredArgsConstructor
@@ -91,7 +91,7 @@ public class MnemonicService {
 	@Value("${snapvocab.mnemonic.daily-limit:10}")
 	private int dailyLimit = 10;
 
-	/** Creates the word's mnemonic, or replaces it ("Tạo lại"). Costs one of today's generations unless the AI fails. */
+	/** Tạo mẹo nhớ hoặc thay mẹo cũ khi bấm Tạo lại. Trả lại lượt tạo trong ngày nếu AI lỗi. */
 	@Transactional
 	public MnemonicResultDTO generate(Long userId, Long topicItemId) {
 		FsrsRecord record = studyQueueRepository.findByUser_IdAndTopicItem_Id(userId, topicItemId)
@@ -122,7 +122,7 @@ public class MnemonicService {
 			generation = generateWithRetry(userPrompt(facts, forgetCount, existing.orElse(null)), facts.word());
 		}
 		catch (RuntimeException ex) {
-			// Not the learner's fault: give the generation back.
+			// Hoàn lại lượt tạo mẹo nhớ nếu không lấy được kết quả hợp lệ từ AI.
 			used.decrementAndGet();
 			log.warn("Mnemonic generation failed for user {} item {}: {}", userId, topicItemId, ex.getMessage());
 			throw new MnemonicException(MnemonicErrorCode.AI_UNAVAILABLE, ex.getMessage(), null, ex);
@@ -147,8 +147,7 @@ public class MnemonicService {
 	}
 
 	/**
-	 * Often only one provider is configured, so a single unusable answer (e.g. the word left out) would fail the
-	 * learner; the model usually gets it right on a second try.
+	 * Thử lại khi model trả nội dung không dùng được. Một số môi trường chỉ có một provider nên chưa thể chuyển sang nhà cung cấp khác.
 	 */
 	private LlmGatewayService.ValidatedGeneration<ParsedMnemonic> generateWithRetry(String userPrompt, String word) {
 		RuntimeException last = null;
@@ -164,12 +163,13 @@ public class MnemonicService {
 		throw last;
 	}
 
+	/** Xóa mẹo nhớ của user cho thẻ được chọn. */
 	@Transactional
 	public void delete(Long userId, Long topicItemId) {
 		mnemonicRepository.deleteByUserIdAndTopicItemId(userId, topicItemId);
 	}
 
-	/** "Từ hay quên": most forgotten first, with their mnemonics and today's remaining generations. */
+	/** Lấy danh sách từ hay quên nhất trước, kèm mẹo nhớ và số lượt tạo hôm nay còn lại. */
 	@Transactional(readOnly = true)
 	public LeechListDTO leeches(Long userId, int limit) {
 		List<FsrsRecord> records = studyQueueRepository.findLeeches(userId, MIN_FORGET_COUNT, CardState.SUSPENDED,
@@ -190,7 +190,7 @@ public class MnemonicService {
 		return new LeechListDTO(items, total, MIN_FORGET_COUNT, dailyLimit, remaining(quotaCounter(userId).get()));
 	}
 
-	/** The learner's mnemonics for cards shown in a study session. */
+	/** Lấy mẹo nhớ riêng của user cho các thẻ trong phiên học. */
 	@Transactional(readOnly = true)
 	public Map<Long, MnemonicDTO> mnemonicsOf(Long userId, List<Long> itemIds) {
 		if (itemIds.isEmpty()) {
@@ -201,7 +201,7 @@ public class MnemonicService {
 				.collect(Collectors.toMap(MnemonicDTO::topicItemId, Function.identity(), (a, b) -> a));
 	}
 
-	/** {@code previous} is the mnemonic being replaced ("Tạo lại"): the learner wants a different idea, not a rewording. */
+	/** Khi user bấm Tạo lại, gửi mẹo cũ qua {@code previous} để yêu cầu model nghĩ liên tưởng khác. */
 	static String userPrompt(WordFacts facts, int forgetCount, WordMnemonic previous) {
 		StringBuilder prompt = new StringBuilder();
 		prompt.append("Từ tiếng Anh: ").append(facts.word()).append('\n');
@@ -232,7 +232,7 @@ public class MnemonicService {
 		return prompt.toString();
 	}
 
-	/** Like {@link #parse(String)}, and the text must name the word itself, or the learner can't tell what it is for. */
+	/** Kiểm tra định dạng giống {@link #parse(String)} và yêu cầu mẹo có nhắc tới chính từ đang học. */
 	ParsedMnemonic parse(String raw, String word) {
 		ParsedMnemonic parsed = parse(raw);
 		if (word != null && !parsed.content().toLowerCase(Locale.ROOT).contains(word.trim().toLowerCase(Locale.ROOT))) {
@@ -241,7 +241,7 @@ public class MnemonicService {
 		return parsed;
 	}
 
-	/** Runs inside the provider loop: an unusable answer moves on to the next provider. */
+	/** Kiểm tra nội dung ngay trong vòng lặp provider để phản hồi sai có thể chuyển sang provider tiếp theo. */
 	ParsedMnemonic parse(String raw) {
 		try {
 			JsonNode root = objectMapper.readTree(stripToJson(raw));
