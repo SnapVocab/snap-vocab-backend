@@ -36,13 +36,13 @@ public class AdminShopController {
 	private final AdminShopService adminShopService;
 
 	@GetMapping("/item-types")
-	@Operation(summary = "Dynamic-form metadata: fields, limits, defaults, lock rules")
+	@Operation(summary = "Cấu hình dựng form vật phẩm gồm các trường, giới hạn, mặc định và quy tắc khóa trường")
 	public ResponseEntity<ShopItemTypeMetadataDTO> itemTypes() {
 		return ResponseEntity.ok(adminShopService.itemTypes());
 	}
 
 	@GetMapping("/items")
-	@Operation(summary = "Search items by status/type/q (code or name), newest update first")
+	@Operation(summary = "Tìm vật phẩm theo trạng thái, loại, mã hoặc tên, mới cập nhật trước")
 	public ResponseEntity<PaginationObject<List<AdminShopItemDTO>>> list(
 			@RequestParam(required = false) String status, @RequestParam(required = false) String type,
 			@RequestParam(required = false) String q, @RequestParam(defaultValue = "0") int page,
@@ -51,48 +51,49 @@ public class AdminShopController {
 	}
 
 	@GetMapping("/items/{itemId}")
-	@Operation(summary = "Item detail for the editor")
+	@Operation(summary = "Xem chi tiết vật phẩm để chỉnh sửa")
 	public ResponseEntity<AdminShopItemDTO> get(@PathVariable Long itemId) {
 		return ResponseEntity.ok(adminShopService.get(itemId));
 	}
 
 	@PostMapping("/items")
-	@Operation(summary = "Create a DRAFT item")
+	@Operation(summary = "Tạo vật phẩm ở trạng thái DRAFT")
 	public ResponseEntity<AdminShopItemDTO> create(@io.swagger.v3.oas.annotations.parameters.RequestBody(
 			content = @Content(schema = @Schema(implementation = ShopItemForm.class))) @RequestBody JsonNode body) {
 		return ResponseEntity.status(HttpStatus.CREATED).body(adminShopService.create(body));
 	}
 
 	@PatchMapping("/items/{itemId}")
-	@Operation(summary = "Partial update; body = any ShopItemForm fields + required version")
+	@Operation(summary = "Cập nhật các trường được gửi trong ShopItemForm. Cần version")
 	public ResponseEntity<AdminShopItemDTO> update(@PathVariable Long itemId, @io.swagger.v3.oas.annotations.parameters.RequestBody(
 			content = @Content(schema = @Schema(implementation = ShopItemForm.class))) @RequestBody JsonNode body) {
 		return ResponseEntity.ok(adminShopService.update(itemId, body));
 	}
 
+	/** Khi chuyển nháp sang công bố, service kiểm tra lại file đã upload và quy tắc giá trước khi đổi trạng thái. */
 	@PostMapping("/items/{itemId}/publish")
-	@Operation(summary = "DRAFT → PUBLISHED after full revalidation; reason required when the price is past the guardrail")
+	@Operation(summary = "Mở bán vật phẩm nháp sau khi kiểm tra cấu hình. Cần lý do nếu giá vượt ngưỡng")
 	public ResponseEntity<AdminShopItemDTO> publish(@PathVariable Long itemId,
 			@RequestBody(required = false) AuditReasonRequest body) {
 		return ResponseEntity.ok(adminShopService.publish(itemId, body == null ? null : body.reason()));
 	}
 
 	@PostMapping("/items/{itemId}/archive")
-	@Operation(summary = "PUBLISHED → ARCHIVED (terminal, stops sales); body { reason } required")
+	@Operation(summary = "Lưu trữ vật phẩm đang bán để dừng bán vĩnh viễn. Cần lý do")
 	public ResponseEntity<AdminShopItemDTO> archive(@PathVariable Long itemId,
 			@RequestBody(required = false) AuditReasonRequest body) {
 		return ResponseEntity.ok(adminShopService.archive(itemId, body == null ? null : body.reason()));
 	}
 
 	@DeleteMapping("/items/{itemId}")
-	@Operation(summary = "Hard delete, DRAFT only")
+	@Operation(summary = "Xóa hẳn vật phẩm ở trạng thái DRAFT")
 	public ResponseEntity<Void> delete(@PathVariable Long itemId) {
 		adminShopService.delete(itemId);
 		return ResponseEntity.noContent().build();
 	}
 
 	@PostMapping("/assets/upload-url")
-	@Operation(summary = "Presigned PUT for a PNG/WebP icon or frame; store the returned objectName as iconKey/frameAssetKey")
+	@Operation(summary = "Ký URL PUT cho icon hoặc khung PNG, WebP. Lưu objectName vào iconKey hoặc frameAssetKey")
 	public ResponseEntity<PresignedUploadResponse> assetUploadUrl(@RequestBody UploadUrlRequest request) {
 		return ResponseEntity.ok(adminShopService.assetUploadUrl(request.fileName()));
 	}

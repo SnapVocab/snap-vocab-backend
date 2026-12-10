@@ -2,7 +2,7 @@ package vn.ptit.snapvocab.shop.domain.dto;
 
 import vn.ptit.snapvocab.shop.domain.enumeration.ShopItemType;
 
-/** Application events published only after commit and never on replay (shop.md §7.1). */
+/** Các sự kiện phát sau khi transaction commit. Request gửi lại không phát sự kiện lần nữa. */
 public final class ShopEvents {
 
 	private ShopEvents() {

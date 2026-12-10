@@ -8,14 +8,14 @@ import org.springframework.data.repository.Repository;
 import org.springframework.data.repository.query.Param;
 import vn.ptit.snapvocab.shop.domain.CoinTransaction;
 
-/** Append-only ledger: only insert and read are exposed, no update/delete. */
+/** Sổ giao dịch chỉ thêm dòng mới hoặc đọc lại, giữ lịch sử đầy đủ. */
 public interface CoinTransactionRepository extends Repository<CoinTransaction, Long> {
 
 	CoinTransaction save(CoinTransaction transaction);
 
 	Optional<CoinTransaction> findByEventKey(String eventKey);
 
-	/** Newest first; {@code cursor} is the last id of the previous page (exclusive), null for the first page. */
+	/** Đọc mới nhất trước. cursor là ID cuối của trang trước và được loại khỏi trang tiếp theo. Trang đầu để rỗng. */
 	@Query("SELECT t FROM CoinTransaction t WHERE t.user.id = :userId AND (:cursor IS NULL OR t.id < :cursor) "
 			+ "ORDER BY t.id DESC")
 	List<CoinTransaction> findPage(@Param("userId") Long userId, @Param("cursor") Long cursor, Pageable pageable);

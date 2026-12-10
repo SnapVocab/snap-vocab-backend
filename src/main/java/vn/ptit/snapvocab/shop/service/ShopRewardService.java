@@ -17,6 +17,7 @@ import vn.ptit.snapvocab.progress.service.StreakFreezeService;
 import vn.ptit.snapvocab.shop.repository.ShopItemRepository;
 import vn.ptit.snapvocab.shop.repository.UserItemRepository;
 
+/** Giao item thưởng vào kho hoặc quy đổi thành coin theo điều kiện của phần thưởng. */
 @Service
 @RequiredArgsConstructor
 public class ShopRewardService {
@@ -31,13 +32,9 @@ public class ShopRewardService {
 	}
 
 	/**
-	 * Grants a reward item by its immutable code (shop.md §7.5). Units that cannot be granted for a business
-	 * reason (cosmetic already owned, booster at maxQuantity, item not reward-eligible) become
-	 * {@code fallbackCoin} each, recorded on the ledger as {@code {eventKey}:FALLBACK}. Technical failures propagate
-	 * and roll the claim back; they never fall back to coin.
-	 * <p>
-	 * Must run inside the mission/chest claim transaction: that claim record is the idempotency anchor for the item
-	 * part (shop.md §3.5); the fallback ledger row is additionally protected by UNIQUE event_key.
+	 * Trao item thưởng theo mã cố định. Nếu user đã sở hữu, đạt giới hạn hoặc item không còn đủ điều kiện, quy đổi từng đơn vị sang coin.
+	 * Dòng quy đổi dùng khóa {@code eventKey}:FALLBACK. Lỗi kỹ thuật làm rollback thay vì quy đổi.
+	 * Chạy trong transaction nhận thưởng. Biên nhận và khóa duy nhất của sổ coin ngăn nhận lặp.
 	 */
 	@Transactional(propagation = Propagation.MANDATORY)
 	public RewardGrant grantShopItemReward(Long userId, String itemCode, int quantity, long fallbackCoin,
@@ -49,7 +46,7 @@ public class ShopRewardService {
 		ShopItem item = shopItemRepository.findByCode(itemCode)
 				.orElseThrow(() -> new ShopException(ShopErrorCode.SHOP_ITEM_NOT_FOUND, "Reward item " + itemCode + " not found"));
 		if (item.getType() == ShopItemType.STREAK_FREEZE) {
-			// Same rule as a purchase: settle before the units held change (streak_freeze.md §3.3).
+			// Tính và trừ lượt giữ streak đã dùng trước khi thêm lượt mới, giống luồng mua.
 			streakFreezeService.settle(user, StreakFreezeService.today());
 		}
 		UserItem owned = userItemRepository.findByUserIdAndItemId(userId, item.getId()).orElse(null);

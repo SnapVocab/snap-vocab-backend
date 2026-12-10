@@ -17,6 +17,7 @@ import vn.ptit.snapvocab.shop.exception.ShopException;
 import vn.ptit.snapvocab.shop.repository.CoinTransactionRepository;
 import vn.ptit.snapvocab.common.exception.ResourceNotFoundException;
 
+/** Đọc số dư ví và ghi sổ giao dịch coin cùng thay đổi số dư của user. */
 @Service
 @RequiredArgsConstructor
 public class WalletService {
@@ -26,7 +27,7 @@ public class WalletService {
 	private final UserRepository userRepository;
 	private final CoinTransactionRepository ledger;
 
-	/** Balance is {@code users.coin}; history is the ledger, newest first, id-cursor paginated. */
+	/** Đọc số dư từ users.coin và phân trang sổ giao dịch từ mới đến cũ theo ID. */
 	@Transactional(readOnly = true)
 	public WalletDTO getWallet(Long userId, Long cursor, int size) {
 		if (size < 1 || size > MAX_PAGE_SIZE) {
@@ -46,8 +47,7 @@ public class WalletService {
 	}
 
 	/**
-	 * The single write path for coin: moves {@code users.coin} and appends the ledger row together.
-	 * Caller must hold the user row lock ({@link Economy#lockUser}) in the current transaction.
+	 * Đổi số dư và ghi sổ coin trong cùng transaction. Lớp gọi giữ khóa user bằng {@link Economy#lockUser}.
 	 */
 	@Transactional(propagation = Propagation.MANDATORY)
 	public CoinTransaction apply(User lockedUser, long delta, CoinSourceType source, String referenceId,

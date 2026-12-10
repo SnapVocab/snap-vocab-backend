@@ -6,8 +6,8 @@ import vn.ptit.snapvocab.shop.domain.enumeration.ShopItemStatus;
 import vn.ptit.snapvocab.shop.domain.enumeration.ShopItemType;
 
 /**
- * Admin editor view of a ShopItem. Type config is flat and named like {@link ShopItemForm}; storage keys are
- * returned with stable public/CDN preview URLs. {@code multiplier} is the developer constant (XP_BOOSTER only).
+ * Dữ liệu để admin chỉnh vật phẩm. Các trường theo loại nằm cùng cấp với trường chung.
+ * Object key đi kèm URL xem trước. multiplier chỉ áp dụng XP_BOOSTER và do backend định nghĩa.
  */
 public record AdminShopItemDTO(Long id, Long version, String code, ShopItemType type, Behavior behavior,
 		String name, String description, String iconKey, String iconUrl, ShopItemStatus status,

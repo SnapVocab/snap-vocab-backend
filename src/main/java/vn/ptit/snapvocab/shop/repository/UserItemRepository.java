@@ -20,7 +20,7 @@ public interface UserItemRepository extends JpaRepository<UserItem, Long> {
 
 	Optional<UserItem> findByUserIdAndItemTypeAndEquippedTrue(Long userId, ShopItemType itemType);
 
-	/** Oldest catalog item first: the order Streak Freeze units are consumed in (streak_freeze.md §3.2). */
+	/** Sắp theo thời điểm item vào danh mục để trừ lượt giữ streak từ món cũ trước. */
 	@Query("SELECT ui FROM UserItem ui JOIN FETCH ui.item i WHERE ui.user.id = :userId AND ui.itemType = :type ORDER BY i.id")
 	List<UserItem> findAllByUserIdAndType(@Param("userId") Long userId, @Param("type") ShopItemType type);
 }

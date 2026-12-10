@@ -33,7 +33,7 @@ public class ShopMapper {
 		return toInventoryItem(owned, owned.getQuantity());
 	}
 
-	/** {@code quantity}: what the learner holds now, e.g. after a pending Streak Freeze settlement (streak_freeze.md §3.2). */
+	/** quantity là số lượng user có thể dùng hiện tại, sau khi tính lượt giữ streak chưa quyết toán nếu có. */
 	public InventoryDTO.Item toInventoryItem(UserItem owned, int quantity) {
 		ShopItem item = owned.getItem();
 		return new InventoryDTO.Item(item.getId(), item.getCode(), item.getType(), item.getStatus(), item.getName(),

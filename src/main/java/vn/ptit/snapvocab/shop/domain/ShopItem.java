@@ -48,7 +48,7 @@ public class ShopItem extends BaseTimeEntity {
 	@Column(nullable = false, unique = true, length = 64)
 	private String code;
 
-	// VARCHAR, not a MySQL ENUM: ddl-auto never adds an enum value, so a new type would fail to insert (shop.md §9).
+	// Dùng VARCHAR cho loại vật phẩm để có thể thêm mã enum mà không bị kiểu ENUM của DB từ chối.
 	@Enumerated(EnumType.STRING)
 	@JdbcTypeCode(SqlTypes.VARCHAR)
 	@Column(nullable = false, length = 30)
@@ -102,7 +102,7 @@ public class ShopItem extends BaseTimeEntity {
 	@Builder.Default
 	private Long version = 0L;
 
-	/** shop.md §2.3 / streak_freeze.md PD-SF-03 defaults; publish validation normally guarantees the field is set. */
+	/** Dùng mặc định khi dữ liệu cũ thiếu. Luồng mở bán hiện kiểm tra trường này. */
 	public int maxQuantityOrDefault() {
 		return maxQuantity != null ? maxQuantity : type == ShopItemType.STREAK_FREEZE ? 2 : 5;
 	}
