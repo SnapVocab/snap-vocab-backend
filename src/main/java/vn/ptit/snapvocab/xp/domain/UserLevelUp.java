@@ -23,9 +23,8 @@ import vn.ptit.snapvocab.common.domain.BaseCreatedAtEntity;
 import vn.ptit.snapvocab.user.domain.User;
 
 /**
- * A level a learner reached by gaining XP, with the reward paid for it. At most one row per learner and level, so a
- * level is never paid twice. Levels a learner already had before levels existed have no row (no backfill).
- * Append-only except {@code seen_at}.
+ * Bản ghi mốc user vừa đạt khi cộng XP. Mỗi user và cấp chỉ ghi một lần để tránh cấp thưởng lại.
+ * Các cấp đã đạt từ trước khi có tính năng không được ghi hoặc thưởng bù. Chỉ seen_at có thể cập nhật.
  */
 @Entity
 @Table(name = "user_level_ups",
@@ -49,7 +48,7 @@ public class UserLevelUp extends BaseCreatedAtEntity {
 	@Column(name = "level_number", nullable = false)
 	private Integer levelNumber;
 
-	/** Snapshot of the level's title and reward when it was reached. */
+	/** Tên cấp và phần thưởng tại thời điểm đạt. */
 	@Column(length = 100)
 	private String title;
 
@@ -59,15 +58,15 @@ public class UserLevelUp extends BaseCreatedAtEntity {
 	@Column(name = "reward_item_code", length = 64)
 	private String rewardItemCode;
 
-	/** Units of the item actually added to the inventory (0 when it became Coin instead). */
+	/** Số đơn vị vật phẩm thực sự vào kho, bằng 0 nếu quy đổi coin. */
 	@Column(name = "reward_item_granted", nullable = false)
 	private Integer rewardItemGranted;
 
-	/** Coin paid instead of the item. */
+	/** Coin đã trả thay cho vật phẩm. */
 	@Column(name = "reward_fallback_coin", nullable = false)
 	private Long rewardFallbackCoin;
 
-	/** NULL until the app has shown the level-up popup. */
+	/** Để trống đến lúc app đã hiển thị màn báo lên cấp. */
 	@Setter
 	@Column(name = "seen_at")
 	private Instant seenAt;

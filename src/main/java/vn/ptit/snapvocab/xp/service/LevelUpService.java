@@ -42,8 +42,7 @@ import vn.ptit.snapvocab.xp.domain.dto.SeenLevelUpsResultDTO;
 import vn.ptit.snapvocab.xp.repository.UserLevelUpRepository;
 
 /**
- * Pays a level's reward the first time a learner's XP reaches it. Only levels crossed by an award are paid: a learner
- * who already had the XP when levels were introduced holds those levels without rewards or popups (no backfill).
+ * Trao thưởng lần đầu khi XP vượt qua mốc cấp. Tài khoản đã có đủ XP trước khi thêm cấp giữ cấp hiện tại và không được cấp bù thưởng.
  */
 @Slf4j
 @Service
@@ -65,15 +64,15 @@ public class LevelUpService {
 	private final NotificationRepository notificationRepository;
 	private final UserNotificationRepository userNotificationRepository;
 
-	/** Sorted level thresholds, so an award that crosses no level costs no query (most awards are a few XP). */
+	/** Giữ danh sách mốc đã sắp xếp để lượt cộng XP chưa vượt cấp không cần truy vấn. */
 	private record Thresholds(long[] values, Instant loadedAt) {
 	}
 
 	private volatile Thresholds thresholds;
 
 	/**
-	 * Called by {@link XpService#award} after it raised {@code users.exp} from {@code before} to {@code after}, inside
-	 * its transaction and holding the user row lock, so the reward and the XP commit or roll back together.
+	 * {@link XpService#award} gọi sau khi đã đổi {@code users.exp}, trong cùng transaction và khóa user.
+	 * XP và thưởng lên cấp cùng commit hoặc rollback.
 	 */
 	@Transactional(propagation = Propagation.MANDATORY)
 	public void onExpGained(User lockedUser, long before, long after) {
@@ -104,8 +103,8 @@ public class LevelUpService {
 	}
 
 	/**
-	 * One event key per learner and level; the ledgers' UNIQUE event_key backs up UNIQUE(user_id, level_number). A
-	 * reward item missing from the Shop is skipped rather than failing the XP award that crossed the level.
+	 * Mỗi cặp user và cấp có một khóa sự kiện, được bảo vệ bởi khóa duy nhất của sổ giao dịch và bảng cấp thưởng.
+	 * Bỏ qua item thưởng đã mất khỏi Shop để lượt cộng XP vẫn thành công.
 	 */
 	private UserLevelUp rewarded(User user, Level level) {
 		String eventKey = "LEVEL_REWARD:" + user.getId() + ":" + level.getLevelNumber();
@@ -138,7 +137,7 @@ public class LevelUpService {
 				.build();
 	}
 
-	/** One inbox message per award, for the highest level it reached; opens the level screen. In-app only. */
+	/** Mỗi lượt cộng XP tạo tối đa một thông báo trong app cho cấp cao nhất vừa đạt. */
 	private void notify(User user, UserLevelUp levelUp) {
 		String dedupeKey = "LEVEL_UP:" + user.getId() + ":" + levelUp.getLevelNumber();
 		if (notificationRepository.existsByDedupeKey(dedupeKey)) {
@@ -157,6 +156,7 @@ public class LevelUpService {
 		userNotificationRepository.save(UserNotification.builder().user(user).notification(notification).build());
 	}
 
+	/** Trả các mốc cấp độ và phần thưởng để app dựng lộ trình XP. */
 	@Transactional(readOnly = true)
 	public LevelRoadmapDTO roadmap(Long userId) {
 		User user = userRepository.findById(userId)
@@ -172,7 +172,7 @@ public class LevelUpService {
 				.toList());
 	}
 
-	/** Level-ups the app has not celebrated yet, lowest first. */
+	/** Lấy các mốc lên cấp user chưa xem, sắp từ cấp thấp đến cao. */
 	@Transactional(readOnly = true)
 	public List<LevelUpDTO> pending(Long userId) {
 		List<UserLevelUp> unseen = userLevelUpRepository.findByUserIdAndSeenAtIsNullOrderByLevelNumberAsc(userId);
@@ -184,7 +184,7 @@ public class LevelUpService {
 				.toList();
 	}
 
-	/** Idempotent; ids that are not the learner's unseen level-ups are ignored. */
+	/** Chỉ đánh dấu bản ghi lên cấp chưa xem và thuộc user. Gửi lại cùng danh sách không tạo thay đổi mới. */
 	@Transactional
 	public SeenLevelUpsResultDTO markSeen(Long userId, List<Long> ids) {
 		if (ids == null || ids.isEmpty() || ids.size() > MAX_SEEN_IDS
@@ -202,7 +202,7 @@ public class LevelUpService {
 						.collect(Collectors.toMap(ShopItem::getCode, Function.identity()));
 	}
 
-	/** Null-safe: most levels have no item, and {@code Map.of().get(null)} throws. */
+	/** Phần lớn mốc không có item thưởng. Kiểm tra ID rỗng vì Map.of().get(null) ném lỗi. */
 	private LevelRewardItemDTO item(Map<String, ShopItem> items, String code) {
 		return code == null ? null : item(items.get(code));
 	}

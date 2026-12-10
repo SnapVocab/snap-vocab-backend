@@ -11,8 +11,7 @@ import vn.ptit.snapvocab.user.domain.Level;
 import vn.ptit.snapvocab.user.repository.LevelRepository;
 
 /**
- * Fills the levels table with {@link LevelCatalog#defaults()} when it is empty. A table that already has rows is
- * left alone, so thresholds, titles and rewards edited in SQL survive restarts.
+ * Dùng cấu hình mặc định khi bảng cấp trống. Giữ các mốc, tên và thưởng đã lưu khi khởi động lần sau.
  */
 @Slf4j
 @Component
@@ -42,7 +41,7 @@ public class LevelCatalogSeeder implements ApplicationRunner {
 			levelRepository.saveAll(catalog);
 			log.info("Seeded {} levels", catalog.size());
 		} catch (DataIntegrityViolationException e) {
-			// Another instance seeded the table at the same moment: its rows are the same defaults.
+			// Instance khác đã thêm cùng bộ cấp mặc định trong lúc chờ.
 			log.info("Levels already seeded by another instance");
 		}
 	}
