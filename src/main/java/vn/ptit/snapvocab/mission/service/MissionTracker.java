@@ -58,17 +58,17 @@ import vn.ptit.snapvocab.user.repository.UserRepository;
 import vn.ptit.snapvocab.study.service.StudyService;
 
 /**
- * Assignment and progress of Daily Missions (daily_mission.md §4, §6). Both always join the caller's transaction
- * and assume the caller already holds the {@code users} row lock, which serializes every writer of one learner.
+ * Gán và cập nhật nhiệm vụ ngày. Hai bước đều chạy trong transaction của lớp gọi.
+ * Lớp gọi phải giữ khóa bản ghi {@code users} trước để các thay đổi của một user được thực hiện tuần tự.
  */
 @Service
 @Slf4j
 public class MissionTracker {
 
-	/** Same day boundary as Progress (daily_mission.md §3.1). */
+	/** Dùng chung mốc đổi ngày với module tiến độ. */
 	public static final ZoneId ZONE = ProgressService.ZONE;
 
-	/** Slot → categories, daily_mission.md §2.2. */
+	/** Danh mục tương ứng với từng vị trí trong bộ nhiệm vụ ngày. */
 	static final List<Set<MissionCategory>> SLOTS = List.of(
 			EnumSet.of(MissionCategory.SCAN),
 			EnumSet.of(MissionCategory.VOCABULARY),
@@ -78,7 +78,7 @@ public class MissionTracker {
 
 	public static final String POOL_INSUFFICIENT_METRIC = "mission.pool.insufficient";
 
-	/** Comma-separated triggers the calling app can render (PD-DM-13). */
+	/** Danh sách trigger mà phiên bản app đang gọi có thể hiển thị, phân tách bằng dấu phẩy. */
 	public static final String TRIGGERS_HEADER = "X-Mission-Triggers";
 
 	public enum Assignment {
@@ -98,7 +98,7 @@ public class MissionTracker {
 	private final Counter poolInsufficient;
 	private final ObjectProvider<MailService> mailService;
 	private final String alertEmail;
-	/** Last alert mail, epoch ms; one mail per {@link #ALERT_INTERVAL_MS} however many requests fail. */
+	/** Thời điểm gửi cảnh báo gần nhất tính theo mili giây. Mỗi khoảng ALERT_INTERVAL_MS gửi tối đa một email. */
 	private final AtomicLong lastAlertAt = new AtomicLong(Long.MIN_VALUE / 2);
 	static final long ALERT_INTERVAL_MS = 60 * 60 * 1000L;
 
@@ -117,9 +117,9 @@ public class MissionTracker {
 		this.shopItemRepository = shopItemRepository;
 		this.activationRepository = activationRepository;
 		this.streakFreezeService = streakFreezeService;
-		// Provider: StudyService itself depends on this tracker.
+		// Lấy StudyService theo yêu cầu vì service học cũng phụ thuộc MissionTracker.
 		this.studyService = studyService;
-		// Exported as mission_pool_insufficient_total (daily_mission.md §12); expected to stay 0, alert on any increase.
+		// Tăng bộ đếm mission_pool_insufficient_total khi thiếu mẫu. Bình thường chỉ số này bằng 0.
 		this.poolInsufficient = Counter.builder(POOL_INSUFFICIENT_METRIC)
 				.description("ensureAssigned results that could not fill 5 slots (catalog misconfigured)")
 				.register(meterRegistry.getIfAvailable(() -> Metrics.globalRegistry));
@@ -128,9 +128,8 @@ public class MissionTracker {
 	}
 
 	/**
-	 * Alert rule of daily_mission.md §12 ("any increase"): mails MISSION_ALERT_EMAIL, at most once an hour.
-	 * ponytail: in-process throttle and mail instead of Prometheus + Alertmanager; move the rule there once the
-	 * team runs a monitoring stack (the counter is already in the MeterRegistry).
+	 * Khi thiếu mẫu, gửi email tới MISSION_ALERT_EMAIL tối đa một lần mỗi giờ.
+	 * Giới hạn gửi chạy trong tiến trình hiện tại và bộ đếm đã được đăng ký để theo dõi.
 	 */
 	void alertOps(Long userId, LocalDate date, long nowMs) {
 		long last = lastAlertAt.get();
@@ -152,9 +151,9 @@ public class MissionTracker {
 	}
 
 	/**
-	 * Gives the learner exactly five missions for {@code date} once; later calls return EXISTING (daily_mission.md §4.2).
-	 * Eligibility is evaluated on the state at {@code now}, before the trigger's own mutation (PD-DM-03).
-	 * POOL_INSUFFICIENT is a business result: nothing is written and the caller decides (§4.4).
+	 * Gán đúng năm nhiệm vụ vào {@code date}. Nếu đã gán thì trả EXISTING.
+	 * Xét điều kiện tại {@code now}, trước khi hành động học thay đổi trạng thái user.
+	 * Nếu kho mẫu không đủ, trả POOL_INSUFFICIENT để lớp gọi quyết định và không ghi bộ dở dang.
 	 */
 	@Transactional(propagation = Propagation.MANDATORY)
 	public Assignment ensureAssigned(Long userId, LocalDate date, Instant now) {
@@ -182,9 +181,8 @@ public class MissionTracker {
 	}
 
 	/**
-	 * The five templates in slot order, or null when a slot has no candidate even after the core fallback.
-	 * Slots with their own candidates pick first; only then do empty slots fall back to the core templates left, so a
-	 * fallback never takes another slot's only template (daily_mission.md §4.2, PD-DM-07).
+	 * Chọn năm mẫu theo thứ tự slot. Điền slot có ứng viên riêng trước, rồi dùng các mẫu chung còn lại cho slot trống.
+	 * Trả null khi vẫn thiếu ứng viên sau bước bổ sung.
 	 */
 	static List<MissionTemplate> choose(List<MissionTemplate> eligible, Set<String> yesterdayCodes) {
 		List<List<MissionTemplate>> one = walk(eligible, pool -> List.of(pickFresh(pool, yesterdayCodes)));
@@ -192,18 +190,16 @@ public class MissionTracker {
 	}
 
 	/**
-	 * Every set {@link #choose} can return: weights are at least 1 and the yesterday preference only changes odds,
-	 * so every branch is possible. Empty when no set can be filled. The Admin outlook computes the same in the browser;
-	 * shared vectors keep the two in step (TD-ADS-09).
+	 * Liệt kê mọi bộ mà {@link #choose} có thể tạo. Trọng số dương và ưu tiên tránh trùng hôm qua chỉ đổi xác suất.
+	 * Trả rỗng nếu không đủ bộ. Admin dùng cùng quy tắc để dự báo.
 	 */
 	static List<List<MissionTemplate>> outcomes(List<MissionTemplate> eligible) {
 		return walk(eligible, pool -> pool);
 	}
 
 	/**
-	 * Min/max Coin of any 5-mission set the current app can be handed from {@code active}, over every eligibility mix;
-	 * null when no mix fills the 5 slots. Max counts an item reward's fallback Coin. Mirror of the admin's
-	 * dailyOutlook(…, [CLIENTS.current]).coin (domains/admin-missions/mappers.ts), so every trigger is renderable.
+	 * Tính coin thấp nhất và cao nhất trong bộ năm nhiệm vụ cho từng nhóm điều kiện của app hiện tại.
+	 * Trả null nếu không nhóm nào điền đủ slot. Khi tìm mức cao nhất, tính cả coin quy đổi từ item thưởng.
 	 */
 	static int[] dailyCoinRange(List<MissionTemplate> active) {
 		List<MissionEligibilityRule> gates = Arrays.stream(MissionEligibilityRule.values())
@@ -228,7 +224,7 @@ public class MissionTracker {
 		return range;
 	}
 
-	/** Fills the slots in choose's order; {@code branch} picks one template (choose) or all of them (outcomes). */
+	/** Điền slot theo thứ tự của choose. Hàm branch lấy một mẫu khi gán ngẫu nhiên hoặc toàn bộ ứng viên khi liệt kê kết quả. */
 	private static List<List<MissionTemplate>> walk(List<MissionTemplate> eligible,
 			Function<List<MissionTemplate>, List<MissionTemplate>> branch) {
 		List<Integer> order = new ArrayList<>();
@@ -254,7 +250,7 @@ public class MissionTracker {
 				? candidates(eligible, chosen, t -> SLOTS.get(slot).contains(t.getCategory()))
 				: candidates(eligible, chosen, t -> t.getCategory().isCore());
 		if (pool.isEmpty()) {
-			return; // POOL_INSUFFICIENT on this path
+			return; // Bộ mẫu thiếu ứng viên ở nhánh này.
 		}
 		for (MissionTemplate t : branch.apply(pool)) {
 			picks[slot] = t;
@@ -289,9 +285,8 @@ public class MissionTracker {
 	}
 
 	/**
-	 * Triggers the app behind the current request can render: its {@code X-Mission-Triggers} header, or
-	 * {@link MissionTriggerEvent#LEGACY} when it sends none (older builds). Unknown names are ignored. Outside an HTTP
-	 * request (jobs, service-level tests) nothing is filtered.
+	 * Đọc X-Mission-Triggers để lọc trigger app có thể hiển thị. App cũ thiếu header dùng danh sách LEGACY.
+	 * Bỏ qua tên lạ. Tác vụ ngoài HTTP dùng toàn bộ trigger.
 	 */
 	public static Set<MissionTriggerEvent> clientTriggers() {
 		if (!(RequestContextHolder.getRequestAttributes() instanceof ServletRequestAttributes request)) {
@@ -309,9 +304,8 @@ public class MissionTracker {
 	}
 
 	/**
-	 * Catalog invariant (daily_mission.md §4.2): a learner eligible only for {@code NONE} templates, on an app that
-	 * renders only the legacy triggers, still gets 5 missions; newer apps see a superset (PD-DM-13).
-	 * Mirrored by {@code dm_assert_catalog_invariant()} in migration_daily_mission_triggers_v2.sql.
+	 * Danh mục phải đủ năm nhiệm vụ cho cả người học chỉ có điều kiện NONE và app chỉ hiển thị trigger LEGACY.
+	 * App mới có thể dùng thêm trigger. Migration DB kiểm tra cùng quy tắc.
 	 */
 	public static boolean satisfiesInvariant(List<MissionTemplate> activeTemplates) {
 		Map<Boolean, Long> byCore = activeTemplates.stream()
@@ -323,9 +317,9 @@ public class MissionTracker {
 	}
 
 	/**
-	 * Advances every open mission of the day this action matches, inside the action's transaction (daily_mission.md §6.2).
-	 * No missions for {@code date} (e.g. POOL_INSUFFICIENT) ⇒ nothing happens. A constraint violation propagates and
-	 * rolls the whole action back; it is never caught here.
+	 * Tìm nhiệm vụ đang mở theo ngày và trigger của hành động học. Kiểm tra điều kiện và sourceKey
+	 * để mỗi hành động chỉ được tính một lần cho từng nhiệm vụ.
+	 * Ngày chưa gán nhiệm vụ sẽ không có dòng để cập nhật. Lỗi ràng buộc làm rollback cả hành động học.
 	 */
 	@Transactional(propagation = Propagation.MANDATORY)
 	public void apply(Long userId, LocalDate date, MissionTriggerEvent trigger, String sourceKey, MissionFacts facts,
@@ -336,7 +330,7 @@ public class MissionTracker {
 				continue;
 			}
 			if (trigger == MissionTriggerEvent.TOPIC_ITEM_CREATED) {
-				// Lifetime word credit: a word advances at most one add-word mission, ever (§5.5).
+				// Một từ chỉ được tính một lần trong suốt quá trình học cho nhóm nhiệm vụ thêm từ.
 				if (!facts.quizReady() || wordCreditRepository.existsByUserIdAndWordHash(userId, facts.wordHash())) {
 					continue;
 				}
@@ -356,8 +350,8 @@ public class MissionTracker {
 	}
 
 	/**
-	 * SHA-256 of the normalized target word (daily_mission.md §5.5): NFC → trim → collapse whitespace → lower-case (ROOT).
-	 * Trim and collapse use Unicode whitespace so a pasted no-break space is not a different word.
+	 * Chuẩn hóa từ theo NFC, bỏ khoảng trắng hai đầu, gộp khoảng trắng và chuyển chữ thường trước khi băm SHA-256.
+	 * Dùng khoảng trắng Unicode để từ dán từ nguồn khác vẫn được nhận diện trùng.
 	 */
 	public static byte[] wordHash(String targetWord) {
 		String normalized = Normalizer.normalize(targetWord, Normalizer.Form.NFC)
@@ -371,7 +365,7 @@ public class MissionTracker {
 		}
 	}
 
-	/** daily_mission.md §4.3, evaluated lazily and at most once per rule. */
+	/** Tính điều kiện khi cần và ghi nhớ kết quả từng quy tắc trong lần xét. */
 	private final class Eligibility implements Predicate<MissionTemplate> {
 
 		private final Long userId;
@@ -393,7 +387,7 @@ public class MissionTracker {
 			return cache.computeIfAbsent(template.getEligibilityRule(), this::evaluate);
 		}
 
-		/** Cards in today's study session as the Learn tab shows it, read once; 0 without StudyService. */
+		/** Đọc một lần số thẻ từ hàng đợi học hôm nay. Dùng 0 nếu thiếu StudyService. */
 		private int studyCards() {
 			if (studyCards == null) {
 				StudyService study = studyService.getIfAvailable();
@@ -412,7 +406,7 @@ public class MissionTracker {
 					User user = userRepository.getReferenceById(userId);
 					Map<Long, Integer> quantities = owned().stream()
 							.collect(Collectors.toMap(ui -> ui.getItem().getId(), UserItem::getQuantity));
-					// Same quantities the Shop catalog shows: pending Streak Freeze settlement applied (streak_freeze.md §3.2).
+					// Hiển thị số lượt giữ streak sau khi đã tính phần cần dùng, giống số lượng trên Shop.
 					quantities.putAll(streakFreezeService.unitsLeft(user, owned(), missionDate(now)));
 					yield shopItemRepository.findCatalog(now, null).stream()
 							.anyMatch(item -> ShopPurchasePolicy.canBuyNow(item, quantities.getOrDefault(item.getId(), 0),

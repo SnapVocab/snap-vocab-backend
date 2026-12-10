@@ -7,7 +7,7 @@ import vn.ptit.snapvocab.mission.domain.enumeration.MissionCategory;
 import vn.ptit.snapvocab.mission.domain.enumeration.MissionEligibilityRule;
 import vn.ptit.snapvocab.mission.domain.enumeration.MissionTriggerEvent;
 
-/** Admin view of a catalog row (daily_mission.md §8.3). */
+/** Cấu hình một mẫu nhiệm vụ dùng trong trang quản trị. */
 public record MissionTemplateDTO(Long id, String code, String name, String description, MissionCategory category,
 		MissionTriggerEvent triggerEvent, Integer minQuizAccuracyPercent, Integer quizRequestedCount,
 		Integer targetValue, Integer rewardCoin, Integer rewardXp, String rewardItemCode,

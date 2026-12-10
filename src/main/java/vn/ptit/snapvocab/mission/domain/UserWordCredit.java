@@ -20,7 +20,7 @@ import org.hibernate.annotations.JdbcTypeCode;
 import org.hibernate.type.SqlTypes;
 import vn.ptit.snapvocab.user.domain.User;
 
-/** Lifetime, append-only: a normalized word advances an add-word mission at most once per account (daily_mission.md §5.5, §7.6). */
+/** Một từ đã chuẩn hóa chỉ tăng một nhiệm vụ thêm từ trong suốt thời gian của tài khoản. */
 @Entity
 @Table(name = "user_word_credits",
 		uniqueConstraints = @UniqueConstraint(name = "uq_user_word_credits_word", columnNames = {"user_id", "word_hash"}),
@@ -47,7 +47,7 @@ public class UserWordCredit {
 	@JoinColumn(name = "user_daily_mission_id", nullable = false)
 	private UserDailyMission userDailyMission;
 
-	/** {@code actionInstant} of the add-item that spent the credit. */
+	/** Thời điểm thêm thẻ đã dùng lượt ghi nhận từ này. */
 	@Column(name = "created_at", nullable = false, updatable = false)
 	private Instant createdAt;
 }

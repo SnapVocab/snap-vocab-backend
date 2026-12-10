@@ -8,7 +8,7 @@ import vn.ptit.snapvocab.mission.domain.enumeration.DailyMissionStatus;
 import vn.ptit.snapvocab.mission.domain.enumeration.MissionCategory;
 import vn.ptit.snapvocab.mission.domain.enumeration.MissionTriggerEvent;
 
-/** {@code GET /api/me/daily-missions} (daily_mission.md §8.1). */
+/** Bộ nhiệm vụ của người học trong ngày hiện tại. */
 public record DailyMissionsDTO(LocalDate missionDate, String timezone, Instant serverNow, Instant resetAt,
 		List<Mission> missions) {
 
@@ -25,7 +25,7 @@ public record DailyMissionsDTO(LocalDate missionDate, String timezone, Instant s
 		}
 	}
 
-	/** {@code itemName} is the item's current name (editable after publish), for display; {@code itemCode} is the snapshot. */
+	/** itemName là tên vật phẩm hiện tại để hiển thị. itemCode giữ mã đã lưu trong nhiệm vụ. */
 	public record Reward(int coin, int xp, String itemCode, String itemName, Integer itemFallbackCoin) {
 	}
 }

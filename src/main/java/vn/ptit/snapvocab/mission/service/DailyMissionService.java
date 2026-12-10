@@ -34,7 +34,7 @@ import vn.ptit.snapvocab.user.repository.UserRepository;
 import vn.ptit.snapvocab.xp.domain.XpSourceType;
 import vn.ptit.snapvocab.xp.service.XpService;
 
-/** Learner Daily Mission API (daily_mission.md §8.1, §8.2). */
+/** API đọc bộ nhiệm vụ hằng ngày và nhận thưởng của người học. */
 @Service
 @Slf4j
 public class DailyMissionService {
@@ -68,9 +68,9 @@ public class DailyMissionService {
 	}
 
 	/**
-	 * Today's five missions, assigning them first if this is the day's first trigger. Never writes progress.
-	 * A mission the calling app cannot render is left out: the day's set may have been assigned from a newer app on
-	 * another device, and builds before PD-DM-13 crash on an unknown trigger.
+	 * Lấy năm nhiệm vụ hôm nay, gán bộ nếu đây là lần đầu trong ngày. Bước đọc này không tăng tiến độ.
+	 * Ẩn nhiệm vụ có trigger mà phiên bản app đang gọi chưa hỗ trợ, chẳng hạn bộ đã được gán từ máy khác dùng app mới hơn
+	 *
 	 */
 	@Transactional(isolation = Isolation.READ_COMMITTED)
 	public DailyMissionsDTO getToday(Long userId) {
@@ -89,21 +89,21 @@ public class DailyMissionService {
 						.toList());
 	}
 
-	/** What the learner reads for a reward item; null without one. One lookup per item mission (at most five). */
+	/** Đọc phần item thưởng để app hiển thị. Nhiệm vụ không có item trả null. */
 	private String itemName(String itemCode) {
 		return itemCode == null ? null : shopItemRepository.findByCode(itemCode).map(ShopItem::getName).orElse(null);
 	}
 
 	/**
-	 * Pays one completed mission of today, exactly once (daily_mission.md §8.2). Coin, XP, item, receipt and status
-	 * commit together. The mission is the idempotency anchor: a claimed mission always replays, whatever the key.
+	 * Trả thưởng một lần cho nhiệm vụ đã hoàn thành trong ngày.
+	 * Coin, XP, item, biên nhận và trạng thái commit cùng nhau. Nhiệm vụ đã nhận thưởng trả lại biên nhận cũ dù key khác.
 	 */
 	public MissionClaimResultDTO claim(Long userId, Long missionId, String idempotencyKey) {
 		String key = Economy.requireKey(idempotencyKey);
 		try {
 			return transaction.execute(status -> doClaim(userId, missionId, key));
 		} catch (DataIntegrityViolationException e) {
-			// Same last line of defence as ShopService: the failed transaction is gone; re-evaluate on committed state.
+			// Transaction trước đã rollback. Đọc lại dữ liệu đã commit để xử lý lượt nhận đồng thời.
 			log.info("Mission claim {}:{} hit a constraint, re-evaluating: {}", missionId, key,
 					e.getMostSpecificCause().getMessage());
 			entityManager.clear();
@@ -111,21 +111,25 @@ public class DailyMissionService {
 		}
 	}
 
+	/** Khóa user và nhiệm vụ để kiểm tra lại hạn nhận, trả thưởng và lưu biên nhận. */
 	private MissionClaimResultDTO doClaim(Long userId, Long missionId, String key) {
 		User user = Economy.lockUser(userRepository, userId);
 		UserDailyMission mission = missionRepository.findOwnedForUpdate(missionId, userId)
 				.orElseThrow(() -> new MissionException(MissionErrorCode.MISSION_NOT_FOUND,
 						"Mission " + missionId + " not found"));
+		// Kiểm tra key này có bị dùng cho một nhiệm vụ khác của cùng user không.
 		UserDailyMissionClaim byKey = claimRepository.findByUserIdAndIdempotencyKey(userId, key).orElse(null);
 		if (byKey != null && !byKey.getUserDailyMission().getId().equals(mission.getId())) {
 			throw new MissionException(MissionErrorCode.IDEMPOTENCY_KEY_REUSED,
 					"Idempotency-Key was already used to claim another mission");
 		}
+		// Nếu đã nhận, lấy biên nhận cũ thay vì cộng coin, XP hoặc item thêm một lần.
+		// Ví dụ app bị timeout sau khi nhận 20 coin. Lần gọi lại đọc biên nhận chứa 20 coin, ví của user không tăng thêm.
 		if (mission.getStatus() == DailyMissionStatus.CLAIMED) {
 			UserDailyMissionClaim claim = claimRepository.findByUserDailyMissionId(mission.getId()).orElseThrow();
 			return result(mission, claim, user, true);
 		}
-		// Deadline is judged after the lock is held (§3.3): a request sent at 23:59:59 that waits past 00:00 expires.
+		// So hạn nhận thưởng sau khi lấy khóa. Request gửi lúc 23:59:59 có thể hết hạn nếu chờ qua 00:00.
 		Instant now = Economy.now();
 		if (mission.getMissionDate().isBefore(MissionTracker.missionDate(now))) {
 			throw new MissionException(MissionErrorCode.MISSION_EXPIRED, "Mission " + missionId + " has expired");
@@ -141,13 +145,14 @@ public class DailyMissionService {
 					mission.getName(), eventKey);
 		}
 		if (mission.getRewardXp() > 0) {
-			// MISSION_REWARD is not boostable (shop.md S6): the booster never multiplies mission XP.
+			// XP thưởng của nhiệm vụ không áp dụng hệ số booster.
 			xpService.award(userId, XpSourceType.MISSION_REWARD, mission.getRewardXp(), eventKey);
 		}
 		RewardGrant grant = mission.getRewardItemCode() == null
 				? new RewardGrant(0, 0)
 				: rewardService.grantShopItemReward(userId, mission.getRewardItemCode(), 1,
 						mission.getRewardItemFallbackCoin(), CoinSourceType.MISSION_REWARD, eventKey + ":ITEM");
+		// Chốt số thưởng thực nhận vào biên nhận để lần gửi lại trả đúng kết quả đã cấp.
 		UserDailyMissionClaim claim = claimRepository.save(UserDailyMissionClaim.builder()
 				.userDailyMission(mission)
 				.user(user)

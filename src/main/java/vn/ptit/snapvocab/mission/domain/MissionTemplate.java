@@ -24,7 +24,7 @@ import vn.ptit.snapvocab.mission.domain.enumeration.MissionCategory;
 import vn.ptit.snapvocab.mission.domain.enumeration.MissionEligibilityRule;
 import vn.ptit.snapvocab.mission.domain.enumeration.MissionTriggerEvent;
 
-/** Mission Pool entry (daily_mission.md §7.1). Learners never see it directly: assignment copies a snapshot. */
+/** Mẫu trong danh mục nhiệm vụ. Khi giao, backend tạo bản sao dữ liệu riêng cho người học. */
 @Entity
 @Table(name = "mission_templates",
 		uniqueConstraints = @UniqueConstraint(name = "uq_mission_templates_code", columnNames = "code"))
@@ -39,7 +39,7 @@ import vn.ptit.snapvocab.mission.domain.enumeration.MissionTriggerEvent;
 @Builder
 public class MissionTemplate extends BaseTimeEntity {
 
-	/** Shared with the {@link UserDailyMission} snapshot, which must satisfy the same rules. */
+	/** Cùng quy tắc với bản sao trong {@link UserDailyMission}. */
 	static final String QUIZ_FILTERS_CHECK = "(min_quiz_accuracy_percent IS NULL OR min_quiz_accuracy_percent BETWEEN 1 AND 100)"
 			+ " AND (quiz_requested_count IS NULL OR quiz_requested_count IN (5, 10, 20))"
 			+ " AND (trigger_event IN ('QUIZ_COMPLETED', 'PRONUNCIATION_PRACTICED') OR (min_quiz_accuracy_percent IS NULL AND quiz_requested_count IS NULL))"

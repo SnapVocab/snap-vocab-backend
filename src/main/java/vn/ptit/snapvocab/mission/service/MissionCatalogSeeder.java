@@ -20,13 +20,8 @@ import vn.ptit.snapvocab.mission.domain.enumeration.MissionTriggerEvent;
 import vn.ptit.snapvocab.mission.repository.MissionTemplateRepository;
 
 /**
- * Seeds the MVP catalog (daily_mission.md §5.1, §7.7) by code, never overwriting an existing row, then checks the
- * catalog invariant:
- * <ul>
- * <li>no active template at all ⇒ the feature is not activated yet: WARN, startup continues, GET answers 503;</li>
- * <li>any active template ⇒ the catalog is live and must satisfy the invariant, else startup fails, whether the rows
- * came from this seed, SQL or a future Admin.</li>
- * </ul>
+ * Thêm mẫu mặc định còn thiếu theo mã và giữ các mẫu đã lưu.
+ * Danh mục chưa bật mẫu nào vẫn cho khởi động và API báo chưa sẵn sàng. Khi có mẫu bật, phải kiểm tra đủ bộ hợp lệ.
  */
 @Component
 @Slf4j
@@ -50,7 +45,7 @@ public class MissionCatalogSeeder implements ApplicationRunner {
 		seed(mvpCatalog());
 	}
 
-	/** Each new template and its "Hệ thống" audit row (actor null) commit together (admin_audit_log_backend.md §4.4.6). */
+	/** Each new template and its "Hệ thống" audit row (actor null) commit together. */
 	void seed(List<MissionTemplate> catalog) {
 		for (MissionTemplate template : catalog) {
 			if (templateRepository.findByCode(template.getCode()).isEmpty()) {
@@ -72,7 +67,7 @@ public class MissionCatalogSeeder implements ApplicationRunner {
 		}
 	}
 
-	/** daily_mission.md §5.1; UI names of ADD_5_WORDS, FINISH_2_SHORT_QUIZZES, PERFECT_MINI_QUIZ per COPY-DM-01; STUDY_5_CARDS, SCAN_SAVE_3_WORDS per PD-DM-07. */
+	/** Tên hiển thị của các nhiệm vụ mặc định cho thêm từ, quiz ngắn, quiz đúng hết, học thẻ và lưu từ scan. */
 	static List<MissionTemplate> mvpCatalog() {
 		return List.of(
 				template("ADD_5_WORDS", "Góp Nhặt Từ Mới", "Thêm 5 từ mới có nghĩa", MissionCategory.VOCABULARY,
@@ -92,15 +87,13 @@ public class MissionCatalogSeeder implements ApplicationRunner {
 				template("BUY_SHOP_ITEM", "Ghé Thăm Cửa Hàng", "Mua 1 vật phẩm trong Shop", MissionCategory.SHOP,
 						MissionTriggerEvent.SHOP_ITEM_PURCHASED, null, null, 1, 5, 10,
 						MissionEligibilityRule.HAS_PURCHASABLE_ITEM),
-				// New triggers: only an app that lists them in X-Mission-Triggers is handed these (PD-DM-13), so they ship on.
+				// Các mẫu có hành động mới chỉ được giao cho app khai báo hỗ trợ trong X-Mission-Triggers.
 				template("STUDY_5_CARDS", "Lật Thẻ Mỗi Ngày", "Học hoặc ôn 5 thẻ", MissionCategory.SRS,
 						MissionTriggerEvent.SRS_REVIEW_COMPLETED, null, null, 5, 15, 30, MissionEligibilityRule.NONE),
 				template("SCAN_SAVE_3_WORDS", "Săn Từ Qua Ảnh", "Lưu 3 từ từ ảnh bạn đã quét", MissionCategory.SCAN,
 						MissionTriggerEvent.SCAN_WORD_SAVED, null, null, 3, 10, 20, MissionEligibilityRule.NONE),
-				// Variants (PD-DM-12): a second template per slot so "not yesterday's" has something to pick. Coin
-				// never above the slot's other template, so the daily ceiling stays 75 Coin (PD-DM-02, PO 2026-10-22).
-				// ADD_3_WORDS uses a legacy trigger, so older apps would get it too, and there slots 1 and 3 still fall
-				// back to core: it would often land beside ADD_5_WORDS. Off until those apps are gone (Admin turns it on).
+				// Thêm mẫu thay thế để tránh lặp nhiệm vụ hôm qua, giữ trần 75 coin mỗi ngày.
+				// Giữ ADD_3_WORDS ở trạng thái tắt để app cũ không thường nhận cùng lúc với ADD_5_WORDS khi dùng nhóm mẫu dự phòng.
 				inactive(template("ADD_3_WORDS", "Thêm Vài Từ Mới", "Thêm 3 từ mới có nghĩa", MissionCategory.VOCABULARY,
 						MissionTriggerEvent.TOPIC_ITEM_CREATED, null, null, 3, 10, 15, MissionEligibilityRule.NONE)),
 				template("SCAN_SAVE_5_WORDS", "Thợ Săn Ảnh", "Lưu 5 từ từ ảnh bạn đã quét", MissionCategory.SCAN,
