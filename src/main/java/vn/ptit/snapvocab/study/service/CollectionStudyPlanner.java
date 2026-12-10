@@ -18,7 +18,7 @@ import vn.ptit.snapvocab.vocab.domain.enumeration.CollectionType;
 import vn.ptit.snapvocab.vocab.repository.CollectionRepository;
 import vn.ptit.snapvocab.vocab.repository.TopicRepository;
 
-/** Shared calculation for list counts, Home, queues and the transactional rating guard. */
+/** Dùng chung cách tính hạn mức cho danh sách, Home, hàng đợi và bước kiểm tra khi chấm thẻ. */
 @Service
 @RequiredArgsConstructor
 @Transactional(readOnly = true)
@@ -95,7 +95,7 @@ public class CollectionStudyPlanner {
         settingsService.accessibleCollection(userId, collectionId);
         Snapshot snapshot = snapshot(userId, List.of(collectionId), Instant.now());
         Budget budget = snapshot.budgets.get(collectionId);
-        // Hidden topics (OQ-CNT-01) leave the per-topic list; their due reviews still count in the collection total.
+        // Ẩn topic khỏi danh sách chọn riêng. Các thẻ đang ôn trong topic đó vẫn tính vào tổng của collection.
         List<Topic> topics = topicRepository.findByCollectionId(collectionId).stream()
                 .filter(topic -> topic.getHiddenAt() == null).toList();
         Map<Long, List<Long>> children = new HashMap<>();

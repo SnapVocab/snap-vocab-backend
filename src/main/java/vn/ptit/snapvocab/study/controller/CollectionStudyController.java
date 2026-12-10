@@ -32,33 +32,39 @@ public class CollectionStudyController {
     private final CollectionStudySettingsService settingsService;
     private final CollectionStudyPlanner planner;
 
+    /** Đọc giới hạn thẻ mới và thẻ ôn của bộ từ đối với người gọi. */
     @GetMapping("/settings")
     public ResponseEntity<CollectionStudySettingsDTO> getSettings(@PathVariable Long collectionId) {
         return ResponseEntity.ok(settingsService.get(currentUserId(), collectionId));
     }
 
+    /** Lấy user hiện tại và lưu các giới hạn mà họ chọn cho bộ từ. */
     @PutMapping("/settings")
     public ResponseEntity<CollectionStudySettingsDTO> updateSettings(@PathVariable Long collectionId,
             @Valid @RequestBody UpdateCollectionStudySettingsRequest request) {
         return ResponseEntity.ok(settingsService.update(currentUserId(), collectionId, request));
     }
 
+    /** Bỏ thiết lập cá nhân để dùng hạn mức mặc định. */
     @DeleteMapping("/settings")
     public ResponseEntity<Void> resetSettings(@PathVariable Long collectionId) {
         settingsService.reset(currentUserId(), collectionId);
         return ResponseEntity.noContent().build();
     }
 
+    /** Trả số thẻ có thể học hôm nay trong bộ từ sau khi áp hạn mức. */
     @GetMapping("/today")
     public ResponseEntity<CollectionStudyOverviewDTO> overview(@PathVariable Long collectionId) {
         return ResponseEntity.ok(planner.overview(currentUserId(), collectionId));
     }
 
+	/** Lấy phiên học chỉ gồm thẻ thuộc bộ từ được chọn. */
 	@GetMapping("/queue")
 	public ResponseEntity<StudyQueueDTO> getQueue(@PathVariable Long collectionId) {
 		return ResponseEntity.ok(studyService.getCollectionQueue(currentUserId(), collectionId));
 	}
 
+	/** Nhận mức chấm và khóa gửi lại nếu có. Service kiểm tra thẻ thuộc bộ từ trước khi chạy FSRS. */
 	@PostMapping("/items/{topicItemId}/reviews")
 	public ResponseEntity<ReviewResultDTO> submitRating(@PathVariable Long collectionId,
 			@PathVariable Long topicItemId, @Valid @RequestBody SubmitRatingRequest request,
