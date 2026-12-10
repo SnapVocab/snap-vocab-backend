@@ -4,13 +4,13 @@ import com.fasterxml.jackson.annotation.JsonUnwrapped;
 import java.util.List;
 import vn.ptit.snapvocab.common.dto.Meta;
 
-/** Contract of snapAdmin domains/admin-learners/types.ts; times are ISO-8601 UTC strings. */
+/** Dữ liệu quản trị người học. Thời điểm dùng chuỗi ISO-8601 theo UTC. */
 public final class AdminUserDTOs {
 
 	private AdminUserDTOs() {
 	}
 
-	/** ACTIVE = email verified; PENDING = never verified; BANNED = locked by an admin. */
+	/** ACTIVE là đã xác minh email, PENDING là chưa xác minh, BANNED là đã bị admin khóa. */
 	public enum Status {
 		ACTIVE, PENDING, BANNED
 	}
@@ -51,6 +51,6 @@ public final class AdminUserDTOs {
 			Progress progress, List<Long> activity30d, Missions missions7d, List<Badge> badges, Wallet wallet,
 			List<Item> items, Scans scans, List<Event> timeline) {}
 
-	/** POST …/ban and …/unban; the reason is required to ban (10..500), optional to unban. */
+	/** Body khóa hoặc mở khóa. Khi khóa cần lý do từ 10 đến 500 ký tự, còn khi mở khóa có thể bỏ qua. */
 	public record ReasonRequest(String reason) {}
 }

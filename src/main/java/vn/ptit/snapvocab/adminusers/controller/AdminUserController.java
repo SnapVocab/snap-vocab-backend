@@ -26,7 +26,7 @@ public class AdminUserController {
 	private final AdminUserService service;
 
 	@GetMapping
-	@Operation(summary = "Learners, filtered and paged, with population counts")
+	@Operation(summary = "Danh sách người học theo bộ lọc, có phân trang và số lượng theo trạng thái")
 	public ResponseEntity<ListResponse> list(@RequestParam(required = false) String q,
 			@RequestParam(required = false) String status, @RequestParam(required = false) String activity,
 			@RequestParam(required = false) String sort, @RequestParam(defaultValue = "0") int page,
@@ -35,25 +35,25 @@ public class AdminUserController {
 	}
 
 	@GetMapping("/{id}")
-	@Operation(summary = "One learner's profile: progress, activity, missions, badges, wallet, scans")
+	@Operation(summary = "Hồ sơ người học gồm tiến độ, hoạt động, nhiệm vụ, huy hiệu, ví và lượt scan")
 	public ResponseEntity<Detail> get(@PathVariable Long id) {
 		return ResponseEntity.ok(service.detail(id));
 	}
 
 	@PostMapping("/{id}/ban")
-	@Operation(summary = "Lock the account (reason 10..500 required); audited")
+	@Operation(summary = "Khóa tài khoản và ghi audit. Lý do dài từ 10 đến 500 ký tự")
 	public ResponseEntity<Detail> ban(@PathVariable Long id, @RequestBody(required = false) ReasonRequest body) {
 		return ResponseEntity.ok(service.ban(id, body == null ? null : body.reason()));
 	}
 
 	@PostMapping("/{id}/unban")
-	@Operation(summary = "Unlock the account (reason optional); audited")
+	@Operation(summary = "Mở khóa tài khoản và ghi audit. Có thể gửi kèm lý do")
 	public ResponseEntity<Detail> unban(@PathVariable Long id, @RequestBody(required = false) ReasonRequest body) {
 		return ResponseEntity.ok(service.unban(id, body == null ? null : body.reason()));
 	}
 
 	@PostMapping("/{id}/password-reset")
-	@Operation(summary = "Send the app's password-reset email; audited")
+	@Operation(summary = "Gửi email đặt lại mật khẩu cho người học và ghi audit")
 	public ResponseEntity<Void> passwordReset(@PathVariable Long id) {
 		service.sendPasswordReset(id);
 		return ResponseEntity.noContent().build();
