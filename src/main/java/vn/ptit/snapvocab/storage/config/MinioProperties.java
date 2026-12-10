@@ -8,14 +8,14 @@ import org.springframework.boot.context.properties.ConfigurationProperties;
 public class MinioProperties {
 
 	private String endpoint;
-	/** Optional backend-only S3 endpoint; public URLs continue to use endpoint. */
+	/** Địa chỉ S3 tùy chọn cho backend. URL trả cho client vẫn dùng endpoint công khai. */
 	private String internalEndpoint;
 	private String region = "us-east-1";
 	private String accessKey;
 	private String secretKey;
 	private String bucket;
 
-	/** Public bucket root, e.g. https://cdn.example.com/snapvocab; defaults to endpoint/bucket. */
+	/** Địa chỉ gốc công khai của bucket. Nếu để trống, dùng endpoint và tên bucket. */
 	private String publicBaseUrl;
 }
 
