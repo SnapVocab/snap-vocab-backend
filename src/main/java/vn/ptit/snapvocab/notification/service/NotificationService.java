@@ -45,13 +45,13 @@ import vn.ptit.snapvocab.notification.repository.UserNotificationRepository;
 import vn.ptit.snapvocab.notification.repository.UserNotificationRepository.NotificationReadCount;
 import vn.ptit.snapvocab.user.repository.UserRepository;
 
-/** Inbox (A1–A4) and admin SYSTEM messages (A8), notification.md §4.3. */
+/** Quản lý hộp thông báo của người học và thông báo hệ thống do admin tạo. */
 @Slf4j
 @Service
 @RequiredArgsConstructor
 public class NotificationService {
 
-	/** §2.3. The app re-checks against its own copy and treats unknown routes as null. */
+	/** Client kiểm tra lại đích điều hướng bằng danh sách của app và bỏ qua route lạ. */
 	public static final Set<String> ROUTES = Set.of("/study/select", "/missions", "/shop", "/stats", "/settings",
 			"/level-progress");
 
@@ -75,11 +75,11 @@ public class NotificationService {
 	private final AdminAuditService audit;
 	private final ObjectMapper objectMapper;
 
-	/** What the admin sent, for the audit row (admin_audit_log_backend.md §4.4.3). */
+	/** Gom nội dung admin đã gửi để ghi audit. */
 	private record NotificationAudit(String title, String content, String route, Integer recipientCount) {
 	}
 
-	/** {@code size} is clamped to [1, 50], never rejected. */
+	/** Giới hạn size từ 1 đến 50 bằng cách kéo giá trị về biên hợp lệ. */
 	@Transactional(readOnly = true)
 	public NotificationPageDTO list(Long userId, Long cursor, Integer size) {
 		int limit = size == null ? DEFAULT_PAGE_SIZE : Math.max(1, Math.min(size, MAX_PAGE_SIZE));
@@ -89,12 +89,13 @@ public class NotificationService {
 		return new NotificationPageDTO(rows.stream().map(NotificationService::toItem).toList(), nextCursor);
 	}
 
+	/** Đếm thông báo chưa đọc của user để hiển thị số trên biểu tượng hộp thư. */
 	@Transactional(readOnly = true)
 	public UnreadCountDTO unreadCount(Long userId) {
 		return new UnreadCountDTO(userNotificationRepository.countByUserIdAndIsReadFalse(userId));
 	}
 
-	/** Idempotent: an already read row keeps its first readAt. */
+	/** Đánh dấu đã đọc một lần. Request gửi lại giữ nguyên readAt ban đầu. */
 	@Transactional
 	public NotificationReadDTO markRead(Long userId, Long id) {
 		UserNotification row = userNotificationRepository.findByIdAndUserId(id, userId)
@@ -107,12 +108,13 @@ public class NotificationService {
 		return new NotificationReadDTO(row.getId(), true, row.getReadAt());
 	}
 
+	/** Đánh dấu tất cả thông báo chưa đọc của user trong một lần. */
 	@Transactional
 	public ReadAllResultDTO markAllRead(Long userId) {
 		return new ReadAllResultDTO(userNotificationRepository.markAllRead(userId, now()));
 	}
 
-	/** One transaction: the message, then an inbox row for every user activated right now. No push (OQ-NOTIF-03). */
+	/** Lưu thông báo rồi tạo một dòng inbox cho mỗi user đang kích hoạt trong cùng transaction. Luồng SYSTEM này không gửi push. */
 	@Transactional
 	public SystemNotificationResultDTO createSystem(SystemNotificationRequest request) {
 		if (request.route() != null && !ROUTES.contains(request.route())) {
@@ -146,8 +148,9 @@ public class NotificationService {
 		return new SystemNotificationResultDTO(saved.getId(), recipients);
 	}
 
-	// ==================== ADMIN NOTIFICATION ENDPOINTS ====================
+	// Các thao tác thông báo bên quản trị.
 
+	/** Lọc và phân trang các thông báo trong trang quản trị, kèm số liệu tóm tắt. */
 	@Transactional(readOnly = true)
 	public AdminNotificationPageDTO listAdmin(int page, int size, String typeStr, String status, String q) {
 		NotificationType type = null;
@@ -155,7 +158,7 @@ public class NotificationService {
 			try {
 				type = NotificationType.valueOf(typeStr.toUpperCase());
 			} catch (IllegalArgumentException ignored) {
-				// unknown type defaults to null (all)
+				// Kiểu không nhận diện được dùng bộ lọc mặc định lấy mọi kiểu.
 			}
 		}
 
@@ -207,7 +210,7 @@ public class NotificationService {
 			);
 		}).toList();
 
-		// Calculate summary stats
+		// Tính các số liệu tóm tắt của danh sách thông báo.
 		long totalSent = notificationRepository.count();
 		long activeCount = notificationRepository.countByRevokedAtIsNull();
 		long revokedCount = notificationRepository.countByRevokedAtIsNotNull();
@@ -234,6 +237,7 @@ public class NotificationService {
 		);
 	}
 
+	/** Đọc chi tiết một thông báo theo ID cho trang quản trị. */
 	@Transactional(readOnly = true)
 	public AdminNotificationItemDTO getAdminNotification(Long id) {
 		Notification n = notificationRepository.findById(id)
@@ -261,16 +265,19 @@ public class NotificationService {
 		);
 	}
 
+	/** Đếm số tài khoản đang kích hoạt sẽ nhận thông báo hệ thống. */
 	@Transactional(readOnly = true)
 	public AudienceCountDTO getAudienceCount() {
 		return new AudienceCountDTO(userRepository.countByActivatedTrue());
 	}
 
+	/** Trả các đích điều hướng mà admin có thể chọn cho thông báo. */
 	@Transactional(readOnly = true)
 	public List<NotificationRouteDTO> getRoutes() {
 		return ROUTE_DEFINITIONS;
 	}
 
+	/** Thu hồi thông báo qua thao tác quản trị và lưu lý do trong audit. */
 	@Transactional
 	public NotificationRevokeResultDTO revokeNotification(Long id, NotificationRevokeRequest request, String adminEmail) {
 		Notification notification = notificationRepository.findById(id)
@@ -319,7 +326,7 @@ public class NotificationService {
 				row.getIsRead(), row.getReadAt(), n.getCreatedAt());
 	}
 
-	/** DATETIME(6) precision, so a second A3 returns exactly the readAt the first one did. */
+	/** Giữ thời gian ở độ chính xác DATETIME(6) để lượt đánh dấu lại trả đúng readAt đã lưu. */
 	static Instant now() {
 		return Instant.now().truncatedTo(ChronoUnit.MICROS);
 	}

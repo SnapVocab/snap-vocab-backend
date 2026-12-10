@@ -1,11 +1,10 @@
 package vn.ptit.snapvocab.notification.domain.enumeration;
 
-/** notification.md §2. */
 public enum NotificationType {
-	/** Daily review reminder: in-app, plus push when enabled. */
+	/** Nhắc ôn trong hộp thư, kèm push khi user bật. */
 	SRS_REMINDER,
-	/** Admin message: in-app only. */
+	/** Thông báo từ admin chỉ hiện trong hộp thư của app. */
 	SYSTEM,
-	/** 21:00 warning that today's missed study day ends the streak or uses a Streak Freeze: in-app, plus push. */
+	/** Cảnh báo cuối ngày nếu nghỉ học làm đứt chuỗi hoặc tiêu hao một lượt giữ streak. */
 	STREAK_WARNING
 }

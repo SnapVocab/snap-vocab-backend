@@ -20,20 +20,19 @@ import org.springframework.web.client.RestClientResponseException;
 import vn.ptit.snapvocab.notification.repository.DeviceTokenRepository;
 
 /**
- * J2 (notification.md §4.4): Expo Push API, called after the in-app notification committed. A failed push never
- * touches the in-app copy, and is not re-sent on a later scan (the dedupe key already exists).
- * ponytail: sequential and on the scheduler thread, retries included (≤ ~40 s); MVP does not read push receipts.
+ * Gửi qua Expo sau khi thông báo trong app đã commit. Lỗi push không xóa nội dung đã lưu.
+ * Các lần thử lại chạy tuần tự trên luồng gọi. Hệ thống hiện chưa đọc biên nhận giao cuối.
  */
 @Slf4j
 @Component
 public class PushSender {
 
 	static final int BATCH = 100;
-	/** SRS_REMINDER is the only pushed type (§2): its channel, priority and 4-hour TTL. */
+	/** Thiết lập kênh, ưu tiên và thời hạn bốn giờ cho push nhắc ôn. */
 	static final String CHANNEL = "srs-reminder";
 	static final int TTL_SECONDS = 14_400;
 
-	/** {@code badge}: iOS app icon number, null leaves it unchanged. */
+	/** badge là số trên biểu tượng iOS. Giá trị rỗng giữ cách hiển thị hiện tại. */
 	public record PushMessage(String to, String title, String body, Map<String, Object> data, Integer badge) {
 	}
 
@@ -53,7 +52,7 @@ public class PushSender {
 		this.url = url;
 		RestClient.Builder builder = RestClient.builder().requestFactory(factory)
 				.defaultHeader(HttpHeaders.ACCEPT, MediaType.APPLICATION_JSON_VALUE);
-		if (!accessToken.isBlank()) { // "Enhanced push security" on EAS; EXPO_ACCESS_TOKEN in a secret env
+		if (!accessToken.isBlank()) { // Đọc EXPO_ACCESS_TOKEN từ cấu hình bí mật khi Expo yêu cầu xác thực gửi push.
 			builder.defaultHeader(HttpHeaders.AUTHORIZATION, "Bearer " + accessToken);
 		}
 		this.client = builder.build();
@@ -62,7 +61,7 @@ public class PushSender {
 		this.backoffMs = backoffMs;
 	}
 
-	/** Batches of at most 100, one after another (well under Expo's 600 pushes/second). */
+	/** Gửi tuần tự theo lô, tối đa 100 thông báo mỗi lô. */
 	public void send(List<PushMessage> messages) {
 		for (int i = 0; i < messages.size(); i += BATCH) {
 			deliver(messages.subList(i, Math.min(messages.size(), i + BATCH)));
@@ -86,7 +85,7 @@ public class PushSender {
 					return;
 				}
 				retry = pending;
-			} catch (ResourceAccessException e) { // timeout, network
+			} catch (ResourceAccessException e) { // Có thể thử lại khi lỗi kết nối hoặc hết thời gian chờ.
 				retry = pending;
 			}
 			if (retry.isEmpty()) {
@@ -105,7 +104,7 @@ public class PushSender {
 		}
 	}
 
-	/** One ticket per message, in order. Returns the messages to retry (MessageRateExceeded). */
+	/** Đọc vé theo cùng thứ tự gửi và giữ các thông báo bị giới hạn tốc độ để thử lại. */
 	private List<PushMessage> tickets(List<PushMessage> sent, JsonNode tickets) {
 		if (tickets == null || !tickets.isArray() || tickets.size() != sent.size()) {
 			failed(sent.size(), "bad_response");
@@ -161,7 +160,7 @@ public class PushSender {
 		Metrics.counter("push.failed", "reason", reason).increment(count);
 	}
 
-	/** False when interrupted (shutdown): stop retrying, keep the interrupt flag. */
+	/** Nếu luồng bị ngắt, dừng thử lại và giữ cờ ngắt. */
 	private static boolean sleep(long ms) {
 		try {
 			Thread.sleep(ms);

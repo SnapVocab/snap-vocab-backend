@@ -1,5 +1,5 @@
 package vn.ptit.snapvocab.notification.domain.dto;
 
-/** A6. */
+/** Kết quả gỡ token của thiết bị hiện tại. */
 public record DeviceUnregisterResultDTO(boolean removed) {
 }

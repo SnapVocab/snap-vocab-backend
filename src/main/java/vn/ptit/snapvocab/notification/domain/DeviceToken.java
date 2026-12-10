@@ -25,8 +25,7 @@ import vn.ptit.snapvocab.notification.domain.enumeration.DevicePlatform;
 import vn.ptit.snapvocab.user.domain.User;
 
 /**
- * Expo push token of one device. A device belongs to one user at a time: registering the same token from another
- * account moves it (notification.md §4.3 A5). Written only through {@code DeviceTokenRepository#upsert}.
+ * Push token Expo thuộc một user tại một thời điểm. Đăng ký từ tài khoản khác sẽ chuyển quyền sở hữu qua upsert.
  */
 @Getter
 @NoArgsConstructor
@@ -48,7 +47,7 @@ public class DeviceToken {
 	@OnDelete(action = OnDeleteAction.CASCADE)
 	private User user;
 
-	/** {@code ExponentPushToken[...]}. */
+	/** Ví dụ giá trị token có dạng {@code ExponentPushToken[...]}. */
 	@Column(nullable = false, length = 255)
 	private String token;
 
@@ -60,7 +59,7 @@ public class DeviceToken {
 	@Column(name = "created_at", nullable = false, updatable = false)
 	private Instant createdAt;
 
-	/** Refreshed on every register; tokens unseen for 60 days are purged (§4.4 J3). */
+	/** Mỗi lần đăng ký cập nhật lần gặp gần nhất. Token không hoạt động trong 60 ngày được dọn. */
 	@Column(name = "last_seen_at", nullable = false)
 	private Instant lastSeenAt;
 }

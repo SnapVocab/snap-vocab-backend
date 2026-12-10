@@ -1,8 +1,7 @@
 package vn.ptit.snapvocab.notification.service;
 
 /**
- * SRS_REMINDER copy (notification.md §2.2, COPY-NOTIF-01 awaiting PO): rendered once at creation, in the learner's
- * ui_language at that moment. Template lives in code, not in a table.
+ * Dựng nội dung nhắc ôn một lần khi tạo thông báo theo ngôn ngữ đã chọn. Mẫu được định nghĩa trong code.
  */
 public final class SrsReminderTemplate {
 
@@ -15,10 +14,10 @@ public final class SrsReminderTemplate {
 	private SrsReminderTemplate() {
 	}
 
-	/** {@code language} other than "en" (or missing) renders Vietnamese. */
+	/** Dùng tiếng Việt nếu language rỗng hoặc khác en. */
 	public static Rendered render(String language, String firstName, long dueCount) {
 		String name = firstName == null ? "" : firstName.strip();
-		boolean named = !name.isEmpty() && name.length() <= MAX_FIRST_NAME; // never cut a name in half
+		boolean named = !name.isEmpty() && name.length() <= MAX_FIRST_NAME; // Rút ngắn theo ranh giới từ để giữ tên có thể đọc được.
 		String count = dueCount > DUE_CAP ? DUE_CAP + "+" : String.valueOf(dueCount);
 		if ("en".equals(language)) {
 			String words = count + (dueCount == 1 ? " word" : " words");
