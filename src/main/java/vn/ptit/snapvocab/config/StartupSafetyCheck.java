@@ -20,28 +20,27 @@ import org.springframework.core.env.EnumerablePropertySource;
 import org.springframework.core.env.PropertySource;
 
 /**
- * SEC-01: refuse to start before any bean (so before any datasource connection) when the environment is unsafe.
+ * kiểm tra cấu hình trước khi Spring tạo bean hoặc kết nối datasource.
  * <ul>
- * <li>Exactly one known profile must be active: dev, staging, prod (test for the test suite). No default.</li>
- * <li>dev and test only talk to a database on this machine.</li>
- * <li>No profile lets Hibernate or spring.sql.init write the schema of a non-local database.</li>
+ * <li>Phải chọn đúng một profile dev, staging hoặc prod. Bộ test dùng test. Không có profile mặc định.</li>
+ * <li>Profile dev và test chỉ kết nối DB trên máy hiện tại.</li>
+ * <li>Hibernate và spring.sql.init chỉ được phép ghi schema khi DB ở máy hiện tại.</li>
  * </ul>
- * Settings are read the way Spring Boot binds them (relaxed names, env vars, spring.jpa.properties winning over
- * spring.jpa.hibernate.ddl-auto), so an alias cannot slip past. Messages name the profile and the database host only,
- * never the URL (it can carry a password). A remote database for dev is not supported; using one needs its own
- * approved mechanism. Registered in META-INF/spring.factories.
+ * Đọc biến môi trường và các tên cấu hình tương đương theo cách Spring Boot bind. Khi xung đột,
+ * spring.jpa.properties ưu tiên hơn spring.jpa.hibernate.ddl-auto. Thông báo chỉ ghi profile và host
+ * vì JDBC URL có thể chứa mật khẩu. Hook được đăng ký trong META-INF/spring.factories.
  */
 public class StartupSafetyCheck implements EnvironmentPostProcessor, Ordered {
 
 	static final Set<String> PROFILES = Set.of("dev", "staging", "prod", "test");
 	static final Set<String> LOCAL_ONLY_PROFILES = Set.of("dev", "test");
 	static final Set<String> LOCAL_HOSTS = Set.of("localhost", "127.0.0.1", "::1", "[::1]");
-	/** Allowlist: Hibernate keeps adding actions (create-only, truncate...), so anything else counts as writing. */
+	/** Chỉ các hành động Hibernate được liệt kê mới được xem là không ghi schema. Hành động lạ được xem là thao tác ghi. */
 	static final Set<String> SAFE_HBM2DDL = Set.of("none", "validate", "");
 	static final String HBM2DDL = "hibernate.hbm2ddl.auto";
 	static final List<String> SCHEMA_ACTIONS = List.of("jakarta.persistence.schema-generation.database.action",
 			"javax.persistence.schema-generation.database.action");
-	/** Settings that make Hikari connect somewhere other than its JDBC URL. */
+	/** Các tùy chọn có thể làm địa chỉ JDBC thực tế của Hikari khác giá trị thông thường. */
 	static final List<String> TARGET_OVERRIDES = List.of("spring.datasource.jndi-name",
 			"spring.datasource.hikari.data-source-class-name", "spring.datasource.hikari.data-source-j-n-d-i");
 
@@ -68,8 +67,8 @@ public class StartupSafetyCheck implements EnvironmentPostProcessor, Ordered {
 	}
 
 	/**
-	 * Host Hikari will connect to: spring.datasource.hikari.jdbc-url when set (it overrides spring.datasource.url),
-	 * else spring.datasource.url. Null when it cannot be told from a URL (DataSource class, JNDI, driver properties).
+	 * Ưu tiên spring.datasource.hikari.jdbc-url nếu có, nếu không dùng spring.datasource.url.
+	 * Trả null khi kiểu datasource hoặc driver không cho xác định host từ URL.
 	 */
 	static String databaseHost(Binder binder) {
 		boolean overridden = TARGET_OVERRIDES.stream().anyMatch(name -> binder.bind(name, String.class).isBound())
@@ -83,10 +82,8 @@ public class StartupSafetyCheck implements EnvironmentPostProcessor, Ordered {
 	}
 
 	/**
-	 * The setting that would write the schema, or null. Same precedence as the real startup: Hibernate's own system
-	 * properties, then spring.jpa.generate-ddl (vendor adapter), then Boot's merged spring.jpa.* settings on top.
-	 * Every key of the schema-setting families is checked, contributor-scoped ones included. Not covered: a
-	 * hibernate.properties file on the classpath (none in this project).
+	 * Tìm cấu hình có thể ghi schema theo thứ tự ưu tiên lúc startup: thuộc tính hệ thống Hibernate, spring.jpa.generate-ddl rồi các thuộc tính spring.jpa.*.
+	 * Kiểm tra cả cấu hình theo contributor. Project hiện không lấy giá trị từ hibernate.properties trên classpath.
 	 */
 	static String schemaWriter(Binder binder, ConfigurableEnvironment environment) {
 		Map<String, Object> settings = new HashMap<>();
@@ -120,7 +117,7 @@ public class StartupSafetyCheck implements EnvironmentPostProcessor, Ordered {
 		return sqlInit.equals("always") ? "spring.sql.init.mode 'always'" : null;
 	}
 
-	/** Hibernate reads each schema setting also per contributor, as {@code <setting>.<contributor>} ("orm" for entities). */
+	/** Hibernate còn đọc tùy chọn theo contributor, ví dụ hậu tố orm cho entity. */
 	private static boolean keyIn(String key, String setting) {
 		return key.equals(setting) || key.startsWith(setting + ".");
 	}
@@ -133,7 +130,7 @@ public class StartupSafetyCheck implements EnvironmentPostProcessor, Ordered {
 		return value == null ? "" : value.toString().trim().toLowerCase(Locale.ROOT);
 	}
 
-	/** Host of a JDBC URL such as jdbc:mariadb://host:3306/db, or null when it has none. */
+	/** Lấy host từ JDBC URL. Trả null khi URL không mang host. */
 	static String host(String jdbcUrl) {
 		if (jdbcUrl == null || !jdbcUrl.startsWith("jdbc:")) {
 			return null;
@@ -145,7 +142,7 @@ public class StartupSafetyCheck implements EnvironmentPostProcessor, Ordered {
 		}
 	}
 
-	/** After the config files are read (ConfigDataEnvironmentPostProcessor), so profiles and properties are final. */
+	/** Chạy sau khi Spring đọc file cấu hình để profile và thuộc tính đã có giá trị cuối cùng. */
 	@Override
 	public int getOrder() {
 		return Ordered.LOWEST_PRECEDENCE;

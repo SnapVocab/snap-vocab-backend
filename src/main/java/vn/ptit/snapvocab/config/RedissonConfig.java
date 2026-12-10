@@ -21,6 +21,7 @@ import vn.ptit.snapvocab.common.constant.CacheConstants;
 @EnableCaching
 public class RedissonConfig {
 
+	/** Tạo kết nối Redis theo cấu hình Spring để dùng khóa, bucket và các thao tác đồng thời. */
 	@Bean(destroyMethod = "shutdown")
 	public RedissonClient redissonClient(RedisProperties redisProperties) {
 		Config config = new Config();
@@ -48,6 +49,7 @@ public class RedissonConfig {
 		return Redisson.create(config);
 	}
 
+	/** Tạo cache manager Redis với các thời hạn phù hợp cho từng nhóm cache. */
 	@Bean
 	public CacheManager cacheManager(
 			RedissonClient redissonClient
