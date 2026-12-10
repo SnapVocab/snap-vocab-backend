@@ -18,7 +18,10 @@ public interface UserWordRepository extends JpaRepository<UserWord, Long> {
     @Query("select uw.word.id from UserWord uw where uw.user.id = :userId and uw.word.id in :wordIds")
     Set<Long> findSavedWordIds(@Param("userId") Long userId, @Param("wordIds") Collection<Long> wordIds);
 
-    // Atomic and idempotent even when two requests save the same word concurrently.
+    /**
+     * Thêm cặp user và mục từ. Nếu cặp đã có, ON DUPLICATE KEY cập nhật thành chính giá trị cũ nên không sinh dòng mới.
+     * Hai request lưu cùng lúc cũng đi qua một thao tác ghi nguyên tử.
+     */
     @Modifying
     @Query(value = """
             INSERT INTO user_words (user_id, word_id, created_at)

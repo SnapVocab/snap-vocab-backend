@@ -8,16 +8,15 @@ import jakarta.validation.constraints.Size;
 import java.time.Instant;
 import java.util.List;
 
-/** Bodies of /api/admin/words (snapAdmin domains/admin-content/types.ts). */
+/** Dữ liệu yêu cầu và phản hồi của trang quản trị từ điển. */
 public final class AdminWordDTOs {
 
 	private AdminWordDTOs() {
 	}
 
 	/**
-	 * The whole editable part of a word: every IPA, the Vietnamese translations and every meaning. Translations in
-	 * other languages are kept. A meaning with {@code id} (word_definitions.id from the lookup) is kept and updated;
-	 * one without is new; a meaning the body leaves out is removed from this word.
+	 * Nội dung được phép sửa gồm IPA, bản dịch tiếng Việt và các nghĩa. Bản dịch ngôn ngữ khác được giữ.
+	 * Nghĩa có ID được cập nhật, thiếu ID thì tạo mới, nghĩa bị bỏ khỏi body sẽ gỡ khỏi mục từ.
 	 */
 	public record UpdateWordRequest(
 			@NotNull Long version,
@@ -29,7 +28,7 @@ public final class AdminWordDTOs {
 	public record PronunciationInput(@NotBlank @Size(max = 512) String ipa, @Size(max = 100) String region) {
 	}
 
-	/** {@code pos} is the stored code (N, V, A…, PosLabel), not the label the lookup shows. */
+	/** pos là mã từ loại lưu trong DB như N, V, A, dùng để đối chiếu enum. */
 	public record MeaningInput(
 			Long id,
 			@Size(max = 50) String pos,
