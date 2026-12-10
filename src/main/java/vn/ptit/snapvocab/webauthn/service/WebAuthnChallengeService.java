@@ -10,6 +10,7 @@ import org.springframework.stereotype.Service;
 import vn.ptit.snapvocab.common.exception.BadRequestAlertException;
 import vn.ptit.snapvocab.webauthn.config.WebAuthnProperties;
 
+/** Phát và tiêu thụ challenge WebAuthn trong Redis theo từng loại thao tác. */
 @Service
 @RequiredArgsConstructor
 public class WebAuthnChallengeService {
@@ -24,7 +25,7 @@ public class WebAuthnChallengeService {
 
 	public record LoginChallenge(String challengeId, String challenge) {}
 
-	/** Generates a 32-byte Base64URL challenge and stores it in Redis with a short TTL. */
+	/** Tạo challenge ngẫu nhiên 32 byte, mã hóa Base64URL và lưu Redis theo userId với TTL ngắn. */
 	public String createRegistrationChallenge(Long userId) {
 		String challenge = generateChallenge();
 
@@ -34,7 +35,7 @@ public class WebAuthnChallengeService {
 		return challenge;
 	}
 
-	/** Atomically retrieves and deletes the registration challenge so it can only be used once. */
+	/** Lấy và xóa challenge đăng ký trong cùng thao tác để chỉ dùng được một lần. */
 	public String consumeRegistrationChallenge(Long userId) {
 		String challenge = redissonClient.<String>getBucket(REG_CHALLENGE_PREFIX + userId)
 				.getAndDelete();
@@ -46,7 +47,7 @@ public class WebAuthnChallengeService {
 		return challenge;
 	}
 
-	/** Generates a single-use login challenge keyed by a random challengeId in Redis. */
+	/** Tạo challenge đăng nhập dùng một lần. Redis tra theo challengeId vì bước này có thể chưa biết user. */
 	public LoginChallenge createLoginChallenge() {
 		String challengeId = UUID.randomUUID().toString();
 		String challenge = generateChallenge();
@@ -57,7 +58,7 @@ public class WebAuthnChallengeService {
 		return new LoginChallenge(challengeId, challenge);
 	}
 
-	/** Atomically retrieves and deletes the login challenge so it cannot be replayed. */
+	/** Lấy rồi xóa challenge đăng nhập ngay. Lượt verify tiếp theo phải xin challenge mới. */
 	public String consumeLoginChallenge(String challengeId) {
 		String challenge = redissonClient.<String>getBucket(LOGIN_CHALLENGE_PREFIX + challengeId)
 				.getAndDelete();
