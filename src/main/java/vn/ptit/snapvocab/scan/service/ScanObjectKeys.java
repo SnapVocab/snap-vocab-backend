@@ -6,11 +6,8 @@ import java.util.Optional;
 import java.util.UUID;
 
 /**
- * Storage keys for scan uploads: {@code scans/{userId}/{uuid}.{ext}}.
- *
- * <p>The user id in the key is what lets POST /api/scan check that an objectKey
- * belongs to the caller, and the extension is how the worker knows the image
- * type without trusting a client-supplied header.
+ * Quy ước key ảnh scan là {@code scans/{userId}/{uuid}.{ext}}. User ID dùng để kiểm tra phạm vi truy cập.
+ * Worker lấy loại ảnh từ phần mở rộng đã chọn lúc cấp key.
  */
 public final class ScanObjectKeys {
 
@@ -31,8 +28,7 @@ public final class ScanObjectKeys {
 	}
 
 	/**
-	 * True only for a key this class generated for {@code userId}: right prefix,
-	 * no path tricks, a supported extension.
+	 * Chấp nhận key có prefix user phù hợp và phần mở rộng ảnh được hỗ trợ. Loại đường dẫn lồng hoặc có đoạn dấu chấm bất thường.
 	 */
 	public static boolean belongsTo(String objectKey, Long userId) {
 		return objectKey != null

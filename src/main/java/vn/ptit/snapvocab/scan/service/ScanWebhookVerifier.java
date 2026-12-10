@@ -14,8 +14,7 @@ import org.springframework.util.StringUtils;
 import vn.ptit.snapvocab.scan.config.AiServiceProperties;
 
 /**
- * Verifies {@code X-Webhook-Timestamp} and {@code X-Webhook-Signature} on
- * callbacks from snap-vocab-ai using HMAC-SHA256 over {@code timestamp + "." + rawBody}.
+ * Kiểm tra timestamp và chữ ký của callback scan. HMAC-SHA256 được tính trên timestamp nối với nội dung request gốc.
  */
 @Component
 @RequiredArgsConstructor

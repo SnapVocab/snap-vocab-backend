@@ -7,32 +7,29 @@ import org.springframework.boot.context.properties.ConfigurationProperties;
 @Data
 public class ScanProperties {
 
-	/** Scans per user per day; FAILED scans do not count. */
+	/** Số lượt scan tối đa mỗi user mỗi ngày. Job FAILED được loại khỏi phép đếm. */
 	private int quotaPerDay = 20;
 
-	/** The quota resets at midnight in this zone. */
+	/** Quota dùng mốc nửa đêm theo múi giờ này. */
 	private String zone = "Asia/Ho_Chi_Minh";
 
 	/**
-	 * Jobs sent to the AI service at once. Keep at 1 per GPU: the AI service
-	 * runs one image at a time anyway, extra workers only queue there instead of here.
+	 * Số worker backend gọi AI cùng lúc. Có thể để một worker nếu AI chỉ xử lý một ảnh mỗi lần trên GPU.
 	 */
 	private int workers = 1;
 
 	/**
-	 * Jobs waiting behind the running ones; beyond this, submissions get AI_QUEUE_FULL.
-	 * Kept small so the last job still finishes while the app is waiting
-	 * (3 x ~20s on GPU fits the app's 90s polling window).
+	 * Số job chờ tối đa sau các worker đang chạy. Queue đầy trả AI_QUEUE_FULL.
 	 */
 	private int queueCapacity = 3;
 
-	/** Extra slack before the sweeper declares a job lost, on top of its worst-case run time. */
+	/** Khoảng đệm trước khi sweeper kết luận job đã quá hạn. */
 	private int staleMarginSeconds = 30;
 
-	/** Lowest reliability shown to the user: HIGH, MEDIUM or LOW (= show everything). */
+	/** Ngưỡng nhãn thấp nhất để hiện trên app. LOW giữ mọi mức độ tin cậy. */
 	private String minReliability = "LOW";
 
-	/** Run ScanDetectionBackfill once at startup (admin_overview_backend.md G2); turn off again afterwards. */
+	/** Bật một lần khi khởi động để bổ sung dữ liệu thống kê scan cũ, rồi tắt lại. */
 	private boolean detectionsBackfill = false;
 }
 

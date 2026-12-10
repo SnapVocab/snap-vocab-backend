@@ -7,14 +7,13 @@ import org.springframework.stereotype.Component;
 import vn.ptit.snapvocab.scan.config.ScanProperties;
 
 /**
- * Bounded, in-process recognition queue (BF-06 rule 5).
+ * Hàng đợi scan có giới hạn, chạy trong bộ nhớ của backend.
  *
- * <p>The executor is deliberately NOT a Spring bean: registering any Executor
- * bean makes Spring Boot drop its default task executor, and {@code @Async}
- * mail would then run on this one-thread queue.
+ * <p>Executor này dùng riêng cho scan. Giữ nó ngoài danh sách Spring bean để Spring Boot
+ * vẫn tạo executor mặc định cho các tác vụ {@code @Async} như gửi mail.
  *
- * <p>Jobs live in memory only: a restart drops them, and {@link ScanRequestSweeper}
- * marks them INTERRUPTED on startup. This assumes a single backend instance.
+ * <p>Khi backend restart, tác vụ đang chờ trong bộ nhớ bị mất. {@link ScanRequestSweeper}
+ * xử lý các bản ghi tương ứng trong DB. Luồng này giả định chỉ có một instance backend.
  */
 @Component
 public class ScanJobQueue implements DisposableBean {
@@ -30,7 +29,7 @@ public class ScanJobQueue implements DisposableBean {
 		executor.initialize();
 	}
 
-	/** @throws RejectedExecutionException when the queue is full */
+	/** @throws RejectedExecutionException nếu hàng đợi đã đầy. */
 	public void submit(Runnable job) {
 		executor.execute(job);
 	}

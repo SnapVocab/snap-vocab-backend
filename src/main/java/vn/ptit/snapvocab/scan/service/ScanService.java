@@ -10,28 +10,28 @@ import vn.ptit.snapvocab.scan.domain.dto.scan.ScanStatusDTO;
 import vn.ptit.snapvocab.scan.domain.dto.scan.ScanSubmitResponse;
 import vn.ptit.snapvocab.storage.domain.dto.PresignedUploadResponse;
 
+/** Các thao tác mobile dùng để xin URL upload, yêu cầu scan, theo dõi và đọc lịch sử. */
 public interface ScanService {
 
 	/**
-	 * Legacy synchronous scan: holds the request open until the AI answers.
-	 *
-	 * @deprecated use {@link #createUploadUrl}, {@link #submit} and {@link #getStatus}
+	 * Luồng multipart cũ nhận ảnh và giữ request chờ AI trả kết quả.
+	 * @deprecated Dùng {@link #createUploadUrl}, {@link #submit} và {@link #getStatus}.
 	 */
 	@Deprecated
 	ScanResultDTO scanImage(MultipartFile image);
 
-	/** Step 1: presigned PUT under {@code scans/{userId}/}. */
+	/** Bước 1: ký URL PUT cho object key dưới {@code scans/{userId}/}. */
 	PresignedUploadResponse createUploadUrl(String contentType);
 
-	/** Step 2: charges one scan and queues the job; returns immediately. */
+	/** Bước 2: giữ lượt, xếp hàng và trả ngay ID của job. */
 	ScanSubmitResponse submit(String objectKey);
 
-	/** Step 3: poll until DONE or FAILED. Scans of other users are reported as not found. */
+	/** Bước 3: poll đến khi DONE hoặc FAILED. Job của người khác trả lỗi không tìm thấy. */
 	ScanStatusDTO getStatus(String requestId);
 
 	ScanQuotaDTO getQuota();
 
-	/** The caller's scans, newest first (0-based {@code page}). */
+	/** Lấy lịch sử scan của người gọi, mới nhất trước. {@code page} bắt đầu từ 0. */
 	PaginationObject<List<ScanHistoryItemDTO>> getHistory(int page, int size);
 }
 

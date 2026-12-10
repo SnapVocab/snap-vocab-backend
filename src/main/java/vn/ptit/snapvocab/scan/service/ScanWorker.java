@@ -27,13 +27,10 @@ import vn.ptit.snapvocab.scan.exception.ScanException;
 import vn.ptit.snapvocab.storage.service.StorageService;
 
 /**
- * Runs scans: PENDING -> PROCESSING -> DONE / FAILED.
+ * Xử lý job scan theo thứ tự PENDING → PROCESSING → DONE hoặc FAILED.
  *
- * <p>
- * Each status change is its own short transaction; nothing is held open
- * while the AI service works. If the sweeper failed the job in the meantime,
- * the worker's late write loses (status check + optimistic lock) and the job
- * stays FAILED.
+ * <p>Mỗi lần đổi trạng thái có transaction ngắn riêng. Trong lúc chờ AI, các transaction đó đã đóng.
+ * Nếu sweeper đã chuyển job sang FAILED, kiểm tra trạng thái và optimistic locking giữ lại kết quả đó.
  */
 @Slf4j
 @Component
@@ -73,24 +70,24 @@ public class ScanWorker {
 		this.clock = clock;
 	}
 
-	/**
-	 * Queue entry point for a PENDING job whose image is in storage. Never throws.
-	 */
+	/** Worker nhận job PENDING từ queue và chọn cách nhận kết quả AI theo cấu hình callback. */
 	public void process(String requestId) {
 		MDC.put("requestId", requestId);
 		try {
+			// Đổi sang PROCESSING trước khi gọi AI để poll và sweeper thấy job đã bắt đầu.
 			ScanRequest job = start(requestId);
 			if (job == null) {
 				return;
 			}
 			try {
+				// Có callback URL thì chỉ giao job cho AI. Nếu không có, worker đợi HTTP response ngay trong task.
 				if (aiDetectionService.isAsyncEnabled()) {
 					dispatchAsync(job);
 				} else {
 					runDetection(requestId, () -> detectFromStorage(job));
 				}
 			} catch (ScanException e) {
-				// already recorded on the job; the app reads it by polling
+				// Lỗi đã được ghi trong job. App sẽ đọc khi poll.
 			}
 		} finally {
 			MDC.remove("requestId");
@@ -98,10 +95,10 @@ public class ScanWorker {
 	}
 
 	/**
-	 * Legacy synchronous path: the job is already PROCESSING (reserved that way),
-	 * and the caller gets the AI response directly.
+	 * Luồng multipart cũ tạo job ở PROCESSING ngay từ lúc giữ quota.
+	 * Backend chờ AI xử lý rồi trả kết quả trong cùng request.
 	 *
-	 * @throws ScanException after recording the failure on the job
+	 * @throws ScanException sau khi đã ghi lỗi vào job.
 	 */
 	public AiDetectResponseDTO runSync(String requestId, ScanImage image) {
 		MDC.put("requestId", requestId);
@@ -113,8 +110,7 @@ public class ScanWorker {
 	}
 
 	/**
-	 * The queue refused the job: fail it so it neither lingers nor counts toward
-	 * quota.
+	 * Queue đã từ chối tác vụ. Chuyển job sang FAILED để app không đợi tiếp và lượt này không chiếm quota.
 	 */
 	public void markRejected(String requestId) {
 		finish(requestId, ScanStatus.PENDING, r -> {
@@ -124,6 +120,7 @@ public class ScanWorker {
 		});
 	}
 
+	/** Đọc trạng thái do AI gửi và chuyển sang nhánh lưu kết quả hoặc ghi lỗi. */
 	public void handleWebhook(ScanWebhookPayloadDTO payload) {
 		String requestId = payload.requestId();
 		MDC.put("requestId", requestId);
@@ -142,12 +139,15 @@ public class ScanWorker {
 		}
 	}
 
+	/** Lọc detection, chốt trạng thái DONE, ghi dữ liệu thống kê và gửi thông báo nếu có. */
 	public void complete(String requestId, String modelVersion, long processingTimeMs,
 			int imageWidth, int imageHeight, List<DetectionDTO> rawDetections) {
 		try {
 			ScanDetectionsDTO detections = new ScanDetectionsDTO(
 					imageWidth, imageHeight,
 					resultAssembler.filter(rawDetections != null ? rawDetections : List.of()));
+			// Lưu khung và nhãn để phục vụ các lần poll. Nghĩa từ điển sẽ được ghép khi app đọc.
+			// Ví dụ nhãn coffee mug và khung ảnh được lưu ngay. Nghĩa cốc chỉ được ghép ở lượt app đọc kết quả.
 			String json = objectMapper.writeValueAsString(detections);
 			Set<String> knownWords = detectionRecorder.knownWords(detections.detections());
 			ScanRequest savedJob = finish(requestId, ScanStatus.PROCESSING, r -> {
@@ -156,7 +156,7 @@ public class ScanWorker {
 				r.setDetectionCount(detections.detections().size());
 				r.setModelVersion(modelVersion);
 				r.setProcessingTimeMs(processingTimeMs);
-				// Admin label stats; skipped with the rest when the sweeper finished the job first.
+				// Ghi nhãn cho thống kê admin trong cùng transaction chuyển job sang DONE.
 				detectionRecorder.save(r, detections.detections(), knownWords);
 			});
 			if (savedJob != null && scanNotificationService != null) {
@@ -204,8 +204,8 @@ public class ScanWorker {
 	}
 
 	/**
-	 * PENDING -> PROCESSING; null when the job is gone or no longer pending (e.g.
-	 * swept).
+	 * Chuyển PENDING sang PROCESSING và ghi thời điểm bắt đầu.
+	 * Trả null nếu job đã bị xóa hoặc đã rời PENDING, ví dụ do sweeper xử lý trước.
 	 */
 	private ScanRequest start(String requestId) {
 		return transactionTemplate.execute(status -> {
@@ -220,6 +220,7 @@ public class ScanWorker {
 		});
 	}
 
+	/** Gửi URL đọc ảnh và requestId sang AI, để callback cập nhật trạng thái ở lượt sau. */
 	private void dispatchAsync(ScanRequest job) {
 		String requestId = job.getId();
 		try {
@@ -239,6 +240,7 @@ public class ScanWorker {
 		return aiDetectionService.detectByUrl(resolveDownloadUrl(job), job.getId());
 	}
 
+	/** Kiểm tra objectKey rồi lấy URL đọc ảnh cho dịch vụ AI. */
 	private String resolveDownloadUrl(ScanRequest job) {
 		String key = job.getObjectKey();
 		if (key == null || ScanObjectKeys.contentTypeOf(key).isEmpty()) {
@@ -247,6 +249,7 @@ public class ScanWorker {
 		return storageService.createDownloadUrl(key);
 	}
 
+	/** Chốt FAILED và ghi errorCode nếu job vẫn đang PROCESSING. */
 	private void fail(String requestId, ScanErrorCode code, String message) {
 		finish(requestId, ScanStatus.PROCESSING, r -> {
 			r.setStatus(ScanStatus.FAILED);
@@ -256,8 +259,8 @@ public class ScanWorker {
 	}
 
 	/**
-	 * Moves the job out of {@code expected}, unless someone else (the sweeper)
-	 * already did.
+	 * Chốt trạng thái job trong transaction riêng. Callback đến muộn hoặc lặp lại
+	 * sẽ bỏ qua nếu job đã rời trạng thái {@code expected}. @Version xử lý tranh chấp khi hai lượt ghi cùng lúc.
 	 */
 	private ScanRequest finish(String requestId, ScanStatus expected, Consumer<ScanRequest> update) {
 		try {

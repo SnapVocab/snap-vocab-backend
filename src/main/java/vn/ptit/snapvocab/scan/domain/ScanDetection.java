@@ -14,8 +14,7 @@ import lombok.Getter;
 import lombok.NoArgsConstructor;
 
 /**
- * One filtered label of a DONE scan, written with the DONE transition (admin_overview_backend.md §2.5 G2), so the
- * Admin can count labels without parsing {@code result_json}. Plain columns: read only by native stats queries.
+ * Một nhãn đã lọc của job DONE. Admin thống kê bằng các cột này thay vì phải đọc result_json.
  */
 @Getter
 @NoArgsConstructor
@@ -42,11 +41,11 @@ public class ScanDetection {
 	@Column(name = "user_id", nullable = false)
 	private Long userId;
 
-	/** The scan's own created_at, so detections and scans filter on the same instant. */
+	/** Dùng thời điểm tạo của job để lọc detection theo cùng mốc thời gian. */
 	@Column(name = "created_at", nullable = false)
 	private Instant createdAt;
 
-	/** Lower case, as ScanResultAssembler looks it up. */
+	/** Lưu chữ thường để khớp cách tra của ScanResultAssembler. */
 	@Column(nullable = false, length = 120)
 	private String label;
 
@@ -56,7 +55,7 @@ public class ScanDetection {
 	@Column(nullable = false, length = 10)
 	private String reliability;
 
-	/** Label or headword was in the dictionary when the scan finished. */
+	/** Nhãn hoặc từ chính có trong từ điển lúc job hoàn tất. */
 	@Column(name = "has_word", nullable = false)
 	private boolean hasWord;
 }
