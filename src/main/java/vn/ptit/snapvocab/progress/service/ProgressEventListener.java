@@ -9,7 +9,7 @@ import vn.ptit.snapvocab.progress.domain.enumeration.LearningEventType;
 import vn.ptit.snapvocab.quiz.domain.dto.QuizCompletedEvent;
 import vn.ptit.snapvocab.study.domain.dto.SrsReviewCompletedEvent;
 
-/** Synchronous: runs inside the producer's transaction, so the learning event commits or rolls back with it. */
+/** Chạy đồng bộ trong transaction phát sự kiện để ghi tiến độ cùng lúc với hành động học. */
 @Component
 @RequiredArgsConstructor
 public class ProgressEventListener {
@@ -29,7 +29,7 @@ public class ProgressEventListener {
 	public void onSrsReviewCompleted(SrsReviewCompletedEvent event) {
 		Map<String, Object> metadata = new LinkedHashMap<>(Map.of("collectionId", event.collectionId(),
 				"topicItemId", event.topicItemId(), "reviewNumber", event.reviewNumber(), "rating", event.rating().name()));
-		// PD-ANL-07: absent, not 0, when unknown (first rating, metadata off, events before the field existed).
+		// Để trống khi thiếu dữ liệu, ví dụ lượt ôn đầu hoặc sự kiện từ phiên bản chưa ghi trường này.
 		if (event.stateBefore() != null) {
 			metadata.put("stateBefore", event.stateBefore());
 		}

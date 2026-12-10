@@ -33,19 +33,19 @@ public class ProgressController {
 	private final ForecastService forecastService;
 
 	@GetMapping("/summary")
-	@Operation(summary = "Learning-state counts, due workload, accuracy and completed quizzes (MH-STATS-01)")
+	@Operation(summary = "Tổng hợp trạng thái thẻ, số lượt ôn đến hạn, độ chính xác và quiz đã hoàn thành")
 	public ResponseEntity<ProgressSummaryDTO> summary() {
 		return ResponseEntity.ok(progressService.getSummary(currentUserId()));
 	}
 
 	@GetMapping("/streak")
-	@Operation(summary = "Current and longest streak (MH-STATS-01)")
+	@Operation(summary = "Chuỗi ngày học hiện tại và dài nhất")
 	public ResponseEntity<StreakDTO> streak() {
 		return ResponseEntity.ok(progressService.getStreak(currentUserId()));
 	}
 
 	@GetMapping("/history")
-	@Operation(summary = "Activity per day/week/month in Asia/Ho_Chi_Minh (MH-STATS-01)")
+	@Operation(summary = "Hoạt động học theo ngày, tuần hoặc tháng theo giờ Việt Nam")
 	public ResponseEntity<ProgressHistoryDTO> history(@RequestParam(defaultValue = "DAY") String period,
 			@RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate from,
 			@RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate to) {
@@ -53,13 +53,13 @@ public class ProgressController {
 	}
 
 	@GetMapping("/forecast")
-	@Operation(summary = "7-day forgetting forecast and the time of day that sticks best")
+	@Operation(summary = "Dự báo khả năng quên trong 7 ngày và khung giờ ôn có tỷ lệ nhớ tốt nhất")
 	public ResponseEntity<ForecastDTO> forecast() {
 		return ResponseEntity.ok(forecastService.forecast(currentUserId()));
 	}
 
 	@GetMapping("/home-widget")
-	@Operation(summary = "Compact progress for the Home dashboard (MH-MAIN-01)")
+	@Operation(summary = "Tóm tắt tiến độ học cho màn hình chính")
 	public ResponseEntity<HomeWidgetDTO> homeWidget() {
 		return ResponseEntity.ok(progressService.getHomeWidget(currentUserId()));
 	}

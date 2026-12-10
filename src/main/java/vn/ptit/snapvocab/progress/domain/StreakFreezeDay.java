@@ -21,7 +21,7 @@ import lombok.NoArgsConstructor;
 import vn.ptit.snapvocab.shop.domain.ShopItem;
 import vn.ptit.snapvocab.user.domain.User;
 
-/** A missed study day a Streak Freeze unit covered; the row is the receipt of that unit (streak_freeze.md §5). */
+/** Một ngày bỏ học đã được bù bằng một lượt giữ streak. Dòng này là biên nhận đã tiêu lượt. */
 @Entity
 @Table(
 		name = "streak_freeze_days",
@@ -42,7 +42,7 @@ public class StreakFreezeDay {
 	@JoinColumn(name = "user_id", nullable = false)
 	private User user;
 
-	/** Study day (GMT+7, ProgressService.ZONE) the chain was kept alive on. */
+	/** Ngày học theo giờ Việt Nam mà chuỗi được giữ. */
 	@Column(name = "frozen_date", nullable = false)
 	private LocalDate frozenDate;
 

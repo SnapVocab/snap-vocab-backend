@@ -2,7 +2,7 @@ package vn.ptit.snapvocab.progress.domain.dto;
 
 import java.time.LocalDate;
 
-/** {@code freezeCount}: Streak Freeze units held; {@code lastFrozenDate}: last day one kept the chain (streak_freeze.md §6). */
+/** freezeCount là số lượt giữ streak còn sở hữu. lastFrozenDate là ngày gần nhất đã dùng một lượt. */
 public record StreakDTO(int currentStreak, int longestStreak, LocalDate lastStudiedDate, int freezeCount,
 		LocalDate lastFrozenDate) {
 }
