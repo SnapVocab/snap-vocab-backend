@@ -48,6 +48,7 @@ public final class SecurityUtils {
 	}
 
 	public static Optional<Long> getCurrentUserId() {
+		// Đọc claim userId từ SecurityContext. Claim có thể được giải mã thành số hoặc chuỗi.
 		SecurityContext securityContext = SecurityContextHolder.getContext();
 		return Optional.ofNullable(securityContext.getAuthentication())
 				.filter(authentication -> authentication.getPrincipal() instanceof ClaimAccessor)
