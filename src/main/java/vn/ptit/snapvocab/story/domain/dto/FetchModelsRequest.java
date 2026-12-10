@@ -14,7 +14,7 @@ import vn.ptit.snapvocab.story.domain.enumeration.AiProviderType;
 @AllArgsConstructor
 public class FetchModelsRequest {
 
-	/** Existing provider ID (optional: reuses stored encrypted API key if apiKey is blank). */
+	/** Có thể gửi ID provider đã lưu để tái sử dụng khóa đã mã hóa khi apiKey bỏ trống. */
 	private Long providerId;
 	private AiProviderType providerType;
 	private String baseUrl;

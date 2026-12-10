@@ -32,7 +32,7 @@ public class UpsertAiProviderRequest {
 	@Size(max = 500)
 	private String baseUrl;
 
-	/** Optional on update: leave blank to keep the existing encrypted API key. */
+	/** Khi cập nhật, để trống để giữ khóa API đã lưu. */
 	private String apiKey;
 
 	@NotBlank(message = "Model name is required")

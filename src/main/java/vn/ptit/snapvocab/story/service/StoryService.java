@@ -48,6 +48,7 @@ import vn.ptit.snapvocab.vocab.repository.TopicItemAttributeValueRepository;
 import vn.ptit.snapvocab.vocab.repository.TopicItemRepository;
 import vn.ptit.snapvocab.vocab.repository.TopicRepository;
 
+/** Tạo truyện AI từ nhóm từ của người học, lưu truyện và chấm bài điền từ. */
 @Service
 @RequiredArgsConstructor
 @Slf4j
@@ -67,8 +68,10 @@ public class StoryService {
 	private final StoryProperties storyProperties;
 	private final ObjectMapper objectMapper;
 
+	/** Kiểm tra quota, chọn từ, yêu cầu LLM tạo nội dung rồi lưu truyện đã qua kiểm tra. */
 	@Transactional
 	public StoryDTO generateStory(Long userId, GenerateStoryRequest request) {
+		// Kiểm tra quota và topic, rồi gửi các từ đã chọn sang LlmGatewayService để tạo truyện.
 		User user = userRepository.findById(userId)
 				.orElseThrow(() -> new IllegalArgumentException("User not found"));
 
@@ -78,7 +81,7 @@ public class StoryService {
 		}
 
 		if (request.getTopicId() != null) {
-			// OQ-CNT-01: no new story from a hidden topic (admins still can).
+			// Topic đã ẩn chỉ còn cho admin dùng để tạo truyện mới.
 			topicRepository.findById(request.getTopicId())
 					.filter(topic -> topic.getHiddenAt() != null
 							&& !SecurityUtils.hasCurrentUserThisAuthority(AuthoritiesConstants.ADMIN))
@@ -126,6 +129,7 @@ public class StoryService {
 		return toDto(saved, parsed.targetWords(), parsed.sentences());
 	}
 
+	/** Lấy một trang truyện đã lưu của user. */
 	@Transactional(readOnly = true)
 	public StoryListResponse listStories(Long userId, int page, int size) {
 		int safePage = Math.max(0, page);
@@ -142,6 +146,7 @@ public class StoryService {
 				.build();
 	}
 
+	/** Đọc một truyện thuộc user hiện tại. */
 	@Transactional(readOnly = true)
 	public StoryDTO getStory(Long userId, Long id) {
 		AiStory story = storyRepository.findByIdAndUserId(id, userId)
@@ -149,6 +154,7 @@ public class StoryService {
 		return toDto(story);
 	}
 
+	/** Đối chiếu các ô đã điền với nội dung truyện và trả kết quả cho user sở hữu truyện. */
 	@Transactional
 	public SubmitStoryClozeResponse submitCloze(Long userId, Long id, SubmitStoryClozeRequest request) {
 		AiStory story = storyRepository.findByIdAndUserId(id, userId)
@@ -226,6 +232,7 @@ public class StoryService {
 				.build();
 	}
 
+	/** Xóa truyện mà user sở hữu. */
 	@Transactional
 	public void deleteStory(Long userId, Long id) {
 		AiStory story = storyRepository.findByIdAndUserId(id, userId)
@@ -249,6 +256,7 @@ public class StoryService {
 				.build();
 	}
 
+	/** Lấy chủ đề hệ thống để user chọn nguồn từ khi tạo truyện. */
 	@Transactional(readOnly = true)
 	public List<StoryTopicSummaryDTO> listSystemTopics() {
 		List<Topic> systemTopics = topicRepository.findAllSystemTopics();
@@ -293,6 +301,7 @@ public class StoryService {
 		return result;
 	}
 
+	/** Lấy các từ có thể dùng để tạo truyện từ một topic hệ thống. */
 	@Transactional(readOnly = true)
 	public StoryTopicWordsResponse getSystemTopicWords(Long topicId) {
 		Topic topic = requireSystemTopic(topicId);
@@ -599,8 +608,7 @@ public class StoryService {
 	}
 
 	/**
-	 * Converts accidental Markdown **word** into [[word]], and if a sentence still has no [[...]] markers,
-	 * wraps bare occurrences of target words so highlighting & Cloze practice always work reliably.
+	 * Đổi dấu nhấn Markdown sang dấu đánh từ của bài điền từ. Nếu câu chưa có dấu, đánh dấu các từ mục tiêu tìm được để app tô sáng và tạo ô trống.
 	 */
 	private String normalizeMarkers(String text, List<String> targetWords) {
 		String normalized = BOLD_MARKER_PATTERN.matcher(text).replaceAll("[[$1]]");

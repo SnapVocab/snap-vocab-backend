@@ -35,28 +35,29 @@ public class StoryController {
 	private final UserService userService;
 
 	@GetMapping("/topics")
-	@Operation(summary = "List curated system topics available for AI Context Stories")
+	@Operation(summary = "Danh sách topic hệ thống có thể dùng để tạo Truyện Chêm bằng AI")
 	public ResponseEntity<List<StoryTopicSummaryDTO>> listTopics() {
 		requireCurrentUserId();
 		return ResponseEntity.ok(storyService.listSystemTopics());
 	}
 
 	@GetMapping("/topics/{topicId}/words")
-	@Operation(summary = "List curated English vocabulary words inside a system topic")
+	@Operation(summary = "Danh sách từ tiếng Anh trong một topic hệ thống")
 	public ResponseEntity<StoryTopicWordsResponse> getTopicWords(@PathVariable Long topicId) {
 		requireCurrentUserId();
 		return ResponseEntity.ok(storyService.getSystemTopicWords(topicId));
 	}
 
+	/** Service chọn hoặc kiểm tra danh sách từ nguồn trước khi gửi yêu cầu tạo truyện. */
 	@PostMapping("/generate")
-	@Operation(summary = "Generate a new Vietnamese-English Blended Context Story (Truyện Chêm) from 3-20 words")
+	@Operation(summary = "Tạo Truyện Chêm tiếng Việt kết hợp tiếng Anh từ 3 đến 20 từ")
 	public ResponseEntity<StoryDTO> generate(@Valid @RequestBody GenerateStoryRequest request) {
 		Long userId = requireCurrentUserId();
 		return ResponseEntity.status(HttpStatus.CREATED).body(storyService.generateStory(userId, request));
 	}
 
 	@GetMapping
-	@Operation(summary = "List generated stories for the current user along with daily quota")
+	@Operation(summary = "Lịch sử truyện của người gọi và lượt tạo còn lại hôm nay")
 	public ResponseEntity<StoryListResponse> list(
 			@RequestParam(defaultValue = "0") int page,
 			@RequestParam(defaultValue = "20") int size
@@ -66,14 +67,15 @@ public class StoryController {
 	}
 
 	@GetMapping("/{id}")
-	@Operation(summary = "Get detail of a generated story")
+	@Operation(summary = "Đọc một truyện đã tạo")
 	public ResponseEntity<StoryDTO> get(@PathVariable Long id) {
 		Long userId = requireCurrentUserId();
 		return ResponseEntity.ok(storyService.getStory(userId, id));
 	}
 
+	/** Gửi đáp án điền từ cho một truyện đã lưu. Service kiểm tra trước khi ghi kết quả và XP. */
 	@PostMapping("/{id}/submit")
-	@Operation(summary = "Submit Cloze practice answers and earn XP")
+	@Operation(summary = "Nộp bài điền từ và nhận XP")
 	public ResponseEntity<SubmitStoryClozeResponse> submit(
 			@PathVariable Long id,
 			@Valid @RequestBody SubmitStoryClozeRequest request
@@ -83,7 +85,7 @@ public class StoryController {
 	}
 
 	@DeleteMapping("/{id}")
-	@Operation(summary = "Delete a generated story from history")
+	@Operation(summary = "Xóa một truyện khỏi lịch sử cá nhân")
 	public ResponseEntity<Void> delete(@PathVariable Long id) {
 		Long userId = requireCurrentUserId();
 		storyService.deleteStory(userId, id);

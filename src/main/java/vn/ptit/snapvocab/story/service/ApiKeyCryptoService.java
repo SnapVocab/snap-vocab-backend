@@ -10,6 +10,7 @@ import javax.crypto.spec.SecretKeySpec;
 import org.springframework.stereotype.Service;
 import vn.ptit.snapvocab.story.config.StoryProperties;
 
+/** Mã hóa khóa API trước khi lưu và giải mã khi gọi nhà cung cấp LLM. */
 @Service
 public class ApiKeyCryptoService {
 
@@ -30,6 +31,7 @@ public class ApiKeyCryptoService {
 		}
 	}
 
+	/** Mã hóa khóa API để lưu trong cấu hình nhà cung cấp. */
 	public String encrypt(String plaintext) {
 		if (plaintext == null || plaintext.isBlank()) {
 			return null;
@@ -49,6 +51,7 @@ public class ApiKeyCryptoService {
 		}
 	}
 
+	/** Khôi phục khóa API tại thời điểm cần gửi request tới nhà cung cấp. */
 	public String decrypt(String ciphertext) {
 		if (ciphertext == null || ciphertext.isBlank()) {
 			return null;
@@ -70,6 +73,7 @@ public class ApiKeyCryptoService {
 		}
 	}
 
+	/** Che nội dung khóa API để hiển thị thông tin cấu hình cho admin. */
 	public String mask(String plaintext) {
 		if (plaintext == null || plaintext.isBlank()) {
 			return "";
