@@ -1,6 +1,6 @@
 package vn.ptit.snapvocab.audit.domain.enumeration;
 
-/** Questions of the summary strip (§5.3); a read filter only, never stored. */
+/** Nhóm lọc để đọc thống kê audit, không được lưu thành dữ liệu của bản ghi. */
 public enum AuditKind {
 	PRICE_REWARD, LIFECYCLE, LEARNER_ACCOUNT, GUARDRAIL
 }

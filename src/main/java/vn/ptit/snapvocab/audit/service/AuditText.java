@@ -3,7 +3,7 @@ package vn.ptit.snapvocab.audit.service;
 import java.text.Normalizer;
 import java.util.Locale;
 
-/** Accent-free search text, same folding as the admin's foldVi (§5.4). */
+/** Bỏ dấu và chuẩn hóa chuỗi để bộ lọc tìm kiếm khớp với cách xử lý của trang admin. */
 public final class AuditText {
 
 	private AuditText() {
@@ -15,7 +15,7 @@ public final class AuditText {
 		return noMarks.replace('đ', 'd').replace('Đ', 'D').toLowerCase(Locale.ROOT);
 	}
 
-	/** LIKE pattern for q, escaping the wildcards with '!' (used as ESCAPE '!'). */
+	/** Dùng dấu chấm than làm ký tự thoát khi tạo mẫu LIKE từ q. */
 	public static String likePattern(String q) {
 		String folded = fold(q.strip()).replace("!", "!!").replace("%", "!%").replace("_", "!_");
 		return "%" + folded + "%";

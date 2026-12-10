@@ -7,7 +7,7 @@ import vn.ptit.snapvocab.audit.domain.enumeration.AuditAction;
 import vn.ptit.snapvocab.audit.domain.enumeration.AuditArea;
 import vn.ptit.snapvocab.audit.domain.enumeration.AuditTargetType;
 
-/** AuditEntry of snapAdmin/src/domains/admin-audit/types.ts. */
+/** Một dòng trong danh sách nhật ký thao tác của admin. */
 public record AuditEntryDTO(Long id, Instant at, Actor actor, AuditArea area, AuditAction action, Target target,
 		List<AuditChange> changes, String reason, String guardrail, Long version) {
 

@@ -39,7 +39,7 @@ import vn.ptit.snapvocab.audit.repository.DayCount;
 import vn.ptit.snapvocab.common.dto.Meta;
 import vn.ptit.snapvocab.progress.service.ProgressService;
 
-/** GET /api/admin/audit-log (§5): rows with every filter, summary over the base set only. */
+/** Trả các dòng audit theo toàn bộ bộ lọc. Phần tổng hợp chỉ dùng khoảng ngày và đối tượng được chọn. */
 @Service
 @RequiredArgsConstructor
 @Transactional(readOnly = true)
@@ -54,6 +54,7 @@ public class AdminAuditQueryService {
 	private final AdminAuditLogRepository repository;
 	private final ObjectMapper objectMapper;
 
+	/** Lấy trang lịch sử audit theo bộ lọc và các số liệu tóm tắt của khoảng thời gian được chọn. */
 	public AuditLogResponseDTO list(int days, LocalDate day, AuditArea area, String actor, AuditKind kind,
 			AuditTargetType targetType, String targetId, String q, int page, int size) {
 		LocalDate to = LocalDate.now(ProgressService.ZONE);
@@ -106,7 +107,7 @@ public class AdminAuditQueryService {
 				summary(from, to, targetType, id));
 	}
 
-	/** §5.2: one GROUP BY action folded in Java, one per day (every day filled), one per actor. */
+	/** Gom truy vấn theo hành động, ngày và người thực hiện. Điền cả những ngày không có sự kiện. */
 	private Summary summary(LocalDate from, LocalDate to, AuditTargetType targetType, String targetId) {
 		List<ActionCount> byAction = repository.countByAction(from, to, targetType, targetId);
 		long total = 0;
