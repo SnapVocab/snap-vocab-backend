@@ -10,7 +10,7 @@ import org.springframework.web.bind.annotation.RestController;
 import vn.ptit.snapvocab.adminstats.dto.AdminOverviewDTO;
 import vn.ptit.snapvocab.adminstats.service.AdminOverviewService;
 
-/** ROLE_ADMIN via SecurityConfiguration (/api/admin/**). */
+/** Spring Security yêu cầu quyền ROLE_ADMIN để xem tổng quan quản trị. */
 @RestController
 @RequestMapping("/api/admin/overview")
 @RequiredArgsConstructor
@@ -19,8 +19,9 @@ public class AdminOverviewController {
 
 	private final AdminOverviewService service;
 
+	/** Lấy các chỉ số từ nhiều bảng nghiệp vụ tại cùng mốc thời gian để dựng Dashboard. */
 	@GetMapping
-	@Operation(summary = "Dashboard numbers: learners, scan, labels, Coin, missions, sales (admin_overview_backend.md)")
+	@Operation(summary = "Tổng quan người học, lượt scan, nhãn nhận diện, coin, nhiệm vụ và doanh số")
 	public ResponseEntity<AdminOverviewDTO> overview() {
 		return ResponseEntity.ok(service.overview());
 	}

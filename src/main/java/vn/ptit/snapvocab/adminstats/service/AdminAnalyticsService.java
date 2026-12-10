@@ -77,8 +77,8 @@ import vn.ptit.snapvocab.vocab.domain.Topic;
 import vn.ptit.snapvocab.vocab.repository.TopicRepository;
 
 /**
- * Analytics numbers per window, computed per call (admin_analytics_backend.md §6). Raw counts plus the approved
- * reading thresholds (OQ-ANL-01); the client reads them. Retention ignores {@code days}.
+ * Tính Analytics theo khoảng ngày được chọn khi nhận request.
+ * Client nhận số liệu cùng ngưỡng. Chỉ số giữ chân dùng khoảng riêng, độc lập với {@code days}.
  */
 @Service
 @RequiredArgsConstructor
@@ -99,6 +99,7 @@ public class AdminAnalyticsService {
 	private final ScanProperties scanProperties;
 	private final Clock clock;
 
+	/** Tính các chỉ số của kỳ đang xem và kỳ trước cùng độ dài để client so sánh. */
 	public AdminAnalyticsDTO analytics(int days) {
 		if (!DAYS.contains(days)) {
 			throw new BadRequestAlertException("days must be 7, 30 or 90");
@@ -114,7 +115,7 @@ public class AdminAnalyticsService {
 				n(stats.countInternal()), Thresholds.APPROVED);
 	}
 
-	/** B4: the KPI totals over the previous window, days [today − (2N − 1), today − N]. */
+	/** B4: lấy tổng KPI của N ngày ngay trước kỳ hiện tại để so hai kỳ cùng độ dài. */
 	private Previous previous(StatsWindow w, int days, Instant prevStart, Instant prevEnd) {
 		LocalDate from = w.from(2 * days);
 		LocalDate to = w.from(days).minusDays(1);
@@ -161,8 +162,8 @@ public class AdminAnalyticsService {
 	}
 
 	/**
-	 * PD-ANL-03: mean of each learner's recall rate, with a 95% percentile bootstrap that resamples learners. The fixed
-	 * seed makes the interval the same for the same data (rows come ordered by user id).
+	 * Tính tỷ lệ nhớ riêng cho từng người học rồi lấy trung bình. Khoảng 95% được tính bằng bootstrap lấy mẫu theo người.
+	 * Seed cố định và thứ tự theo ID giúp cùng dữ liệu cho cùng kết quả.
 	 */
 	static RecallByLearner recallByLearner(List<LearnerRecallRow> rows) {
 		double[] rates = rows.stream().filter(r -> n(r.getRated()) > 0)
@@ -184,7 +185,7 @@ public class AdminAnalyticsService {
 				means[(int) (0.025 * BOOTSTRAP_SAMPLES)], means[(int) (0.975 * BOOTSTRAP_SAMPLES) - 1]);
 	}
 
-	/** A-RATINGS rows summed (one day, or the whole window). */
+	/** Cộng số lượt chấm theo nhóm rating cho một ngày hoặc cả kỳ. */
 	static Ratings ratings(List<RatingDayRow> rows) {
 		long[] t = new long[6];
 		for (RatingDayRow r : rows) {
@@ -198,7 +199,7 @@ public class AdminAnalyticsService {
 		return new Ratings(t[0], t[1], t[2], t[3], t[4], t[5]);
 	}
 
-	/** §6: own words never reviewed count as new; review splits at the mastered stability. */
+	/** Từ riêng chưa ôn được tính là thẻ mới. Thẻ ôn được tách theo ngưỡng độ ổn định đã thuộc. */
 	static Cards cards(List<StateCount> rows, long neverReviewed) {
 		long[] total = new long[5];
 		long mastered = 0;
@@ -213,7 +214,7 @@ public class AdminAnalyticsService {
 		return new Cards(total[0] + neverReviewed, total[1], total[3], total[2] - mastered, mastered, total[4], due);
 	}
 
-	/** Rows in A-HARD order; items whose quiz word cannot be read are skipped (§3.1). */
+	/** Giữ thứ tự theo truy vấn thẻ khó và bỏ thẻ không còn xác định được từ chính. */
 	private List<HardWord> hardWords(List<HardRow> rows) {
 		if (rows.isEmpty()) {
 			return List.of();
@@ -242,7 +243,7 @@ public class AdminAnalyticsService {
 	private Retention retention(StatsWindow w) {
 		LocalDate firstMonday = firstMonday(w.today());
 		Instant firstMondayStart = w.start(firstMonday);
-		// Idle: last study day is day 8–30 of the 30-day window (today = day 1), the days the 7-day count does not see.
+		// Xếp user vào nhóm ít hoạt động nếu ngày học gần nhất nằm trong ngày 8–30, tính hôm nay là ngày 1.
 		SegmentRow s = stats.segments(w.start(w.today().minusDays(1)), w.start(w.today()), w.start(w.from(30)),
 				w.start(w.from(7)));
 		FreezeRow freeze = stats.freezeDays(w.from(30), w.today());
@@ -258,12 +259,12 @@ public class AdminAnalyticsService {
 						new Segment(SegmentId.PENDING_EMAIL, n(s.getPendingEmail()))));
 	}
 
-	/** Monday of the oldest of the 8 sign-up weeks; the last one is the current, unfinished week. */
+	/** Lấy thứ Hai của tuần đăng ký cũ nhất trong tám tuần. Tuần cuối là tuần hiện tại. */
 	static LocalDate firstMonday(LocalDate today) {
 		return today.with(DayOfWeek.MONDAY).minusWeeks(COHORT_WEEKS - 1L);
 	}
 
-	/** Cohort k has 8 − k weeks of activity; week 0 is its sign-up week. Out-of-range rows are dropped. */
+	/** Nhóm đăng ký thứ k có 8 − k tuần theo dõi. Tuần 0 là tuần đăng ký, bỏ dữ liệu ngoài khoảng. */
 	static List<Cohort> cohorts(LocalDate firstMonday, List<CohortSize> sizes, List<CohortActive> activity) {
 		long[] size = new long[COHORT_WEEKS];
 		long[][] active = new long[COHORT_WEEKS][COHORT_WEEKS];
@@ -287,7 +288,7 @@ public class AdminAnalyticsService {
 		return cohorts;
 	}
 
-	/** reached[d − 1] = learners with a streak ≥ d; rows are already capped at 30. */
+	/** Chỉ số d − 1 chứa số người giữ streak ít nhất d ngày. Gộp từ 30 ngày trở lên. */
 	static List<Long> longestReached(List<StreakRow> rows) {
 		long[] reached = new long[STREAK_DAYS];
 		for (StreakRow r : rows) {
@@ -321,7 +322,7 @@ public class AdminAnalyticsService {
 			return r == null ? new ScanDay(d, 0, 0) : new ScanDay(d, n(r.getDone()), n(r.getFailed()));
 		}).toList();
 		FunnelRow f = stats.funnel(start, end);
-		// KT-A7: "not measured yet" rather than a 0% step until a saved word carries its scan.
+		// Để trống bước lưu từ nếu hệ thống chưa có dữ liệu nối từ đã lưu với lượt scan nguồn.
 		Long saved = n(stats.savedSourceLive()) > 0 ? n(f.getSaved()) : null;
 		Map<String, Long> reliability = stats.labelsByReliability(start, end).stream()
 				.collect(Collectors.toMap(CodeCount::getCode, CodeCount::getCount));

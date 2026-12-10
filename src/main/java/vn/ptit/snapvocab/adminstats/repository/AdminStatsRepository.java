@@ -11,34 +11,32 @@ import org.springframework.data.repository.query.Param;
 import vn.ptit.snapvocab.user.domain.User;
 
 /**
- * Read-only native aggregates for the Admin Dashboard (admin_overview_backend.md §3.3) and Analytics
- * (admin_analytics_backend.md §5). Every query
- * counts learners only: accounts with ROLE_ADMIN or users.is_internal are excluded (§2.3, PD-ANL-02), before any
- * aggregate, so numerators, denominators and both periods drop the same accounts. Instants are UTC; a Vietnam day is
- * {@code col + INTERVAL 7 HOUR} (UTC+7, no DST).
+ * Tổng hợp số liệu cho Dashboard và Analytics từ các bảng nghiệp vụ.
+ * Áp cùng bộ lọc bỏ admin và user nội bộ trước khi đếm, để tử số, mẫu số và các kỳ so sánh cùng phạm vi.
+ * Thời điểm lưu theo UTC. Cộng bảy giờ để gom theo ngày Việt Nam.
  */
 public interface AdminStatsRepository extends Repository<User, Long> {
 
-	/** Appended after a user id column (§2.3, KT-S2). The flag is read now, so past periods drop the account too. */
+	/** Áp bộ lọc tài khoản nội bộ theo trạng thái hiện tại, kể cả khi tính dữ liệu các kỳ trước. */
 	String LEARNER = " NOT IN (SELECT ua.user_id FROM user_authorities ua WHERE ua.authority_name = 'ROLE_ADMIN'"
 			+ " UNION SELECT iu.id FROM users iu WHERE iu.is_internal = TRUE)";
 
-	// Q-INTERNAL: accounts the stats leave out for the flag alone (admins are said apart), for "không tính N".
+	/** Đếm tài khoản bật is_internal nhưng không có ROLE_ADMIN. Số này dùng để cho biết bao nhiêu tài khoản nội bộ bị loại riêng. */
 	@Query(value = "SELECT COUNT(*) FROM users u WHERE u.is_internal = TRUE AND u.id NOT IN"
 			+ " (SELECT ua.user_id FROM user_authorities ua WHERE ua.authority_name = 'ROLE_ADMIN')", nativeQuery = true)
 	Long countInternal();
 
-	// Q-ACT
+	/** Đếm người học đã xác minh tài khoản. Dùng bộ lọc LEARNER để loại admin và tài khoản nội bộ. */
 	@Query(value = "SELECT COUNT(*) FROM users u WHERE u.activated = TRUE AND u.id" + LEARNER, nativeQuery = true)
 	Long countActivated();
 
-	// Q-ACT7
+	/** Đếm user khác nhau có sự kiện học trong khoảng ngày, gồm cả hai đầu. Một user học nhiều lần vẫn được tính một lần. */
 	@Query(value = """
 			SELECT COUNT(DISTINCT e.user_id) FROM learning_events e
 			WHERE e.learning_date BETWEEN :from AND :to AND e.user_id""" + LEARNER, nativeQuery = true)
 	Long countActiveLearners(@Param("from") LocalDate from, @Param("to") LocalDate to);
 
-	// Q-DAILY
+	/** Nhóm learning_events theo ngày học và đếm user khác nhau trong từng ngày. Ngày không có sự kiện không sinh dòng. */
 	@Query(value = """
 			SELECT DATE_FORMAT(e.learning_date, '%Y-%m-%d') AS day, COUNT(DISTINCT e.user_id) AS count
 			FROM learning_events e
@@ -47,7 +45,11 @@ public interface AdminStatsRepository extends Repository<User, Long> {
 			GROUP BY e.learning_date""", nativeQuery = true)
 	List<DayCount> activePerDay(@Param("from") LocalDate from, @Param("to") LocalDate to);
 
-	// Q-TODAY
+	/**
+	 * Dùng các truy vấn con để trả năm chỉ số trên cùng một dòng.
+	 * Đếm thẻ mới ở bộ cá nhân theo thời điểm tạo, lượt ôn theo ngày học và quiz theo thời điểm hoàn thành.
+	 * Nhiệm vụ COMPLETED hoặc CLAIMED đều tính là xong. Nhóm theo user để đếm người đã xong đủ năm nhiệm vụ.
+	 */
 	@Query(value = """
 			SELECT
 			  (SELECT COUNT(*) FROM topic_items ti JOIN topics t ON t.id = ti.topic_id
@@ -71,7 +73,10 @@ public interface AdminStatsRepository extends Repository<User, Long> {
 			""", nativeQuery = true)
 	TodayRow today(@Param("day") LocalDate day, @Param("start") Instant start, @Param("end") Instant end);
 
-	// Q-SCANDAY
+	/**
+	 * Gom theo ngày tạo job sau khi đổi UTC sang giờ Việt Nam. Đếm DONE và FAILED riêng.
+	 * Bỏ QUOTA_EXCEEDED khỏi cột lỗi vì yêu cầu hết lượt chưa thực hiện nhận diện.
+	 */
 	@Query(value = """
 			SELECT DATE_FORMAT(s.created_at + INTERVAL 7 HOUR, '%Y-%m-%d') AS day,
 			       CAST(SUM(s.status = 'DONE') AS SIGNED) AS done,
@@ -82,7 +87,10 @@ public interface AdminStatsRepository extends Repository<User, Long> {
 			GROUP BY day""", nativeQuery = true)
 	List<ScanDayRow> scanPerDay(@Param("start") Instant start, @Param("end") Instant end);
 
-	// Q-SCANTODAY
+	/**
+	 * Đếm số job lỗi do queue đầy và số user khác nhau gặp hết quota trong kỳ.
+	 * Một user bấm scan nhiều lần sau khi hết quota vẫn chỉ được tính một lần ở quotaHit.
+	 */
 	@Query(value = """
 			SELECT CAST(COALESCE(SUM(s.status = 'FAILED' AND s.error_code = 'AI_QUEUE_FULL'), 0) AS SIGNED) AS queueFull,
 			       COUNT(DISTINCT CASE WHEN s.error_code = 'QUOTA_EXCEEDED' THEN s.user_id END) AS quotaHit
@@ -90,7 +98,7 @@ public interface AdminStatsRepository extends Repository<User, Long> {
 			WHERE s.created_at >= :start AND s.created_at < :end AND s.user_id""" + LEARNER, nativeQuery = true)
 	ScanRefusals scanRefusals(@Param("start") Instant start, @Param("end") Instant end);
 
-	// Q-ERR
+	/** Nhóm job FAILED theo mã lỗi và sắp mã xuất hiện nhiều nhất trước. Bỏ mã hết quota khỏi thống kê lỗi nhận diện. */
 	@Query(value = """
 			SELECT s.error_code AS code, COUNT(*) AS count
 			FROM scan_requests s
@@ -101,7 +109,12 @@ public interface AdminStatsRepository extends Repository<User, Long> {
 			ORDER BY count DESC""", nativeQuery = true)
 	List<CodeCount> scanErrors(@Param("start") Instant start, @Param("end") Instant end);
 
-	// Q-LAT: nearest-rank percentiles of finished_at − started_at (KT-S6, KT-S7); all null without samples.
+	/**
+	 * Chỉ lấy job DONE có đủ started_at và finished_at. Tính mili giây từ lúc worker bắt đầu đến lúc chốt job.
+	 * ROW_NUMBER xếp các mẫu theo thời lượng. COUNT OVER cho tổng mẫu, rồi lấy vị trí làm tròn lên tại 50%, 95% và 99%.
+	 * Ví dụ có thời lượng 100, 200, 900 ms thì vị trí p50 là 2 và p95 là 3.
+	 * Các phân vị trả null khi không có mẫu hợp lệ.
+	 */
 	@Query(value = """
 			SELECT MAX(CASE WHEN x.rn = CEIL(0.50 * x.cnt) THEN x.ms END) AS p50,
 			       MAX(CASE WHEN x.rn = CEIL(0.95 * x.cnt) THEN x.ms END) AS p95,
@@ -117,8 +130,10 @@ public interface AdminStatsRepository extends Repository<User, Long> {
 			) x""", nativeQuery = true)
 	Percentiles scanLatency(@Param("start") Instant start, @Param("end") Instant end);
 
-	// Q-UNMAPPED: has_word is the dictionary at scan time; a label or headword the dictionary has gained since is
-	// dropped here, before the limit (KT-S5). Uses idx_words_en (lang_code, word).
+	/**
+	 * Bắt đầu từ detection có has_word = FALSE tại thời điểm scan. Hai điều kiện NOT EXISTS kiểm tra lại cả nhãn và từ chính trong từ điển hiện tại.
+	 * Gom theo nhãn, đếm số job và số user khác nhau rồi lấy 20 nhãn xuất hiện trong nhiều job nhất.
+	 */
 	@Query(value = """
 			SELECT d.label AS label, MAX(d.headword) AS headword,
 			       COUNT(DISTINCT d.scan_request_id) AS scans, COUNT(DISTINCT d.user_id) AS learners,
@@ -134,7 +149,7 @@ public interface AdminStatsRepository extends Repository<User, Long> {
 			LIMIT 20""", nativeQuery = true)
 	List<UnmappedRow> unmappedLabels(@Param("start") Instant start, @Param("end") Instant end);
 
-	// Q-COIN: Coin in = mission and badge rewards (PD-BDG-14), out = purchases.
+	/** Gom giao dịch theo ngày Việt Nam. coinIn cộng thưởng nhiệm vụ và huy hiệu, coinOut đổi dấu khoản trừ khi mua. */
 	@Query(value = """
 			SELECT DATE_FORMAT(ct.created_at + INTERVAL 7 HOUR, '%Y-%m-%d') AS day,
 			       CAST(COALESCE(SUM(CASE WHEN ct.source_type IN ('MISSION_REWARD', 'BADGE_REWARD') THEN ct.amount END), 0)
@@ -146,13 +161,13 @@ public interface AdminStatsRepository extends Repository<User, Long> {
 			GROUP BY day""", nativeQuery = true)
 	List<CoinDayRow> coinPerDay(@Param("start") Instant start, @Param("end") Instant end);
 
-	// Q-BAL
+	/** Lấy số dư trung bình của người học đã kích hoạt. Coi số dư trống là 0 và làm tròn kết quả thành số nguyên. */
 	@Query(value = """
 			SELECT CAST(COALESCE(ROUND(AVG(COALESCE(u.coin, 0))), 0) AS SIGNED)
 			FROM users u WHERE u.activated = TRUE AND u.id""" + LEARNER, nativeQuery = true)
 	Long avgBalance();
 
-	// Q-MIS
+	/** Gom nhiệm vụ theo mã trong khoảng ngày. assigned là số lượt được giao, completed gồm cả lượt đã nhận thưởng. */
 	@Query(value = """
 			SELECT m.code AS code, COUNT(*) AS assigned,
 			       CAST(SUM(m.status IN ('COMPLETED', 'CLAIMED')) AS SIGNED) AS completed
@@ -162,7 +177,10 @@ public interface AdminStatsRepository extends Repository<User, Long> {
 			GROUP BY m.code""", nativeQuery = true)
 	List<MissionRow> missions(@Param("from") LocalDate from, @Param("to") LocalDate to);
 
-	// Q-SALES
+	/**
+	 * Đổi reference_id trong giao dịch mua thành ID vật phẩm rồi nối shop_items để nhóm theo mã sản phẩm.
+	 * Đếm số giao dịch và sắp sản phẩm bán nhiều nhất trước.
+	 */
 	@Query(value = """
 			SELECT si.code AS code, COUNT(*) AS count
 			FROM coin_transactions ct JOIN shop_items si ON si.id = CAST(ct.reference_id AS UNSIGNED)
@@ -173,9 +191,12 @@ public interface AdminStatsRepository extends Repository<User, Long> {
 			ORDER BY count DESC, si.code""", nativeQuery = true)
 	List<CodeCount> purchasesPerItem(@Param("start") Instant start, @Param("end") Instant end);
 
-	// ---- Analytics (admin_analytics_backend.md §5) ----
+	// Số liệu phân tích theo kỳ.
 
-	// A-CARDS: states are FsrsRecord ordinals (NEW 0, LEARNING 1, REVIEW 2, RELEARNING 3, SUSPENDED 4); due is UTC.
+	/**
+	 * Nhóm lịch ôn theo ordinal trạng thái FSRS. mastered đếm thẻ REVIEW có stability từ 21 trở lên.
+	 * due đếm thẻ đến hạn theo mốc UTC, trừ thẻ đang tạm ngừng.
+	 */
 	@Query(value = """
 			SELECT f.state AS state, COUNT(*) AS total,
 			       CAST(SUM(f.state = 2 AND f.stability >= 21) AS SIGNED) AS mastered,
@@ -186,7 +207,10 @@ public interface AdminStatsRepository extends Repository<User, Long> {
 			GROUP BY f.state""", nativeQuery = true)
 	List<StateCount> cardStates(@Param("nowUtc") LocalDateTime nowUtc);
 
-	// A-NEVER
+	/**
+	 * Đếm thẻ trong bộ từ cá nhân mà chủ bộ chưa có fsrs_records cho chính thẻ đó.
+	 * NOT EXISTS kiểm tra đồng thời owner_id và topic_item_id.
+	 */
 	@Query(value = """
 			SELECT COUNT(*)
 			FROM topic_items ti
@@ -197,7 +221,7 @@ public interface AdminStatsRepository extends Repository<User, Long> {
 			  AND c.owner_id""" + LEARNER, nativeQuery = true)
 	Long countOwnWordsNeverReviewed();
 
-	// A-REVIEWS
+	/** Đếm các sự kiện hoàn thành ôn thẻ theo ngày học. Nguồn là nhật ký hoạt động, không phải số bản ghi lịch ôn hiện tại. */
 	@Query(value = """
 			SELECT DATE_FORMAT(e.learning_date, '%Y-%m-%d') AS day, COUNT(*) AS count
 			FROM learning_events e
@@ -207,9 +231,12 @@ public interface AdminStatsRepository extends Repository<User, Long> {
 			GROUP BY e.learning_date""", nativeQuery = true)
 	List<DayCount> reviewsPerDay(@Param("from") LocalDate from, @Param("to") LocalDate to);
 
-	// A-RATINGS: SRS ratings per day from the event metadata ({rating, reviewNumber}, written since 2026-10-31).
-	// reviewNumber = the card's reps after this rating, so 1 is its first review. JSON_EXTRACT reads both a JSON
-	// column (MySQL) and longtext (MariaDB, the entity's columnDefinition).
+	/**
+	 * Truy vấn con lấy rating và reviewNumber từ metadata JSON của sự kiện ôn.
+	 * Lượt đầu có rating tính vào firstReviews. Từ lượt hai, đếm theo AGAIN, HARD, GOOD và EASY.
+	 * Ví dụ GOOD ở reviewNumber 1 tăng firstReviews. GOOD ở reviewNumber 2 tăng good.
+	 * Sự kiện thiếu rating hoặc reviewNumber tính vào unrated để vẫn thấy dữ liệu từ phiên bản cũ.
+	 */
 	@Query(value = """
 			SELECT DATE_FORMAT(x.learning_date, '%Y-%m-%d') AS day,
 			       CAST(SUM(x.rating = 'AGAIN' AND x.n > 1) AS SIGNED) AS again,
@@ -228,7 +255,10 @@ public interface AdminStatsRepository extends Repository<User, Long> {
 			GROUP BY x.learning_date""", nativeQuery = true)
 	List<RatingDayRow> ratingsPerDay(@Param("from") LocalDate from, @Param("to") LocalDate to);
 
-	// A-RECALL-LEARNER: A-RATINGS' later reviews per learner (PD-ANL-03), by user id so the bootstrap is repeatable.
+	/**
+	 * Đọc rating từ metadata, giữ các lượt từ lần ôn thứ hai và bốn mức hợp lệ.
+	 * Gom theo user để service tính tỷ lệ nhớ cho từng người. HARD, GOOD và EASY đều tính là nhớ, chỉ AGAIN tính là quên.
+	 */
 	@Query(value = """
 			SELECT x.user_id AS userId, COUNT(*) AS rated, CAST(SUM(x.rating <> 'AGAIN') AS SIGNED) AS recalled
 			FROM (SELECT e.user_id,
@@ -243,7 +273,7 @@ public interface AdminStatsRepository extends Repository<User, Long> {
 			ORDER BY x.user_id""", nativeQuery = true)
 	List<LearnerRecallRow> recallPerLearner(@Param("from") LocalDate from, @Param("to") LocalDate to);
 
-	// A-NEWWORDS
+	/** Đếm thẻ thêm vào bộ từ cá nhân theo ngày tạo giờ Việt Nam. Xác định người học theo chủ bộ từ. */
 	@Query(value = """
 			SELECT DATE_FORMAT(ti.created_at + INTERVAL 7 HOUR, '%Y-%m-%d') AS day, COUNT(*) AS count
 			FROM topic_items ti
@@ -254,7 +284,7 @@ public interface AdminStatsRepository extends Repository<User, Long> {
 			GROUP BY day""", nativeQuery = true)
 	List<DayCount> newWordsPerDay(@Param("start") Instant start, @Param("end") Instant end);
 
-	// A-QUIZDAY
+	/** Gom quiz COMPLETED theo ngày hoàn thành. answers cộng số đúng và sai, correct chỉ cộng số đúng. */
 	@Query(value = """
 			SELECT DATE_FORMAT(q.completed_at + INTERVAL 7 HOUR, '%Y-%m-%d') AS day,
 			       CAST(SUM(COALESCE(q.correct_count, 0) + COALESCE(q.incorrect_count, 0)) AS SIGNED) AS answers,
@@ -266,7 +296,7 @@ public interface AdminStatsRepository extends Repository<User, Long> {
 			GROUP BY day""", nativeQuery = true)
 	List<QuizDayRow> quizPerDay(@Param("start") Instant start, @Param("end") Instant end);
 
-	// A-QUIZLEARNERS: who gave A-QUIZDAY's answers.
+	/** Đếm người khác nhau có ít nhất một câu đúng hoặc sai trong quiz hoàn thành trong kỳ. */
 	@Query(value = """
 			SELECT COUNT(DISTINCT q.user_id) FROM quizzes q
 			WHERE q.status = 'COMPLETED' AND q.completed_at >= :start AND q.completed_at < :end
@@ -274,8 +304,10 @@ public interface AdminStatsRepository extends Repository<User, Long> {
 			nativeQuery = true)
 	Long countQuizLearners(@Param("start") Instant start, @Param("end") Instant end);
 
-	// A-QUIZSESSIONS: quizzes started in the window. A quiz only turns EXPIRED when its owner comes back, so an
-	// IN_PROGRESS quiz older than the TTL (:stale) is expired too.
+	/**
+	 * Đếm kết quả của những phiên tạo trong kỳ. Xếp IN_PROGRESS quá mốc stale vào expired dù chưa ghi EXPIRED xuống DB.
+	 * Phiên IN_PROGRESS còn trong hạn được tính riêng.
+	 */
 	@Query(value = """
 			SELECT CAST(COALESCE(SUM(q.status = 'COMPLETED'), 0) AS SIGNED) AS completed,
 			       CAST(COALESCE(SUM(q.status = 'CANCELLED'), 0) AS SIGNED) AS cancelled,
@@ -287,7 +319,11 @@ public interface AdminStatsRepository extends Repository<User, Long> {
 	QuizSessionsRow quizSessions(@Param("start") Instant start, @Param("end") Instant end,
 			@Param("stale") Instant stale);
 
-	// A-TOPICS: SYSTEM topics only; a deeper level folds into its direct parent.
+	/**
+	 * Nối câu đã chấm với quiz hoàn thành và thẻ nguồn của topic hệ thống.
+	 * Nhóm theo bộ từ, topic và cha trực tiếp. Với topic gốc, rootId và rootName dùng chính topic đó.
+	 * Trả số câu, số câu đúng và số người khác nhau để so độ chính xác giữa các topic.
+	 */
 	@Query(value = """
 			SELECT c.id AS collectionId, COALESCE(p.id, t.id) AS rootId, COALESCE(p.name, t.name) AS rootName,
 			       t.id AS topicId, t.name AS name,
@@ -305,8 +341,11 @@ public interface AdminStatsRepository extends Repository<User, Long> {
 			GROUP BY c.id, p.id, p.name, t.id, t.name""", nativeQuery = true)
 	List<TopicRow> topicAccuracy(@Param("start") Instant start, @Param("end") Instant end);
 
-	// A-HARD: 30 rows; the caller drops items without a target word and keeps 20. Ranked by the Wilson 95% lower bound
-	// of the wrong rate (PD-ANL-03): a high rate on few answers cannot outrank it on many, with no threshold here.
+	/**
+	 * Truy vấn con gom số câu đúng sai theo thẻ hệ thống và giữ thẻ từng bị trả lời sai.
+	 * Xếp tối đa 30 thẻ theo cận dưới Wilson 95% của tỷ lệ sai để mẫu ít không dễ đẩy thẻ lên đầu.
+	 * Service lọc tiếp thẻ thiếu từ chính và chọn nhóm hiển thị.
+	 */
 	@Query(value = """
 			SELECT * FROM (
 			  SELECT qq.topic_item_id AS itemId, c.id AS collectionId, COALESCE(t.parent_id, t.id) AS rootId,
@@ -329,7 +368,7 @@ public interface AdminStatsRepository extends Repository<User, Long> {
 			LIMIT 30""", nativeQuery = true)
 	List<HardRow> hardItems(@Param("start") Instant start, @Param("end") Instant end);
 
-	// A-LAPSES: never called with an empty list (IN () is a syntax error).
+	/** Cộng số lần quên trong fsrs_records theo thẻ. Chỉ gọi với danh sách itemIds có phần tử. */
 	@Query(value = """
 			SELECT f.topic_item_id AS itemId, CAST(SUM(f.lapses) AS SIGNED) AS lapses
 			FROM fsrs_records f
@@ -338,7 +377,10 @@ public interface AdminStatsRepository extends Repository<User, Long> {
 			GROUP BY f.topic_item_id""", nativeQuery = true)
 	List<ItemLapses> lapses(@Param("itemIds") Collection<Long> itemIds);
 
-	// A-COHORT-SIZE: cohort 0 = the oldest of the 8 sign-up weeks (Monday, Vietnam time; KT-A4).
+	/**
+	 * Lấy ngày đăng ký theo giờ Việt Nam, chia khoảng cách từ thứ Hai đầu kỳ cho bảy để xác định nhóm.
+	 * Đếm số tài khoản đã kích hoạt trong mỗi nhóm làm mẫu số giữ chân.
+	 */
 	@Query(value = """
 			SELECT CAST(FLOOR(DATEDIFF(DATE(u.created_at + INTERVAL 7 HOUR), :firstMonday) / 7) AS SIGNED) AS cohort,
 			       COUNT(*) AS count
@@ -349,7 +391,10 @@ public interface AdminStatsRepository extends Repository<User, Long> {
 	List<CohortSize> cohortSizes(@Param("firstMonday") LocalDate firstMonday,
 			@Param("firstMondayStart") Instant firstMondayStart);
 
-	// A-COHORT-ACTIVE
+	/**
+	 * Nối người đăng ký với learning_events. Tính riêng tuần đăng ký và tuần có hoạt động từ cùng mốc thứ Hai đầu kỳ.
+	 * Mỗi user chỉ được đếm một lần trong từng ô nhóm đăng ký và tuần hoạt động.
+	 */
 	@Query(value = """
 			SELECT CAST(FLOOR(DATEDIFF(DATE(u.created_at + INTERVAL 7 HOUR), :firstMonday) / 7) AS SIGNED) AS cohort,
 			       CAST(FLOOR(DATEDIFF(e.learning_date, :firstMonday) / 7) AS SIGNED) AS week,
@@ -363,7 +408,7 @@ public interface AdminStatsRepository extends Repository<User, Long> {
 	List<CohortActive> cohortActivity(@Param("firstMonday") LocalDate firstMonday,
 			@Param("firstMondayStart") Instant firstMondayStart);
 
-	// A-STREAK: 30 and above fold into 30.
+	/** Đếm người theo độ dài chuỗi học kỷ lục. Gộp mọi chuỗi từ 30 ngày trở lên vào nhóm 30. */
 	@Query(value = """
 			SELECT CAST(LEAST(u.longest_streak_days, 30) AS SIGNED) AS days, COUNT(*) AS count
 			FROM users u
@@ -372,8 +417,11 @@ public interface AdminStatsRepository extends Repository<User, Long> {
 			GROUP BY days""", nativeQuery = true)
 	List<StreakRow> longestStreaks();
 
-	// A-STREAK-NOW: chains alive today as StreakFreezeService.Settlement.streak reads them, pending freezes included:
-	// covered (last studied or frozen day) reaches yesterday, or a chain of 2+ has a unit for every missed day.
+	/**
+	 * Truy vấn con lấy ngày học gần nhất, ngày đã dùng Streak Freeze gần nhất và tổng số lượt giữ còn trong kho.
+	 * covered là ngày xa nhất đã học hoặc đã giữ. Chuỗi còn hiệu lực nếu phủ đến hôm qua, hoặc dài hơn một ngày và đủ lượt bù toàn bộ ngày thiếu.
+	 * Gom kết quả theo độ dài chuỗi đang lưu, tối đa hiển thị nhóm 30 ngày trở lên.
+	 */
 	@Query(value = """
 			SELECT CAST(LEAST(x.streak_days, 30) AS SIGNED) AS days, COUNT(*) AS count
 			FROM (SELECT u.streak_days,
@@ -391,14 +439,14 @@ public interface AdminStatsRepository extends Repository<User, Long> {
 			GROUP BY days""", nativeQuery = true)
 	List<StreakRow> currentStreaks(@Param("today") LocalDate today, @Param("yesterday") LocalDate yesterday);
 
-	// A-FREEZE: days a Streak Freeze unit covered. A unit is written when its learner comes back, so a pending one is not here.
+	/** Đếm ngày đã ghi dùng Streak Freeze và số người sử dụng trong kỳ. Chưa tính lượt giữ chưa quyết toán. */
 	@Query(value = """
 			SELECT COUNT(*) AS days, COUNT(DISTINCT f.user_id) AS learners
 			FROM streak_freeze_days f
 			WHERE f.frozen_date BETWEEN :from AND :to AND f.user_id""" + LEARNER, nativeQuery = true)
 	FreezeRow freezeDays(@Param("from") LocalDate from, @Param("to") LocalDate to);
 
-	// A-SEGMENTS (§3.2.1): idle = last study day is day 8–30 of the 30-day window, counting today as day 1.
+	/** Dùng các mốc thời điểm do service truyền để phân nhóm người học còn chuỗi từ ba ngày chưa học hôm nay, lâu chưa học, chưa từng học và chờ xác minh email. */
 	@Query(value = """
 			SELECT CAST(COALESCE(SUM(u.activated = TRUE AND u.streak_days >= 3
 			         AND u.last_studied_at >= :yesterdayStart AND u.last_studied_at < :todayStart), 0) AS SIGNED) AS streakAtRisk,
@@ -411,7 +459,10 @@ public interface AdminStatsRepository extends Repository<User, Long> {
 	SegmentRow segments(@Param("yesterdayStart") Instant yesterdayStart, @Param("todayStart") Instant todayStart,
 			@Param("idleFrom") Instant idleFrom, @Param("idleTo") Instant idleTo);
 
-	// A-INMISSION: the mission id is the 2nd part of MISSION_REWARD:{id}[:ITEM] (KT-A5).
+	/**
+	 * Lấy ID nhiệm vụ từ phần sau dấu hai chấm đầu tiên của event_key rồi nối với nhiệm vụ của user.
+	 * Gom theo mã nhiệm vụ, giữ tổng coin dương và sắp từ mức thưởng cao xuống thấp.
+	 */
 	@Query(value = """
 			SELECT m.code AS code, CAST(SUM(ct.amount) AS SIGNED) AS coin
 			FROM coin_transactions ct
@@ -425,7 +476,7 @@ public interface AdminStatsRepository extends Repository<User, Long> {
 			ORDER BY coin DESC, m.code""", nativeQuery = true)
 	List<CodeCoin> coinInByMission(@Param("start") Instant start, @Param("end") Instant end);
 
-	// A-INBADGE
+	/** Cộng số coin được trao từ các giao dịch BADGE_REWARD trong kỳ. Trả 0 khi không có giao dịch. */
 	@Query(value = """
 			SELECT CAST(COALESCE(SUM(ct.amount), 0) AS SIGNED)
 			FROM coin_transactions ct
@@ -433,7 +484,7 @@ public interface AdminStatsRepository extends Repository<User, Long> {
 			  AND ct.user_id""" + LEARNER, nativeQuery = true)
 	Long coinInByBadges(@Param("start") Instant start, @Param("end") Instant end);
 
-	// A-ADJ
+	/** Cộng số coin tăng hoặc giảm từ giao dịch ADMIN_ADJUSTMENT trong kỳ. */
 	@Query(value = """
 			SELECT CAST(COALESCE(SUM(ct.amount), 0) AS SIGNED)
 			FROM coin_transactions ct
@@ -441,7 +492,10 @@ public interface AdminStatsRepository extends Repository<User, Long> {
 			  AND ct.user_id""" + LEARNER, nativeQuery = true)
 	Long adjustments(@Param("start") Instant start, @Param("end") Instant end);
 
-	// A-SALES: this window [start, end) and the previous one [prevStart, start) in one scan.
+	/**
+	 * Nối giao dịch mua với vật phẩm qua reference_id. Lấy cả kỳ trước và kỳ hiện tại trong cùng truy vấn rồi tách bằng mốc start.
+	 * Trả số lượt mua hai kỳ và số coin đã chi trong kỳ hiện tại cho từng mã vật phẩm.
+	 */
 	@Query(value = """
 			SELECT si.code AS code,
 			       CAST(SUM(ct.created_at >= :start) AS SIGNED) AS purchases,
@@ -456,13 +510,16 @@ public interface AdminStatsRepository extends Repository<User, Long> {
 	List<SalesRow> sales(@Param("prevStart") Instant prevStart, @Param("start") Instant start,
 			@Param("end") Instant end);
 
-	// A-CIRC
+	/** Cộng số dư hiện có của người học đã kích hoạt. Đây là số dư tại lúc truy vấn, độc lập với kỳ báo cáo. */
 	@Query(value = """
 			SELECT CAST(COALESCE(SUM(COALESCE(u.coin, 0)), 0) AS SIGNED)
 			FROM users u WHERE u.activated = TRUE AND u.id""" + LEARNER, nativeQuery = true)
 	Long circulation();
 
-	// A-MODEL: system information, so every account counts.
+	/**
+	 * Trong các job DONE được tạo trong kỳ, lấy modelVersion của job hoàn thành gần nhất có thông tin phiên bản.
+	 * Chỉ số vận hành này tính trên toàn hệ thống.
+	 */
 	@Query(value = """
 			SELECT s.model_version FROM scan_requests s
 			WHERE s.status = 'DONE' AND s.model_version IS NOT NULL AND s.created_at >= :start AND s.created_at < :end
@@ -470,7 +527,11 @@ public interface AdminStatsRepository extends Repository<User, Long> {
 			LIMIT 1""", nativeQuery = true)
 	String latestModel(@Param("start") Instant start, @Param("end") Instant end);
 
-	// A-FUNNEL
+	/**
+	 * Đếm job được gửi, rồi đếm các job DONE, có nhãn, có nhãn khớp từ điển và có thẻ lưu từ job đó.
+	 * Hai phép EXISTS chỉ đánh dấu một lần cho mỗi job dù có nhiều nhãn hoặc nhiều thẻ.
+	 * Loại lượt bị từ chối vì hết quota. Các cột là chỉ số song song trên cùng tập job.
+	 */
 	@Query(value = """
 			SELECT COUNT(*) AS submitted,
 			       CAST(COALESCE(SUM(s.status = 'DONE'), 0) AS SIGNED) AS done,
@@ -484,12 +545,12 @@ public interface AdminStatsRepository extends Repository<User, Long> {
 			  AND s.created_at >= :start AND s.created_at < :end AND s.user_id""" + LEARNER, nativeQuery = true)
 	FunnelRow funnel(@Param("start") Instant start, @Param("end") Instant end);
 
-	// A-SAVED-LIVE: 0 until a saved word carries its source scan (G3).
+	/** Kiểm tra toàn hệ thống đã có ít nhất một thẻ mang source_scan_id chưa. Service dùng cờ này để biết có thể hiển thị số liệu lưu từ sau scan. */
 	@Query(value = "SELECT EXISTS (SELECT 1 FROM topic_items ti WHERE ti.source_scan_id IS NOT NULL)",
 			nativeQuery = true)
 	Long savedSourceLive();
 
-	// A-RELIABILITY
+	/** Nhóm từng dòng detection theo độ tin cậy do AI trả về. Một job có nhiều nhãn góp nhiều dòng. */
 	@Query(value = """
 			SELECT d.reliability AS code, COUNT(*) AS count
 			FROM scan_detections d
@@ -498,7 +559,7 @@ public interface AdminStatsRepository extends Repository<User, Long> {
 			GROUP BY d.reliability""", nativeQuery = true)
 	List<CodeCount> labelsByReliability(@Param("start") Instant start, @Param("end") Instant end);
 
-	// A-QUOTA
+	/** Đếm user khác nhau có bản ghi QUOTA_EXCEEDED trong kỳ, kể cả khi đã gọi lại nhiều lần. */
 	@Query(value = """
 			SELECT COUNT(DISTINCT s.user_id) FROM scan_requests s
 			WHERE s.error_code = 'QUOTA_EXCEEDED' AND s.created_at >= :start AND s.created_at < :end
