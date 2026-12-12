@@ -55,7 +55,6 @@ import vn.ptit.snapvocab.vocab.repository.TopicRepository;
 public class StoryService {
 
 	private static final Pattern BLANK_PATTERN = Pattern.compile("\\[\\[([^\\[\\]]+)\\]\\]");
-	private static final Pattern BOLD_MARKER_PATTERN = Pattern.compile("\\*\\*([^*\\[\\]\\n]{1,50})\\*\\*");
 	private static final int DEFAULT_TOPIC_AUTO_PICK = 6;
 
 	private final AiStoryRepository storyRepository;
@@ -489,9 +488,12 @@ public class StoryService {
 
 	private String buildSystemPrompt() {
 		return """
-				You are a creative Vietnamese-English "Truyện Chêm" (Macaronic storytelling) author.
-				Write a lively, relatable, natural Vietnamese short story where EVERY target English vocabulary word is seamlessly woven directly into the Vietnamese sentences in English, wrapped in double square brackets like [[word]]. Never use **word**.
-				Do NOT put Vietnamese translations in parentheses next to the English word — let the Vietnamese context make the meaning intuitive.
+				You write "Truyện Chêm" stories for Vietnamese learners of English.
+				Write a coherent short story in natural Vietnamese with full diacritics. Each sentence must read naturally and remain complete when its English annotations are removed.
+				Use every chosen English word or phrase as an annotation in the form ([[exact word]]), immediately after the Vietnamese expression that conveys its meaning in context.
+				Keep each English word or phrase in the exact supplied form, including multi-word expressions. Give the Vietnamese sentence every subject, verb, or other phrase it needs.
+				Example: Đứng trước cửa, Lan chần chừ ([[hesitate]]) một lúc. Minh ghé tai cô thì thầm ([[whisper]]): “Cậu làm được mà.” Lan lấy hết can đảm ([[courage]]) rồi bước vào.
+				For each entry in targetWords, give the Vietnamese meaning used in the story and the matching part of speech. Use markers only for the selected vocabulary and never use Markdown bold.
 				Always return strictly valid JSON with NO markdown fences and NO extra text.
 				""";
 	}
@@ -504,7 +506,7 @@ public class StoryService {
 		return """
 				Create a Vietnamese-English "Truyện Chêm" story:
 				- Setting / Vibe: %s
-				- Target English words (%d words — MUST use ALL wrapped in [[word]]): %s
+				- Target English words (%d words — use all in annotations of the form ([[word]])): %s
 				- Length: %d to %d concise Vietnamese sentences across 2-3 paragraphs (2-3 target words may naturally share one sentence).
 
 				Return strictly valid JSON:
@@ -514,7 +516,7 @@ public class StoryService {
 				    {"word": "exact word", "meaning": "nghĩa tiếng Việt ngắn gọn", "phonetic": "/IPA/", "partOfSpeech": "n./v./adj./adv."}
 				  ],
 				  "sentences": [
-				    {"index": 1, "paragraph": 1, "text": "Câu tiếng Việt chêm [[word]] tự nhiên..."}
+				    {"index": 1, "paragraph": 1, "text": "Câu tiếng Việt hoàn chỉnh với cụm tiếng Việt tương ứng ([[word]])."}
 				  ]
 				}
 				""".formatted(genre.name(), words.size(), wordList, minSentences, maxSentences);
@@ -554,6 +556,9 @@ public class StoryService {
 			}
 
 			List<StoryDTO.StorySentenceDTO> sentences = new ArrayList<>();
+			Set<String> selectedWords = new HashSet<>();
+			fallbackWords.forEach(word -> selectedWords.add(word.toLowerCase(Locale.ROOT)));
+			Set<String> missingWords = new HashSet<>(selectedWords);
 			int blankCounter = 0;
 			JsonNode sentencesNode = root.path("sentences");
 			if (sentencesNode.isArray()) {
@@ -563,27 +568,32 @@ public class StoryService {
 					if (rawText.isEmpty()) {
 						continue;
 					}
-					String normalizedText = normalizeMarkers(rawText, fallbackWords);
 					int paragraph = n.path("paragraph").asInt(1);
 
 					List<StoryDTO.StoryBlankDTO> blanks = new ArrayList<>();
-					Matcher matcher = BLANK_PATTERN.matcher(normalizedText);
+					Matcher matcher = BLANK_PATTERN.matcher(rawText);
 					while (matcher.find()) {
 						String token = matcher.group(1).trim();
-						if (!token.isEmpty()) {
-							blankCounter++;
-							blanks.add(StoryDTO.StoryBlankDTO.builder()
-									.blankIndex(blankCounter)
-									.answer(token)
-									.displayWord(token)
-									.build());
+						String key = token.toLowerCase(Locale.ROOT);
+						if (!selectedWords.contains(key)) {
+							throw new IllegalStateException("AI model annotated an unselected word: " + token);
 						}
+						if (matcher.start() == 0 || rawText.charAt(matcher.start() - 1) != '('
+								|| matcher.end() == rawText.length() || rawText.charAt(matcher.end()) != ')') {
+							throw new IllegalStateException("AI model used a target word outside a parenthesized annotation: " + token);
+						}
+						missingWords.remove(key);
+						blanks.add(StoryDTO.StoryBlankDTO.builder()
+								.blankIndex(++blankCounter)
+								.answer(token)
+								.displayWord(token)
+								.build());
 					}
 
 					sentences.add(StoryDTO.StorySentenceDTO.builder()
 							.index(n.path("index").asInt(idx))
 							.paragraph(Math.max(1, paragraph))
-							.text(normalizedText)
+							.text(rawText)
 							.blanks(blanks)
 							.build());
 					idx++;
@@ -596,6 +606,9 @@ public class StoryService {
 			if (blankCounter == 0) {
 				throw new IllegalStateException("AI model returned sentences without any [[targetWord]] markers.");
 			}
+			if (!missingWords.isEmpty()) {
+				throw new IllegalStateException("AI model omitted target words: " + String.join(", ", missingWords));
+			}
 
 			return new ParsedStory(title, targetWords, sentences, blankCounter);
 		} catch (RuntimeException ex) {
@@ -605,23 +618,6 @@ public class StoryService {
 			log.warn("Malformed LLM story JSON: {}", ex.getMessage());
 			throw new IllegalStateException("AI returned malformed story format: " + ex.getMessage(), ex);
 		}
-	}
-
-	/**
-	 * Đổi dấu nhấn Markdown sang dấu đánh từ của bài điền từ. Nếu câu chưa có dấu, đánh dấu các từ mục tiêu tìm được để app tô sáng và tạo ô trống.
-	 */
-	private String normalizeMarkers(String text, List<String> targetWords) {
-		String normalized = BOLD_MARKER_PATTERN.matcher(text).replaceAll("[[$1]]");
-		if (!BLANK_PATTERN.matcher(normalized).find() && targetWords != null) {
-			for (String w : targetWords) {
-				if (w == null || w.isBlank()) {
-					continue;
-				}
-				Pattern bareWord = Pattern.compile("(?<!\\[)(?i)\\b(" + Pattern.quote(w.trim()) + ")\\b(?!\\])");
-				normalized = bareWord.matcher(normalized).replaceFirst("[[$1]]");
-			}
-		}
-		return normalized;
 	}
 
 	private String stripCodeFence(String raw) {
