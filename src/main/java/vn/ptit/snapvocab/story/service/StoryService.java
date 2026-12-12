@@ -54,7 +54,8 @@ import vn.ptit.snapvocab.vocab.repository.TopicRepository;
 @Slf4j
 public class StoryService {
 
-	private static final Pattern BLANK_PATTERN = Pattern.compile("\\[\\[([^\\[\\]]+)\\]\\]");
+	private static final String WORD_MARKER = "\\[\\[([^\\[\\]]+)\\]\\]";
+	private static final Pattern ANNOTATION_PATTERN = Pattern.compile("\\(\\h*" + WORD_MARKER + "\\h*\\)|" + WORD_MARKER);
 	private static final int DEFAULT_TOPIC_AUTO_PICK = 6;
 
 	private final AiStoryRepository storyRepository;
@@ -571,17 +572,15 @@ public class StoryService {
 					int paragraph = n.path("paragraph").asInt(1);
 
 					List<StoryDTO.StoryBlankDTO> blanks = new ArrayList<>();
-					Matcher matcher = BLANK_PATTERN.matcher(rawText);
+					Matcher matcher = ANNOTATION_PATTERN.matcher(rawText);
+					StringBuilder sentenceText = new StringBuilder();
 					while (matcher.find()) {
-						String token = matcher.group(1).trim();
+						String token = (matcher.group(1) != null ? matcher.group(1) : matcher.group(2)).trim();
 						String key = token.toLowerCase(Locale.ROOT);
 						if (!selectedWords.contains(key)) {
 							throw new IllegalStateException("AI model annotated an unselected word: " + token);
 						}
-						if (matcher.start() == 0 || rawText.charAt(matcher.start() - 1) != '('
-								|| matcher.end() == rawText.length() || rawText.charAt(matcher.end()) != ')') {
-							throw new IllegalStateException("AI model used a target word outside a parenthesized annotation: " + token);
-						}
+						matcher.appendReplacement(sentenceText, Matcher.quoteReplacement("([[" + token + "]])"));
 						missingWords.remove(key);
 						blanks.add(StoryDTO.StoryBlankDTO.builder()
 								.blankIndex(++blankCounter)
@@ -589,11 +588,12 @@ public class StoryService {
 								.displayWord(token)
 								.build());
 					}
+					matcher.appendTail(sentenceText);
 
 					sentences.add(StoryDTO.StorySentenceDTO.builder()
 							.index(n.path("index").asInt(idx))
 							.paragraph(Math.max(1, paragraph))
-							.text(rawText)
+							.text(sentenceText.toString())
 							.blanks(blanks)
 							.build());
 					idx++;
