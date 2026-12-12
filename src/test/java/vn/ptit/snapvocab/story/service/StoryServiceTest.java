@@ -84,9 +84,22 @@ class StoryServiceTest {
 		});
 	}
 
+	@Test
+	void restoresParenthesesAroundModelAnnotationsWithoutLosingClozeAnswers() {
+		stubModelSentence("Lan chần chừ [[hesitate]] rồi thì thầm ( [[whisper]] ) một câu đùa để xua tan sự ngượng ngùng [[break the ice]].");
+		when(stories.save(any(AiStory.class))).thenAnswer(invocation -> invocation.getArgument(0));
+
+		StoryDTO story = service.generateStory(7L, storyRequest());
+
+		assertThat(story.getSentences()).singleElement().satisfies(result -> {
+			assertThat(result.getText()).isEqualTo("Lan chần chừ ([[hesitate]]) rồi thì thầm ([[whisper]]) một câu đùa để xua tan sự ngượng ngùng ([[break the ice]]).");
+			assertThat(result.getBlanks()).extracting(StoryDTO.StoryBlankDTO::getAnswer)
+					.containsExactly("hesitate", "whisper", "break the ice");
+		});
+	}
+
 	@ParameterizedTest
 	@CsvSource(delimiter = '|', value = {
-			"Lan [[hesitate]] rồi thì thầm ([[whisper]]) để xua tan sự ngượng ngùng ([[break the ice]]).|outside a parenthesized annotation",
 			"Lan chần chừ ([[hesitate]]) rồi thì thầm ([[whisper]]).|omitted target words",
 			"Lan chần chừ ([[hesitate]]) rồi thì thầm ([[whisper]]) để xua tan sự ngượng ngùng ([[break the ice]]), sau đó quay lại ([[return]]).|annotated an unselected word"
 	})
