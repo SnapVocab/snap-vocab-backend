@@ -30,6 +30,13 @@ import vn.ptit.snapvocab.story.domain.dto.StoryDTO;
 import vn.ptit.snapvocab.story.repository.AiStoryRepository;
 import vn.ptit.snapvocab.user.domain.User;
 import vn.ptit.snapvocab.user.repository.UserRepository;
+import vn.ptit.snapvocab.vocab.domain.Collection;
+import vn.ptit.snapvocab.vocab.domain.SchemaAttribute;
+import vn.ptit.snapvocab.vocab.domain.Template;
+import vn.ptit.snapvocab.vocab.domain.TemplateField;
+import vn.ptit.snapvocab.vocab.domain.Topic;
+import vn.ptit.snapvocab.vocab.domain.enumeration.CollectionType;
+import vn.ptit.snapvocab.vocab.domain.enumeration.SemanticRole;
 import vn.ptit.snapvocab.vocab.repository.TemplateFieldRepository;
 import vn.ptit.snapvocab.vocab.repository.TopicItemAttributeValueRepository;
 import vn.ptit.snapvocab.vocab.repository.TopicItemRepository;
@@ -91,6 +98,52 @@ class StoryServiceTest {
 		assertThat(story.getTargetWords()).extracting(StoryDTO.TargetWordDTO::getWord)
 				.containsExactly("hesitate", "whisper", "break the ice");
 		verify(gateway).generateAndParse(any(), any(), contains("additionalProperties\" : false"), any());
+	}
+
+	@Test
+	void savesPronunciationsFromTheSelectedTopicWhenPresent() {
+		stubTopicPronunciations();
+		stubModelResponse(VALID_SENTENCES);
+		when(stories.save(any(AiStory.class))).thenAnswer(invocation -> {
+			AiStory story = invocation.getArgument(0);
+			assertThat(story.getTargetWordsJson()).contains("/ˈhezɪteɪt/", "/ˈwɪspər/");
+			return story;
+		});
+		GenerateStoryRequest request = storyRequest();
+		request.setTopicId(42L);
+
+		assertThat(service.generateStory(7L, request).getTargetWords())
+				.extracting(StoryDTO.TargetWordDTO::getPhonetic)
+				.containsExactly("/ˈhezɪteɪt/", "/ˈwɪspər/", "");
+	}
+
+	@Test
+	void readingAnOldStoryReplacesStoredAiPronunciations() {
+		stubTopicPronunciations();
+		AiStory oldStory = AiStory.builder().topicId(42L).targetWordsJson("""
+				[{"word":"Hesitate","phonetic":"/old-ai-ipa/","meaning":"chần chừ"},
+				 {"word":"break the ice","phonetic":"/old-ai-ipa/"}]
+				""").build();
+		when(stories.findByIdAndUserId(12L, 7L)).thenReturn(Optional.of(oldStory));
+
+		assertThat(service.getStory(7L, 12L).getTargetWords())
+				.extracting(StoryDTO.TargetWordDTO::getPhonetic)
+				.containsExactly("/ˈhezɪteɪt/", "");
+	}
+
+	private void stubTopicPronunciations() {
+		Topic topic = Topic.builder().id(42L).activeTemplate(Template.builder().id(8L).build())
+				.collection(Collection.builder().type(CollectionType.SYSTEM).build()).build();
+		when(topics.findById(42L)).thenReturn(Optional.of(topic));
+		when(fields.findByTemplateId(8L)).thenReturn(List.of(TemplateField.builder()
+				.schemaAttribute(SchemaAttribute.builder().id(4L).build()).semanticRole(SemanticRole.PHONETIC).build()));
+		when(values.findFlatValuesByTopicIds(List.of(42L))).thenReturn(List.of(
+				new Object[]{1L, 10L, "word", "hesitate"},
+				new Object[]{1L, 3L, "ipa", "legacy value"},
+				new Object[]{1L, 4L, "custom pronunciation field", "/ˈhezɪteɪt/"},
+				new Object[]{2L, 10L, "word", "whisper"},
+				new Object[]{2L, 3L, "ipa", "/ˈwɪspər/"},
+				new Object[]{3L, 10L, "word", "break the ice"}));
 	}
 
 	@Test
