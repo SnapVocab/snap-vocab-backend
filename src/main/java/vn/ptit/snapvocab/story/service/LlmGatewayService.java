@@ -5,6 +5,7 @@ import java.util.List;
 import java.util.function.Function;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.ai.converter.MarkdownCodeBlockCleaner;
 import org.springframework.stereotype.Service;
 import vn.ptit.snapvocab.story.config.StoryProperties;
 import vn.ptit.snapvocab.story.domain.AiProviderConfig;
@@ -53,6 +54,11 @@ public class LlmGatewayService {
 			String userPrompt,
 			Function<String, T> parser
 	) {
+		return generateAndParse(systemPrompt, userPrompt, null, parser);
+	}
+
+	public <T> ValidatedGeneration<T> generateAndParse(String systemPrompt, String userPrompt, String jsonSchema,
+			Function<String, T> parser) {
 		List<LlmProviderAdapter.ResolvedProvider> chain = resolveActiveProviders();
 		if (chain.isEmpty()) {
 			throw new IllegalStateException("No AI provider is configured or enabled. Please configure one in Admin AI Providers.");
@@ -63,7 +69,7 @@ public class LlmGatewayService {
 			long start = System.currentTimeMillis();
 			try {
 				LlmProviderAdapter adapter = findAdapter(provider.providerType());
-				String content = adapter.generateJson(provider, systemPrompt, userPrompt);
+				String content = adapter.generateJson(provider, systemPrompt, userPrompt, jsonSchema);
 				T parsed = parser.apply(content);
 				long latency = System.currentTimeMillis() - start;
 				log.info("LLM generation & validation succeeded via provider='{}' model='{}' in {}ms",
@@ -104,11 +110,11 @@ public class LlmGatewayService {
 		try {
 			LlmProviderAdapter.ResolvedProvider resolved = toResolved(config, false);
 			LlmProviderAdapter adapter = findAdapter(resolved.providerType());
-			String sample = adapter.generateJson(
+			String sample = new MarkdownCodeBlockCleaner().clean(adapter.generateJson(
 					resolved,
 					"You are a health check bot. Always respond with valid JSON.",
-					"Return {\"status\":\"ok\",\"message\":\"connected\"}"
-			);
+					"Return {\"status\":\"ok\",\"message\":\"connected\"}", null
+			)).trim();
 			return TestAiProviderResponse.builder()
 					.ok(true)
 					.latencyMs(System.currentTimeMillis() - start)
