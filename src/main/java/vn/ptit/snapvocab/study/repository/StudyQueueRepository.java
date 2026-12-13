@@ -49,6 +49,7 @@ public interface StudyQueueRepository extends JpaRepository<FsrsRecord, Long> {
             LocalDateTime dayStart, LocalDateTime dayEnd, Instant from, Instant to, List<CardState> states,
             List<CardState> learningStates);
 
+    /** Lấy thẻ đang học hoặc học lại đã chấm hôm nay và đã đến giờ hẹn. */
     @Query("""
             SELECT fr FROM FsrsRecord fr
             WHERE fr.user.id = :userId AND fr.topicItem.topic.id IN :topicIds
@@ -58,6 +59,10 @@ public interface StudyQueueRepository extends JpaRepository<FsrsRecord, Long> {
     List<FsrsRecord> findIntradayLearning(Long userId, List<Long> topicIds, LocalDateTime now,
             LocalDateTime dayStart, List<CardState> learningStates, Pageable pageable);
 
+    /**
+     * Lấy thẻ ôn đã quá hạn hoặc đến hạn trước đầu ngày mai. Loại thẻ đang học hoặc học lại đã chấm
+     * hôm nay để nhóm đó chỉ xuất hiện khi đến đúng giờ hẹn qua {@link #findIntradayLearning}.
+     */
     @Query("""
             SELECT fr FROM FsrsRecord fr
             WHERE fr.user.id = :userId AND fr.topicItem.topic.id IN :topicIds
@@ -91,6 +96,7 @@ public interface StudyQueueRepository extends JpaRepository<FsrsRecord, Long> {
 			@Param("states") List<CardState> states,
 			Pageable pageable);
 
+	/** Lấy mục từ trong topic đang hiển thị mà user này chưa có lịch FSRS. */
 	@Query("""
 			SELECT ti FROM TopicItem ti
 			WHERE ti.topic.id IN :topicIds AND ti.topic.hiddenAt IS NULL

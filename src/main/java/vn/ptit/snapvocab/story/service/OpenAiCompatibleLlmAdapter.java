@@ -9,10 +9,18 @@ import java.net.http.HttpResponse;
 import java.time.Duration;
 import java.util.ArrayList;
 import java.util.Comparator;
-import java.util.LinkedHashMap;
 import java.util.List;
-import java.util.Map;
 import lombok.RequiredArgsConstructor;
+import org.springframework.ai.chat.messages.SystemMessage;
+import org.springframework.ai.chat.messages.UserMessage;
+import org.springframework.ai.model.NoopApiKey;
+import org.springframework.ai.openai.OpenAiChatModel;
+import org.springframework.ai.openai.OpenAiChatOptions;
+import org.springframework.ai.openai.api.OpenAiApi;
+import org.springframework.ai.openai.api.ResponseFormat;
+import org.springframework.http.client.JdkClientHttpRequestFactory;
+import org.springframework.retry.support.RetryTemplate;
+import org.springframework.web.client.RestClient;
 import org.springframework.stereotype.Component;
 import vn.ptit.snapvocab.story.domain.dto.AiModelOptionDTO;
 import vn.ptit.snapvocab.story.domain.enumeration.AiProviderType;
@@ -33,50 +41,38 @@ public class OpenAiCompatibleLlmAdapter implements LlmProviderAdapter {
 	}
 
 	@Override
-	public String generateJson(ResolvedProvider provider, String systemPrompt, String userPrompt) {
+	public String generateJson(ResolvedProvider provider, String systemPrompt, String userPrompt, String jsonSchema) {
 		String base = normalizeBaseUrl(provider.baseUrl());
-		String url = base + "/chat/completions";
-
-		try {
-			Map<String, Object> payload = new LinkedHashMap<>();
-			payload.put("model", provider.modelName());
-			payload.put("temperature", provider.temperature());
-			payload.put("max_tokens", provider.maxTokens());
-			payload.put("response_format", Map.of("type", "json_object"));
-			if (base.contains("groq.com") && provider.modelName() != null && provider.modelName().startsWith("openai/gpt-oss")) {
-				payload.put("reasoning_effort", "low");
-			}
-			payload.put("messages", List.of(
-					Map.of("role", "system", "content", systemPrompt),
-					Map.of("role", "user", "content", userPrompt)
-			));
-
-			HttpRequest.Builder reqBuilder = HttpRequest.newBuilder()
-					.uri(URI.create(url))
-					.timeout(Duration.ofMillis(provider.timeoutMs()))
-					.header("Content-Type", "application/json")
-					.POST(HttpRequest.BodyPublishers.ofString(objectMapper.writeValueAsString(payload)));
-
-			if (provider.apiKey() != null && !provider.apiKey().isBlank()) {
-				reqBuilder.header("Authorization", "Bearer " + provider.apiKey().trim());
-			}
-
-			HttpResponse<String> response = httpClient.send(reqBuilder.build(), HttpResponse.BodyHandlers.ofString());
-			if (response.statusCode() < 200 || response.statusCode() >= 300) {
-				throw new IllegalStateException("OpenAI-compatible HTTP " + response.statusCode() + ": " + truncate(response.body()));
-			}
-
-			JsonNode root = objectMapper.readTree(response.body());
-			JsonNode contentNode = root.path("choices").path(0).path("message").path("content");
-			if (contentNode.isMissingNode() || contentNode.asText().isBlank()) {
-				throw new IllegalStateException("OpenAI-compatible provider returned empty content");
-			}
-			return GeminiLlmAdapter.stripCodeFences(contentNode.asText());
-		} catch (RuntimeException e) {
-			throw e;
-		} catch (Exception e) {
-			throw new IllegalStateException("OpenAI-compatible request failed: " + e.getMessage(), e);
+		var factory = new JdkClientHttpRequestFactory(httpClient);
+		factory.setReadTimeout(Duration.ofMillis(provider.timeoutMs()));
+		var api = OpenAiApi.builder().baseUrl(base).completionsPath("/chat/completions")
+				.restClientBuilder(RestClient.builder().requestFactory(factory));
+		if (provider.apiKey() == null || provider.apiKey().isBlank()) {
+			api.apiKey(new NoopApiKey());
+		} else {
+			api.apiKey(provider.apiKey().trim());
 		}
+
+		var options = OpenAiChatOptions.builder().model(provider.modelName())
+				.temperature(provider.temperature()).maxTokens(provider.maxTokens());
+		boolean groqGptOss = "api.groq.com".equalsIgnoreCase(URI.create(base).getHost())
+				&& provider.modelName().startsWith("openai/gpt-oss");
+		if (groqGptOss) {
+			options.reasoningEffort("low");
+		}
+		var format = ResponseFormat.builder().type(ResponseFormat.Type.JSON_OBJECT);
+		if (groqGptOss && jsonSchema != null) {
+			format.type(ResponseFormat.Type.JSON_SCHEMA).jsonSchema(ResponseFormat.JsonSchema.builder()
+					.name("vocabulary_story").strict(true).schema(jsonSchema).build());
+		}
+		var model = OpenAiChatModel.builder().openAiApi(api.build())
+				.defaultOptions(options.responseFormat(format.build()).build())
+				.retryTemplate(RetryTemplate.builder().maxAttempts(1).build()).build();
+		String content = model.call(new SystemMessage(systemPrompt), new UserMessage(userPrompt));
+		if (content == null || content.isBlank()) {
+			throw new IllegalStateException("OpenAI-compatible provider returned empty content");
+		}
+		return content;
 	}
 
 	@Override

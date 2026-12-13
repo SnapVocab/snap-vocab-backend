@@ -1,7 +1,7 @@
 package vn.ptit.snapvocab.story.service;
 
+import com.fasterxml.jackson.annotation.JsonProperty;
 import com.fasterxml.jackson.core.type.TypeReference;
-import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import java.time.Instant;
 import java.time.LocalDate;
@@ -15,6 +15,7 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
+import java.util.TreeMap;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 import lombok.RequiredArgsConstructor;
@@ -22,6 +23,7 @@ import lombok.extern.slf4j.Slf4j;
 import vn.ptit.snapvocab.common.exception.ResourceNotFoundException;
 import vn.ptit.snapvocab.security.AuthoritiesConstants;
 import vn.ptit.snapvocab.security.SecurityUtils;
+import org.springframework.ai.converter.BeanOutputConverter;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.stereotype.Service;
@@ -54,8 +56,8 @@ import vn.ptit.snapvocab.vocab.repository.TopicRepository;
 @Slf4j
 public class StoryService {
 
-	private static final String WORD_MARKER = "\\[\\[([^\\[\\]]+)\\]\\]";
-	private static final Pattern ANNOTATION_PATTERN = Pattern.compile("\\(\\h*" + WORD_MARKER + "\\h*\\)|" + WORD_MARKER);
+	private static final BeanOutputConverter<ModelStory> STORY_OUTPUT = new BeanOutputConverter<>(ModelStory.class);
+	private static final Pattern MARKUP = Pattern.compile("\\[\\[|\\]\\]|\\*\\*");
 	private static final int DEFAULT_TOPIC_AUTO_PICK = 6;
 
 	private final AiStoryRepository storyRepository;
@@ -105,11 +107,16 @@ public class StoryService {
 		String userPrompt = buildUserPrompt(words, genre);
 
 		final List<String> finalWords = List.copyOf(words);
-		LlmGatewayService.ValidatedGeneration<ParsedStory> generation = llmGatewayService.generateAndParse(
-				systemPrompt,
-				userPrompt,
-				rawJson -> parseStoryJson(rawJson, finalWords)
-		);
+		LlmGatewayService.ValidatedGeneration<ParsedStory> generation;
+		try {
+			generation = llmGatewayService.generateAndParse(systemPrompt, userPrompt, STORY_OUTPUT.getJsonSchema(), raw -> parseStoryJson(raw, finalWords));
+		} catch (IllegalStateException ex) {
+			if (!(ex instanceof InvalidStoryException) && !(ex.getCause() instanceof InvalidStoryException)) {
+				throw ex;
+			}
+			String retryPrompt = userPrompt + "\nThe previous response failed validation. Write a fresh story and verify every exact span and wordId before returning JSON.";
+			generation = llmGatewayService.generateAndParse(systemPrompt, retryPrompt, STORY_OUTPUT.getJsonSchema(), raw -> parseStoryJson(raw, finalWords));
+		}
 		ParsedStory parsed = generation.parsed();
 
 		AiStory entity = AiStory.builder()
@@ -490,44 +497,53 @@ public class StoryService {
 	private String buildSystemPrompt() {
 		return """
 				You write "Truyện Chêm" stories for Vietnamese learners of English.
-				Write a coherent short story in natural Vietnamese with full diacritics. Each sentence must read naturally and remain complete when its English annotations are removed.
-				Use every chosen English word or phrase as an annotation in the form ([[exact word]]), immediately after the Vietnamese expression that conveys its meaning in context.
-				Keep each English word or phrase in the exact supplied form, including multi-word expressions. Give the Vietnamese sentence every subject, verb, or other phrase it needs.
-				Example: Đứng trước cửa, Lan chần chừ ([[hesitate]]) một lúc. Minh ghé tai cô thì thầm ([[whisper]]): “Cậu làm được mà.” Lan lấy hết can đảm ([[courage]]) rồi bước vào.
-				For each entry in targetWords, give the Vietnamese meaning used in the story and the matching part of speech. Use markers only for the selected vocabulary and never use Markdown bold.
+				First write a coherent short story in natural Vietnamese with full diacritics. Put complete Vietnamese sentences in text, including every subject, verb, and object needed. Do not insert English vocabulary, blanks, or markup in text.
+				Then annotate each selected wordId exactly once across the story. For each annotation, copy the full Vietnamese expression that conveys its meaning into span, verbatim from the same sentence, without surrounding punctuation. Choose a span that occurs exactly once in that sentence. Spans must not overlap. Use an empty annotations array for sentences with no target words.
+				For each entry in targetWords, provide its wordId, the Vietnamese meaning used in context, phonetics and part of speech. For English dictionary placeholders such as sth or sb, use a concrete object or person in the Vietnamese story.
 				Always return strictly valid JSON with NO markdown fences and NO extra text.
 				""";
 	}
 
 	private String buildUserPrompt(List<String> words, StoryGenre genre) {
-		String wordList = String.join(", ", words);
+		List<Map<String, Object>> selected = new ArrayList<>();
+		for (int index = 0; index < words.size(); index++) {
+			selected.add(Map.of("wordId", index + 1, "word", words.get(index)));
+		}
 		int minSentences = Math.max(5, Math.min(9, (int) Math.ceil(words.size() * 0.55) + 2));
 		int maxSentences = minSentences + 2;
 
 		return """
 				Create a Vietnamese-English "Truyện Chêm" story:
 				- Setting / Vibe: %s
-				- Target English words (%d words — use all in annotations of the form ([[word]])): %s
+				- Selected vocabulary (use every wordId exactly once in annotations): %s
 				- Length: %d to %d concise Vietnamese sentences across 2-3 paragraphs (2-3 target words may naturally share one sentence).
 
-				Return strictly valid JSON:
+				Return strictly valid JSON with this structure. The example sentence illustrates wordId 1 if it were trolley; use the actual wordIds and words supplied above.
 				{
 				  "title": "Tựa truyện tiếng Việt ngắn gọn, cuốn hút",
 				  "targetWords": [
-				    {"word": "exact word", "meaning": "nghĩa tiếng Việt ngắn gọn", "phonetic": "/IPA/", "partOfSpeech": "n./v./adj./adv."}
+				    {"wordId": 1, "meaning": "nghĩa tiếng Việt trong câu", "phonetic": "/IPA/", "partOfSpeech": "n./v./adj./adv."}
 				  ],
 				  "sentences": [
-				    {"index": 1, "paragraph": 1, "text": "Câu tiếng Việt hoàn chỉnh với cụm tiếng Việt tương ứng ([[word]])."}
+				    {"paragraph": 1, "text": "Bảo đẩy một chiếc xe đẩy đầy bánh kẹo.", "annotations": [{"wordId": 1, "span": "chiếc xe đẩy"}]}
 				  ]
 				}
-				""".formatted(genre.name(), words.size(), wordList, minSentences, maxSentences);
+				""".formatted(genre.name(), toJson(selected), minSentences, maxSentences);
 	}
 
-	private ParsedStory parseStoryJson(String rawContent, List<String> fallbackWords) {
-		String cleaned = stripCodeFence(rawContent);
+	private ParsedStory parseStoryJson(String rawContent, List<String> selectedWords) {
+		ModelStory story;
 		try {
-			JsonNode root = objectMapper.readTree(cleaned);
-			String title = root.path("title").asText("Truyện Chêm Từ Vựng").trim();
+			story = STORY_OUTPUT.convert(rawContent);
+		} catch (RuntimeException ex) {
+			log.warn("Model returned malformed story JSON");
+			throw new InvalidStoryException("AI returned malformed story JSON", ex);
+		}
+		try {
+			if (story == null || story.sentences() == null || story.sentences().isEmpty()) {
+				throw new IllegalStateException("AI model returned a story with no sentences");
+			}
+			String title = trimmed(story.title());
 			if (title.isEmpty()) {
 				title = "Truyện Chêm Từ Vựng";
 			}
@@ -535,112 +551,141 @@ public class StoryService {
 				title = title.substring(0, 180);
 			}
 
-			List<StoryDTO.TargetWordDTO> targetWords = new ArrayList<>();
-			JsonNode wordsNode = root.path("targetWords");
-			if (wordsNode.isArray()) {
-				for (JsonNode n : wordsNode) {
-					String w = n.path("word").asText("").trim();
-					if (!w.isEmpty()) {
-						targetWords.add(StoryDTO.TargetWordDTO.builder()
-								.word(w)
-								.meaning(n.path("meaning").asText("").trim())
-								.phonetic(n.path("phonetic").asText("").trim())
-								.partOfSpeech(n.path("partOfSpeech").asText("").trim())
-								.build());
+			Map<Integer, ModelWord> wordDetails = new HashMap<>();
+			if (story.targetWords() != null) {
+				for (ModelWord word : story.targetWords()) {
+					if (word != null) {
+						wordDetails.putIfAbsent(word.wordId(), word);
 					}
 				}
 			}
-			if (targetWords.isEmpty()) {
-				for (String w : fallbackWords) {
-					targetWords.add(StoryDTO.TargetWordDTO.builder().word(w).build());
-				}
+			List<StoryDTO.TargetWordDTO> targetWords = new ArrayList<>();
+			for (int index = 0; index < selectedWords.size(); index++) {
+				ModelWord detail = wordDetails.getOrDefault(index + 1, new ModelWord(index + 1, "", "", ""));
+				targetWords.add(StoryDTO.TargetWordDTO.builder()
+						.word(selectedWords.get(index))
+						.meaning(trimmed(detail.meaning()))
+						.phonetic(trimmed(detail.phonetic()))
+						.partOfSpeech(trimmed(detail.partOfSpeech()))
+						.build());
 			}
 
 			List<StoryDTO.StorySentenceDTO> sentences = new ArrayList<>();
-			Set<String> selectedWords = new HashSet<>();
-			fallbackWords.forEach(word -> selectedWords.add(word.toLowerCase(Locale.ROOT)));
-			Set<String> missingWords = new HashSet<>(selectedWords);
+			Set<Integer> usedWordIds = new HashSet<>();
 			int blankCounter = 0;
-			JsonNode sentencesNode = root.path("sentences");
-			if (sentencesNode.isArray()) {
-				int idx = 1;
-				for (JsonNode n : sentencesNode) {
-					String rawText = n.path("text").asText("").trim();
-					if (rawText.isEmpty()) {
-						continue;
-					}
-					int paragraph = n.path("paragraph").asInt(1);
-
-					List<StoryDTO.StoryBlankDTO> blanks = new ArrayList<>();
-					Matcher matcher = ANNOTATION_PATTERN.matcher(rawText);
-					StringBuilder sentenceText = new StringBuilder();
-					while (matcher.find()) {
-						String token = (matcher.group(1) != null ? matcher.group(1) : matcher.group(2)).trim();
-						String key = token.toLowerCase(Locale.ROOT);
-						if (!selectedWords.contains(key)) {
-							throw new IllegalStateException("AI model annotated an unselected word: " + token);
-						}
-						matcher.appendReplacement(sentenceText, Matcher.quoteReplacement("([[" + token + "]])"));
-						missingWords.remove(key);
-						blanks.add(StoryDTO.StoryBlankDTO.builder()
-								.blankIndex(++blankCounter)
-								.answer(token)
-								.displayWord(token)
-								.build());
-					}
-					matcher.appendTail(sentenceText);
-
-					sentences.add(StoryDTO.StorySentenceDTO.builder()
-							.index(n.path("index").asInt(idx))
-							.paragraph(Math.max(1, paragraph))
-							.text(sentenceText.toString())
-							.blanks(blanks)
-							.build());
-					idx++;
+			for (ModelSentence line : story.sentences()) {
+				String sentence = line == null ? "" : trimmed(line.text());
+				if (sentence.isEmpty() || MARKUP.matcher(sentence).find()) {
+					throw new IllegalStateException("AI model returned invalid Vietnamese sentence text");
 				}
+				List<StoryDTO.StoryBlankDTO> blanks = new ArrayList<>();
+				StringBuilder sentenceText = new StringBuilder();
+				int cursor = 0;
+				for (StoryAnnotation annotation : parseAnnotations(line.annotations(), sentence, selectedWords, usedWordIds)) {
+					String word = annotation.word();
+					sentenceText.append(sentence, cursor, annotation.end()).append(" ([[").append(word).append("]])");
+					cursor = annotation.end();
+					blanks.add(StoryDTO.StoryBlankDTO.builder()
+							.blankIndex(++blankCounter)
+							.answer(word)
+							.displayWord(word)
+							.build());
+				}
+				sentenceText.append(sentence, cursor, sentence.length());
+
+				sentences.add(StoryDTO.StorySentenceDTO.builder()
+						.index(sentences.size() + 1)
+						.paragraph(Math.max(1, line.paragraph()))
+						.text(sentenceText.toString())
+						.blanks(blanks)
+						.build());
 			}
 
-			if (sentences.isEmpty()) {
-				throw new IllegalStateException("AI model returned a story with no sentences.");
-			}
-			if (blankCounter == 0) {
-				throw new IllegalStateException("AI model returned sentences without any [[targetWord]] markers.");
-			}
-			if (!missingWords.isEmpty()) {
-				throw new IllegalStateException("AI model omitted target words: " + String.join(", ", missingWords));
+			if (usedWordIds.size() != selectedWords.size()) {
+				throw new IllegalStateException("AI model omitted target words");
 			}
 
 			return new ParsedStory(title, targetWords, sentences, blankCounter);
-		} catch (RuntimeException ex) {
+		} catch (IllegalStateException ex) {
 			log.warn("Failed to parse LLM story JSON: {}", ex.getMessage());
-			throw ex;
-		} catch (Exception ex) {
-			log.warn("Malformed LLM story JSON: {}", ex.getMessage());
-			throw new IllegalStateException("AI returned malformed story format: " + ex.getMessage(), ex);
+			throw new InvalidStoryException(ex.getMessage(), ex);
 		}
 	}
 
-	private String stripCodeFence(String raw) {
-		if (raw == null) {
-			return "";
+	private List<StoryAnnotation> parseAnnotations(List<ModelAnnotation> annotations, String sentence, List<String> selectedWords,
+			Set<Integer> usedWordIds) {
+		if (annotations == null) {
+			throw new IllegalStateException("AI model omitted a sentence's annotations array");
 		}
-		String s = raw.trim();
-		if (s.startsWith("```")) {
-			int firstNewline = s.indexOf('\n');
-			if (firstNewline > 0) {
-				s = s.substring(firstNewline + 1);
+		Map<Integer, StoryAnnotation> byStart = new TreeMap<>();
+		for (ModelAnnotation annotation : annotations) {
+			int wordId = annotation == null ? 0 : annotation.wordId();
+			if (wordId < 1 || wordId > selectedWords.size()) {
+				throw new IllegalStateException("AI model annotated an unselected wordId");
 			}
-			if (s.endsWith("```")) {
-				s = s.substring(0, s.length() - 3);
+			if (!usedWordIds.add(wordId)) {
+				throw new IllegalStateException("AI model repeated wordId " + wordId);
+			}
+			String span = annotation.span();
+			if (span == null || !span.equals(span.strip()) || span.codePoints().noneMatch(Character::isLetter)) {
+				throw new IllegalStateException("AI model returned an invalid span for wordId " + wordId);
+			}
+			Matcher matcher = Pattern.compile("(?<![\\p{L}\\p{M}\\p{N}])" + Pattern.quote(span)
+					+ "(?![\\p{L}\\p{M}\\p{N}])").matcher(sentence);
+			if (!matcher.find()) {
+				throw new IllegalStateException("AI model span is absent from its sentence for wordId " + wordId);
+			}
+			int start = matcher.start();
+			int end = matcher.end();
+			if (matcher.find(start + 1)) {
+				throw new IllegalStateException("AI model span is ambiguous for wordId " + wordId);
+			}
+			if (byStart.putIfAbsent(start, new StoryAnnotation(end, selectedWords.get(wordId - 1))) != null) {
+				throw new IllegalStateException("AI model returned overlapping spans");
 			}
 		}
-		int startBrace = s.indexOf('{');
-		int endBrace = s.lastIndexOf('}');
-		if (startBrace >= 0 && endBrace > startBrace) {
-			s = s.substring(startBrace, endBrace + 1);
+
+		int previousEnd = 0;
+		for (Map.Entry<Integer, StoryAnnotation> entry : byStart.entrySet()) {
+			if (entry.getKey() < previousEnd) {
+				throw new IllegalStateException("AI model returned overlapping spans");
+			}
+			previousEnd = entry.getValue().end();
 		}
-		return s.trim();
+		return new ArrayList<>(byStart.values());
 	}
+
+	private record StoryAnnotation(int end, String word) {}
+
+	private static class InvalidStoryException extends IllegalStateException {
+		InvalidStoryException(String message, Throwable cause) {
+			super(message, cause);
+		}
+	}
+
+	private static String trimmed(String value) {
+		return value == null ? "" : value.trim();
+	}
+
+	private record ModelStory(
+			@JsonProperty(required = true) String title,
+			@JsonProperty(required = true) List<ModelWord> targetWords,
+			@JsonProperty(required = true) List<ModelSentence> sentences) {}
+
+	private record ModelWord(
+			@JsonProperty(required = true) int wordId,
+			@JsonProperty(required = true) String meaning,
+			@JsonProperty(required = true) String phonetic,
+			@JsonProperty(required = true) String partOfSpeech) {}
+
+	private record ModelSentence(
+			@JsonProperty(required = true) int paragraph,
+			@JsonProperty(required = true) String text,
+			@JsonProperty(required = true) List<ModelAnnotation> annotations) {}
+
+	private record ModelAnnotation(
+			@JsonProperty(required = true) int wordId,
+			@JsonProperty(required = true) String span) {}
 
 	private StoryDTO toDto(AiStory story) {
 		List<StoryDTO.TargetWordDTO> targetWords = fromJson(
