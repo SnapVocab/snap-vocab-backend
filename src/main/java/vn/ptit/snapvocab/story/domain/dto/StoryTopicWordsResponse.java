@@ -25,6 +25,7 @@ public class StoryTopicWordsResponse {
 		private Long itemId;
 		private String word;
 		private String translation;
+		private String phonetic;
 	}
 }
 

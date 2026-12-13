@@ -91,7 +91,9 @@ public class StoryService {
 						throw new ResourceNotFoundException("Topic not found with id: " + topic.getId());
 					});
 		}
-		List<String> words = resolveTargetWords(userId, request);
+		List<StoryTopicWordsResponse.TopicWordItem> topicWords = request.getTopicId() == null
+				? List.of() : extractTopicWordItems(requireSystemTopic(request.getTopicId()));
+		List<String> words = resolveTargetWords(request, topicWords);
 		int minWords = Math.max(1, storyProperties.getMinWords());
 		int maxWords = Math.max(minWords, storyProperties.getMaxWords());
 		if (words.size() < minWords) {
@@ -118,6 +120,7 @@ public class StoryService {
 			generation = llmGatewayService.generateAndParse(systemPrompt, retryPrompt, STORY_OUTPUT.getJsonSchema(), raw -> parseStoryJson(raw, finalWords));
 		}
 		ParsedStory parsed = generation.parsed();
+		applyTopicPhonetics(parsed.targetWords(), topicWords);
 
 		AiStory entity = AiStory.builder()
 				.user(user)
@@ -142,7 +145,8 @@ public class StoryService {
 		int safePage = Math.max(0, page);
 		int safeSize = Math.min(Math.max(1, size), 50);
 		Page<AiStory> result = storyRepository.findByUserIdOrderByCreatedAtDesc(userId, PageRequest.of(safePage, safeSize));
-		List<StoryDTO> items = result.getContent().stream().map(this::toDto).toList();
+		Map<Long, List<StoryTopicWordsResponse.TopicWordItem>> topicWords = new HashMap<>();
+		List<StoryDTO> items = result.getContent().stream().map(story -> toDto(story, topicWords)).toList();
 		return StoryListResponse.builder()
 				.items(items)
 				.page(result.getNumber())
@@ -158,7 +162,7 @@ public class StoryService {
 	public StoryDTO getStory(Long userId, Long id) {
 		AiStory story = storyRepository.findByIdAndUserId(id, userId)
 				.orElseThrow(() -> new IllegalArgumentException("Story not found"));
-		return toDto(story);
+		return toDto(story, new HashMap<>());
 	}
 
 	/** Đối chiếu các ô đã điền với nội dung truyện và trả kết quả cho user sở hữu truyện. */
@@ -361,6 +365,7 @@ public class StoryService {
 
 		Set<Long> targetAttrIds = new HashSet<>();
 		Set<Long> translationAttrIds = new HashSet<>();
+		Set<Long> phoneticAttrIds = new HashSet<>();
 		Set<Long> visitedTemplateIds = new HashSet<>();
 
 		for (Topic t : topicTree) {
@@ -379,6 +384,8 @@ public class StoryService {
 					targetAttrIds.add(f.getSchemaAttribute().getId());
 				} else if (f.getSemanticRole() == SemanticRole.NATIVE_TRANSLATION) {
 					translationAttrIds.add(f.getSchemaAttribute().getId());
+				} else if (f.getSemanticRole() == SemanticRole.PHONETIC) {
+					phoneticAttrIds.add(f.getSchemaAttribute().getId());
 				}
 			}
 		}
@@ -389,6 +396,8 @@ public class StoryService {
 		Map<Long, String> primaryWordByItem = new LinkedHashMap<>();
 		Map<Long, String> fallbackWordByItem = new LinkedHashMap<>();
 		Map<Long, String> translationByItem = new LinkedHashMap<>();
+		Map<Long, String> phoneticByItem = new HashMap<>();
+		Map<Long, String> fallbackPhoneticByItem = new HashMap<>();
 
 		for (Object[] row : flatRows) {
 			Long itemId = (Long) row[0];
@@ -403,6 +412,12 @@ public class StoryService {
 				primaryWordByItem.putIfAbsent(itemId, val);
 			} else if (translationAttrIds.contains(attrId)) {
 				translationByItem.putIfAbsent(itemId, val);
+			} else if (phoneticAttrIds.contains(attrId)) {
+				phoneticByItem.putIfAbsent(itemId, val);
+				continue;
+			} else if (attrName.equals("ipa") || attrName.contains("phonetic") || attrName.contains("phiên âm")) {
+				fallbackPhoneticByItem.putIfAbsent(itemId, val);
+				continue;
 			} else {
 				if (!primaryWordByItem.containsKey(itemId)
 						&& (attrName.equals("word") || attrName.contains("word") || attrName.contains("term")
@@ -436,14 +451,14 @@ public class StoryService {
 					.itemId(itemId)
 					.word(cleaned)
 					.translation(translationByItem.getOrDefault(itemId, ""))
+					.phonetic(phoneticByItem.getOrDefault(itemId, fallbackPhoneticByItem.getOrDefault(itemId, "")))
 					.build());
 		}
 
 		return items;
 	}
 
-	private List<String> resolveTargetWords(Long userId, GenerateStoryRequest request) {
-		Topic systemTopic = request.getTopicId() != null ? requireSystemTopic(request.getTopicId()) : null;
+	private List<String> resolveTargetWords(GenerateStoryRequest request, List<StoryTopicWordsResponse.TopicWordItem> topicWords) {
 		Map<String, String> deduped = new LinkedHashMap<>();
 
 		if (request.getWords() != null) {
@@ -452,12 +467,12 @@ public class StoryService {
 			}
 		}
 
-		if (deduped.isEmpty() && systemTopic != null) {
+		if (deduped.isEmpty() && !topicWords.isEmpty()) {
 			int desiredCount = request.getWordCount() != null
 					? Math.min(storyProperties.getMaxWords(), Math.max(storyProperties.getMinWords(), request.getWordCount()))
 					: DEFAULT_TOPIC_AUTO_PICK;
 
-			List<StoryTopicWordsResponse.TopicWordItem> topicItems = new ArrayList<>(extractTopicWordItems(systemTopic));
+			List<StoryTopicWordsResponse.TopicWordItem> topicItems = new ArrayList<>(topicWords);
 			Collections.shuffle(topicItems);
 			for (StoryTopicWordsResponse.TopicWordItem item : topicItems) {
 				addWord(deduped, item.getWord());
@@ -499,7 +514,7 @@ public class StoryService {
 				You write "Truyện Chêm" stories for Vietnamese learners of English.
 				First write a coherent short story in natural Vietnamese with full diacritics. Put complete Vietnamese sentences in text, including every subject, verb, and object needed. Do not insert English vocabulary, blanks, or markup in text.
 				Then annotate each selected wordId exactly once across the story. For each annotation, copy the full Vietnamese expression that conveys its meaning into span, verbatim from the same sentence, without surrounding punctuation. Choose a span that occurs exactly once in that sentence. Spans must not overlap. Use an empty annotations array for sentences with no target words.
-				For each entry in targetWords, provide its wordId, the Vietnamese meaning used in context, phonetics and part of speech. For English dictionary placeholders such as sth or sb, use a concrete object or person in the Vietnamese story.
+				For each entry in targetWords, provide its wordId, the Vietnamese meaning used in context and the English part of speech. For English dictionary placeholders such as sth or sb, use a concrete object or person in the Vietnamese story.
 				Always return strictly valid JSON with NO markdown fences and NO extra text.
 				""";
 	}
@@ -522,7 +537,7 @@ public class StoryService {
 				{
 				  "title": "Tựa truyện tiếng Việt ngắn gọn, cuốn hút",
 				  "targetWords": [
-				    {"wordId": 1, "meaning": "nghĩa tiếng Việt trong câu", "phonetic": "/IPA/", "partOfSpeech": "n./v./adj./adv."}
+				    {"wordId": 1, "meaning": "nghĩa tiếng Việt trong câu", "partOfSpeech": "n./v./adj./adv."}
 				  ],
 				  "sentences": [
 				    {"paragraph": 1, "text": "Bảo đẩy một chiếc xe đẩy đầy bánh kẹo.", "annotations": [{"wordId": 1, "span": "chiếc xe đẩy"}]}
@@ -561,11 +576,10 @@ public class StoryService {
 			}
 			List<StoryDTO.TargetWordDTO> targetWords = new ArrayList<>();
 			for (int index = 0; index < selectedWords.size(); index++) {
-				ModelWord detail = wordDetails.getOrDefault(index + 1, new ModelWord(index + 1, "", "", ""));
+				ModelWord detail = wordDetails.getOrDefault(index + 1, new ModelWord(index + 1, "", ""));
 				targetWords.add(StoryDTO.TargetWordDTO.builder()
 						.word(selectedWords.get(index))
 						.meaning(trimmed(detail.meaning()))
-						.phonetic(trimmed(detail.phonetic()))
 						.partOfSpeech(trimmed(detail.partOfSpeech()))
 						.build());
 			}
@@ -675,7 +689,6 @@ public class StoryService {
 	private record ModelWord(
 			@JsonProperty(required = true) int wordId,
 			@JsonProperty(required = true) String meaning,
-			@JsonProperty(required = true) String phonetic,
 			@JsonProperty(required = true) String partOfSpeech) {}
 
 	private record ModelSentence(
@@ -687,7 +700,7 @@ public class StoryService {
 			@JsonProperty(required = true) int wordId,
 			@JsonProperty(required = true) String span) {}
 
-	private StoryDTO toDto(AiStory story) {
+	private StoryDTO toDto(AiStory story, Map<Long, List<StoryTopicWordsResponse.TopicWordItem>> topicWordsById) {
 		List<StoryDTO.TargetWordDTO> targetWords = fromJson(
 				story.getTargetWordsJson(),
 				new TypeReference<List<StoryDTO.TargetWordDTO>>() {}
@@ -696,7 +709,23 @@ public class StoryService {
 				story.getSentencesJson(),
 				new TypeReference<List<StoryDTO.StorySentenceDTO>>() {}
 		);
+		List<StoryTopicWordsResponse.TopicWordItem> topicWords = story.getTopicId() == null || targetWords.isEmpty()
+				? List.of() : topicWordsById.computeIfAbsent(story.getTopicId(), id -> topicRepository.findById(id)
+						.filter(topic -> topic.getHiddenAt() == null && topic.getCollection() != null
+								&& topic.getCollection().getType() == CollectionType.SYSTEM)
+						.map(this::extractTopicWordItems).orElse(List.of()));
+		applyTopicPhonetics(targetWords, topicWords);
 		return toDto(story, targetWords, sentences);
+	}
+
+	private void applyTopicPhonetics(List<StoryDTO.TargetWordDTO> words, List<StoryTopicWordsResponse.TopicWordItem> topicWords) {
+		Map<String, String> byWord = new HashMap<>();
+		for (StoryTopicWordsResponse.TopicWordItem item : topicWords) {
+			byWord.put(item.getWord().toLowerCase(Locale.ROOT), item.getPhonetic());
+		}
+		for (StoryDTO.TargetWordDTO word : words) {
+			word.setPhonetic(byWord.getOrDefault(trimmed(word.getWord()).toLowerCase(Locale.ROOT), ""));
+		}
 	}
 
 	private StoryDTO toDto(
