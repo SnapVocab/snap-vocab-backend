@@ -8,7 +8,7 @@ public interface LlmProviderAdapter {
 
 	boolean supports(AiProviderType type);
 
-	String generateJson(ResolvedProvider provider, String systemPrompt, String userPrompt);
+	String generateJson(ResolvedProvider provider, String systemPrompt, String userPrompt, String jsonSchema);
 
 	List<AiModelOptionDTO> fetchModels(ResolvedProvider provider);
 
