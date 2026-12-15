@@ -1,9 +1,8 @@
 package vn.ptit.snapvocab.vocab.exception;
 
 /**
- * WI-NF-01: a SYSTEM collection with learners' study data (SRS cards, daily slots, progress, study settings or
- * quiz history) is not hard-deleted. Soft delete is a separate design (TD-02); there is deliberately no force.
- * {@code learners} can be 0 when the only protected rows have no known owner; the delete is refused anyway.
+ * Bộ từ hệ thống còn lịch ôn, lượt học, cài đặt hoặc dữ liệu quiz nên không được xóa hẳn.
+ * learners có thể bằng 0 khi dòng cần bảo vệ thiếu chủ sở hữu. Điều kiện chặn xóa vẫn áp dụng.
  */
 public class CollectionHasLearningDataException extends RuntimeException {
 

@@ -14,14 +14,13 @@ import vn.ptit.snapvocab.notification.domain.DeviceToken;
 @Repository
 public interface DeviceTokenRepository extends JpaRepository<DeviceToken, Long> {
 
-	/** Owner before an {@link #upsert}, to tag the {@code reassigned} metric (notification.md §4.5). */
+	/** Tra chủ cũ của token trước khi upsert để ghi chỉ số thiết bị chuyển tài khoản. */
 	@Query("SELECT d.user.id FROM DeviceToken d WHERE d.token = :token")
 	Optional<Long> findOwnerId(@Param("token") String token);
 
 	/**
-	 * A5: insert, refresh, or move the token to {@code userId}, atomically on {@code uq_device_tokens_token}, so two
-	 * concurrent registrations end in one row without a DataIntegrityViolationException retry.
-	 * {@code platform} is {@link vn.ptit.snapvocab.notification.domain.enumeration.DevicePlatform#name()}.
+	 * Thêm token thiết bị mới. Nếu token trùng, cập nhật chủ sở hữu, nền tảng và lần gặp gần nhất.
+	 * Xử lý đăng nhập đổi tài khoản trên cùng thiết bị trong một lệnh ghi, giữ nguyên thời điểm tạo cũ.
 	 */
 	@Modifying
 	@Query(value = """
@@ -32,21 +31,21 @@ public interface DeviceTokenRepository extends JpaRepository<DeviceToken, Long> 
 	int upsert(@Param("userId") Long userId, @Param("token") String token, @Param("platform") String platform,
 			@Param("now") Instant now);
 
-	/** J1 B5: every device of the user gets the push. */
+	/** Lấy mọi thiết bị của user để gửi push. */
 	@Query("SELECT d.token FROM DeviceToken d WHERE d.user.id = :userId")
 	List<String> findTokensByUserId(@Param("userId") Long userId);
 
-	/** A6: only the caller's own token; 0 when unknown or someone else's. */
+	/** Chỉ xóa token thuộc tài khoản gọi. Trả 0 nếu token không có hoặc thuộc người khác. */
 	@Modifying
 	@Query("DELETE FROM DeviceToken d WHERE d.token = :token AND d.user.id = :userId")
 	int deleteOwned(@Param("token") String token, @Param("userId") Long userId);
 
-	/** J2: tokens Expo answered {@code DeviceNotRegistered}. */
+	/** Xóa token mà Expo báo thiết bị chưa đăng ký hoặc đã hủy đăng ký. */
 	@Modifying
 	@Query("DELETE FROM DeviceToken d WHERE d.token IN :tokens")
 	int deleteByTokens(@Param("tokens") Collection<String> tokens);
 
-	/** J3: devices not registered for 60 days. */
+	/** Tìm hoặc dọn token thiết bị không đăng ký lại trong 60 ngày. */
 	@Modifying
 	@Query("DELETE FROM DeviceToken d WHERE d.lastSeenAt < :cutoff")
 	int deleteNotSeenSince(@Param("cutoff") Instant cutoff);

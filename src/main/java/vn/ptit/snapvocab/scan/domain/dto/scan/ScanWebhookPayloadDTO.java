@@ -5,7 +5,7 @@ import com.fasterxml.jackson.annotation.JsonProperty;
 import java.util.List;
 
 /**
- * Callback body posted by snap-vocab-ai to {@code POST /api/webhooks/scan}.
+ * Dữ liệu AI gửi về endpoint webhook scan sau khi xử lý job.
  */
 @JsonIgnoreProperties(ignoreUnknown = true)
 public record ScanWebhookPayloadDTO(

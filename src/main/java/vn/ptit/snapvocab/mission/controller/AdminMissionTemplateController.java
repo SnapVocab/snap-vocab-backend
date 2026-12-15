@@ -18,7 +18,7 @@ import org.springframework.web.bind.annotation.RestController;
 import vn.ptit.snapvocab.mission.domain.dto.MissionTemplateDTO;
 import vn.ptit.snapvocab.mission.service.AdminMissionTemplateService;
 
-/** daily_mission.md §8.3. ROLE_ADMIN is enforced for /api/admin/** by SecurityConfiguration. No PUT, no DELETE. */
+/** Điểm vào quản lý mẫu nhiệm vụ. Spring Security kiểm tra ROLE_ADMIN đối với nhóm route quản trị. */
 @RestController
 @RequestMapping("/api/admin/mission-templates")
 @RequiredArgsConstructor
@@ -28,26 +28,26 @@ public class AdminMissionTemplateController {
 	private final AdminMissionTemplateService service;
 
 	@GetMapping
-	@Operation(summary = "Whole catalog, optionally filtered by active/category (not paginated)")
+	@Operation(summary = "Lấy toàn bộ danh mục mẫu nhiệm vụ, có thể lọc theo trạng thái bật và danh mục")
 	public ResponseEntity<List<MissionTemplateDTO>> list(@RequestParam(required = false) Boolean active,
 			@RequestParam(required = false) String category) {
 		return ResponseEntity.ok(service.list(active, category));
 	}
 
 	@GetMapping("/{id}")
-	@Operation(summary = "Template detail")
+	@Operation(summary = "Xem chi tiết mẫu nhiệm vụ")
 	public ResponseEntity<MissionTemplateDTO> get(@PathVariable Long id) {
 		return ResponseEntity.ok(service.get(id));
 	}
 
 	@PostMapping
-	@Operation(summary = "Create an inactive template")
+	@Operation(summary = "Tạo mẫu nhiệm vụ ở trạng thái tắt")
 	public ResponseEntity<MissionTemplateDTO> create(@RequestBody JsonNode body) {
 		return ResponseEntity.status(HttpStatus.CREATED).body(service.create(body));
 	}
 
 	@PatchMapping("/{id}")
-	@Operation(summary = "Partial update with required version; isActive switches the template on/off")
+	@Operation(summary = "Cập nhật các trường mẫu nhiệm vụ. Cần version và dùng isActive để bật hoặc tắt")
 	public ResponseEntity<MissionTemplateDTO> patch(@PathVariable Long id, @RequestBody JsonNode body) {
 		return ResponseEntity.ok(service.patch(id, body));
 	}

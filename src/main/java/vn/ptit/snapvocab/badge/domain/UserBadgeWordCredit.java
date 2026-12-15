@@ -20,9 +20,8 @@ import org.hibernate.type.SqlTypes;
 import vn.ptit.snapvocab.user.domain.User;
 
 /**
- * Lifetime, append-only: a normalized word counts once toward {@code DISTINCT_WORDS_ADDED} (badges.md §6.2, §7.3).
- * Same hash as {@code user_word_credits} but a separate table: that one is written only when an add-word mission
- * advances. No FK to {@code topic_items}, so deleting items neither blocks nor lowers the count.
+ * Mỗi từ chuẩn hóa chỉ đóng góp một lần cho huy hiệu thêm từ của tài khoản.
+ * Dùng cùng cách băm với nhiệm vụ nhưng lưu riêng. Xóa thẻ không làm mất lượt ghi nhận.
  */
 @Entity
 @Table(name = "user_badge_word_credits",
@@ -46,7 +45,7 @@ public class UserBadgeWordCredit {
 	@Column(name = "word_hash", nullable = false, length = 32)
 	private byte[] wordHash;
 
-	/** {@code actionInstant} of the add-item. */
+	/** Thời điểm người học thêm thẻ. */
 	@Column(name = "created_at", nullable = false, updatable = false)
 	private Instant createdAt;
 }

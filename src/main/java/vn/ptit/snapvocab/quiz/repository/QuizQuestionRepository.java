@@ -16,7 +16,7 @@ public interface QuizQuestionRepository extends JpaRepository<QuizQuestion, Long
 	@Query("SELECT q.quiz.id FROM QuizQuestion q WHERE q.id = :id")
 	Optional<Long> findQuizIdById(@Param("id") Long id);
 
-	/** Of {@code words}, those the user already answered correctly in another quiz completed in [from, to). */
+	/** Tìm những từ trong danh sách đã được user trả lời đúng ở quiz khác hoàn thành trong khoảng [from, to). */
 	@Query("SELECT DISTINCT q.topicItemId FROM QuizQuestion q WHERE q.quiz.user.id = :userId AND q.quiz.id <> :quizId "
 			+ "AND q.quiz.status = vn.ptit.snapvocab.quiz.domain.enumeration.QuizStatus.COMPLETED "
 			+ "AND q.quiz.completedAt >= :from AND q.quiz.completedAt < :to "

@@ -17,7 +17,7 @@ import vn.ptit.snapvocab.common.domain.BaseTimeEntity;
 import vn.ptit.snapvocab.user.domain.User;
 import vn.ptit.snapvocab.vocab.domain.Collection;
 
-/** Per-user daily counter scope for one collection. */
+/** Mốc tiến độ theo cặp user, bộ từ và ngày học. */
 @Getter
 @Setter
 @NoArgsConstructor

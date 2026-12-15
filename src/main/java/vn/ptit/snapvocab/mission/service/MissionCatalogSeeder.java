@@ -20,13 +20,8 @@ import vn.ptit.snapvocab.mission.domain.enumeration.MissionTriggerEvent;
 import vn.ptit.snapvocab.mission.repository.MissionTemplateRepository;
 
 /**
- * Seeds the MVP catalog (daily_mission.md §5.1, §7.7) by code, never overwriting an existing row, then checks the
- * catalog invariant:
- * <ul>
- * <li>no active template at all ⇒ the feature is not activated yet: WARN, startup continues, GET answers 503;</li>
- * <li>any active template ⇒ the catalog is live and must satisfy the invariant, else startup fails, whether the rows
- * came from this seed, SQL or a future Admin.</li>
- * </ul>
+ * Thêm mẫu mặc định còn thiếu theo mã và giữ các mẫu đã lưu.
+ * Danh mục chưa bật mẫu nào vẫn cho khởi động và API báo chưa sẵn sàng. Khi có mẫu bật, phải kiểm tra đủ bộ hợp lệ.
  */
 @Component
 @Slf4j
@@ -50,7 +45,7 @@ public class MissionCatalogSeeder implements ApplicationRunner {
 		seed(mvpCatalog());
 	}
 
-	/** Each new template and its "Hệ thống" audit row (actor null) commit together (admin_audit_log_backend.md §4.4.6). */
+	/** Each new template and its "Hệ thống" audit row (actor null) commit together. */
 	void seed(List<MissionTemplate> catalog) {
 		for (MissionTemplate template : catalog) {
 			if (templateRepository.findByCode(template.getCode()).isEmpty()) {
@@ -72,7 +67,7 @@ public class MissionCatalogSeeder implements ApplicationRunner {
 		}
 	}
 
-	/** daily_mission.md §5.1; UI names of ADD_5_WORDS, FINISH_2_SHORT_QUIZZES, PERFECT_MINI_QUIZ per COPY-DM-01; STUDY_5_CARDS, SCAN_SAVE_3_WORDS per PD-DM-07. */
+	/** Tên hiển thị của các nhiệm vụ mặc định cho thêm từ, quiz ngắn, quiz đúng hết, học thẻ và lưu từ scan. */
 	static List<MissionTemplate> mvpCatalog() {
 		return List.of(
 				template("ADD_5_WORDS", "Góp Nhặt Từ Mới", "Thêm 5 từ mới có nghĩa", MissionCategory.VOCABULARY,

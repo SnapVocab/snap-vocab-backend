@@ -55,13 +55,18 @@ import vn.ptit.snapvocab.user.domain.User;
 import vn.ptit.snapvocab.user.repository.UserRepository;
 import vn.ptit.snapvocab.study.service.StudyService;
 
-
+/**
+ * Gán và cập nhật nhiệm vụ ngày. Hai bước đều chạy trong transaction của lớp gọi.
+ * Lớp gọi phải giữ khóa bản ghi {@code users} trước để các thay đổi của một user được thực hiện tuần tự.
+ */
 @Service
 @Slf4j
 public class MissionTracker {
 
+	/** Dùng chung mốc đổi ngày với module tiến độ. */
 	public static final ZoneId ZONE = ProgressService.ZONE;
 
+	/** Danh mục tương ứng với từng vị trí trong bộ nhiệm vụ ngày. */
 	static final List<Set<MissionCategory>> SLOTS = List.of(
 			EnumSet.of(MissionCategory.SCAN),
 			EnumSet.of(MissionCategory.VOCABULARY),
@@ -88,6 +93,7 @@ public class MissionTracker {
 	private final Counter poolInsufficient;
 	private final ObjectProvider<MailService> mailService;
 	private final String alertEmail;
+	/** Thời điểm gửi cảnh báo gần nhất tính theo mili giây. Mỗi khoảng ALERT_INTERVAL_MS gửi tối đa một email. */
 	private final AtomicLong lastAlertAt = new AtomicLong(Long.MIN_VALUE / 2);
 	static final long ALERT_INTERVAL_MS = 60 * 60 * 1000L;
 
@@ -106,7 +112,9 @@ public class MissionTracker {
 		this.shopItemRepository = shopItemRepository;
 		this.activationRepository = activationRepository;
 		this.streakFreezeService = streakFreezeService;
+		// Lấy StudyService theo yêu cầu vì service học cũng phụ thuộc MissionTracker.
 		this.studyService = studyService;
+		// Tăng bộ đếm mission_pool_insufficient_total khi thiếu mẫu. Bình thường chỉ số này bằng 0.
 		this.poolInsufficient = Counter.builder(POOL_INSUFFICIENT_METRIC)
 				.description("ensureAssigned results that could not fill 5 slots (catalog misconfigured)")
 				.register(meterRegistry.getIfAvailable(() -> Metrics.globalRegistry));
@@ -114,7 +122,10 @@ public class MissionTracker {
 		this.alertEmail = alertEmail;
 	}
 
-	
+	/**
+	 * Khi thiếu mẫu, gửi email tới MISSION_ALERT_EMAIL tối đa một lần mỗi giờ.
+	 * Giới hạn gửi chạy trong tiến trình hiện tại và bộ đếm đã được đăng ký để theo dõi.
+	 */
 	void alertOps(Long userId, LocalDate date, long nowMs) {
 		long last = lastAlertAt.get();
 		if (alertEmail.isBlank() || nowMs - last < ALERT_INTERVAL_MS || !lastAlertAt.compareAndSet(last, nowMs))
@@ -134,6 +145,11 @@ public class MissionTracker {
 		return LocalDate.ofInstant(instant, ZONE);
 	}
 
+	/**
+	 * Gán đúng năm nhiệm vụ vào {@code date}. Nếu đã gán thì trả EXISTING.
+	 * Xét điều kiện tại {@code now}, trước khi hành động học thay đổi trạng thái user.
+	 * Nếu kho mẫu không đủ, trả POOL_INSUFFICIENT để lớp gọi quyết định và không ghi bộ dở dang.
+	 */
 	@Transactional(propagation = Propagation.MANDATORY)
 	public Assignment ensureAssigned(Long userId, LocalDate date, Instant now) {
 		if (missionRepository.existsByUserIdAndMissionDate(userId, date)) {
@@ -157,15 +173,27 @@ public class MissionTracker {
 		return Assignment.ASSIGNED;
 	}
 
+	/**
+	 * Chọn năm mẫu theo thứ tự slot. Điền slot có ứng viên riêng trước, rồi dùng các mẫu chung còn lại cho slot trống.
+	 * Trả null khi vẫn thiếu ứng viên sau bước bổ sung.
+	 */
 	static List<MissionTemplate> choose(List<MissionTemplate> eligible, Set<String> yesterdayCodes) {
 		List<List<MissionTemplate>> one = walk(eligible, pool -> List.of(pickFresh(pool, yesterdayCodes)));
 		return one.isEmpty() ? null : one.get(0);
 	}
 
+	/**
+	 * Liệt kê mọi bộ mà {@link #choose} có thể tạo. Trọng số dương và ưu tiên tránh trùng hôm qua chỉ đổi xác suất.
+	 * Trả rỗng nếu không đủ bộ. Admin dùng cùng quy tắc để dự báo.
+	 */
 	static List<List<MissionTemplate>> outcomes(List<MissionTemplate> eligible) {
 		return walk(eligible, pool -> pool);
 	}
 
+	/**
+	 * Tính coin thấp nhất và cao nhất trong bộ năm nhiệm vụ cho từng nhóm điều kiện của app hiện tại.
+	 * Trả null nếu không nhóm nào điền đủ slot. Khi tìm mức cao nhất, tính cả coin quy đổi từ item thưởng.
+	 */
 	static int[] dailyCoinRange(List<MissionTemplate> active) {
 		List<MissionEligibilityRule> gates = Arrays.stream(MissionEligibilityRule.values())
 				.filter(r -> r != MissionEligibilityRule.NONE).toList();
@@ -189,6 +217,7 @@ public class MissionTracker {
 		return range;
 	}
 
+	/** Điền slot theo thứ tự của choose. Hàm branch lấy một mẫu khi gán ngẫu nhiên hoặc toàn bộ ứng viên khi liệt kê kết quả. */
 	private static List<List<MissionTemplate>> walk(List<MissionTemplate> eligible,
 			Function<List<MissionTemplate>, List<MissionTemplate>> branch) {
 		List<Integer> order = new ArrayList<>();
@@ -214,7 +243,7 @@ public class MissionTracker {
 				? candidates(eligible, chosen, t -> SLOTS.get(slot).contains(t.getCategory()))
 				: candidates(eligible, chosen, t -> t.getCategory().isCore());
 		if (pool.isEmpty()) {
-			return; 
+			return; // Bộ mẫu thiếu ứng viên ở nhánh này.
 		}
 		for (MissionTemplate t : branch.apply(pool)) {
 			picks[slot] = t;
@@ -248,6 +277,9 @@ public class MissionTracker {
 		throw new IllegalStateException("weights must be >= 1");
 	}
 
+	/**
+	 * Danh mục phải đủ năm nhiệm vụ cho người học chỉ có điều kiện NONE. Migration DB kiểm tra cùng quy tắc.
+	 */
 	public static boolean satisfiesInvariant(List<MissionTemplate> activeTemplates) {
 		Map<Boolean, Long> byCore = activeTemplates.stream()
 				.filter(t -> t.getEligibilityRule() == MissionEligibilityRule.NONE)
@@ -256,6 +288,11 @@ public class MissionTracker {
 		return core >= 4 && (byCore.get(false) >= 1 || core >= 5);
 	}
 
+	/**
+	 * Tìm nhiệm vụ đang mở theo ngày và trigger của hành động học. Kiểm tra điều kiện và sourceKey
+	 * để mỗi hành động chỉ được tính một lần cho từng nhiệm vụ.
+	 * Ngày chưa gán nhiệm vụ sẽ không có dòng để cập nhật. Lỗi ràng buộc làm rollback cả hành động học.
+	 */
 	@Transactional(propagation = Propagation.MANDATORY)
 	public void apply(Long userId, LocalDate date, MissionTriggerEvent trigger, String sourceKey, MissionFacts facts,
 			Instant actionInstant) {
@@ -265,6 +302,7 @@ public class MissionTracker {
 				continue;
 			}
 			if (trigger == MissionTriggerEvent.TOPIC_ITEM_CREATED) {
+				// Một từ chỉ được tính một lần trong suốt quá trình học cho nhóm nhiệm vụ thêm từ.
 				if (!facts.quizReady() || wordCreditRepository.existsByUserIdAndWordHash(userId, facts.wordHash())) {
 					continue;
 				}
@@ -283,6 +321,10 @@ public class MissionTracker {
 		}
 	}
 
+	/**
+	 * Chuẩn hóa từ theo NFC, bỏ khoảng trắng hai đầu, gộp khoảng trắng và chuyển chữ thường trước khi băm SHA-256.
+	 * Dùng khoảng trắng Unicode để từ dán từ nguồn khác vẫn được nhận diện trùng.
+	 */
 	public static byte[] wordHash(String targetWord) {
 		String normalized = Normalizer.normalize(targetWord, Normalizer.Form.NFC)
 				.replaceAll("(?U)\\s+", " ")
@@ -295,6 +337,7 @@ public class MissionTracker {
 		}
 	}
 
+	/** Tính điều kiện khi cần và ghi nhớ kết quả từng quy tắc trong lần xét. */
 	private final class Eligibility implements Predicate<MissionTemplate> {
 
 		private final Long userId;
@@ -316,6 +359,7 @@ public class MissionTracker {
 			return cache.computeIfAbsent(template.getEligibilityRule(), this::evaluate);
 		}
 
+		/** Đọc một lần số thẻ từ hàng đợi học hôm nay. Dùng 0 nếu thiếu StudyService. */
 		private int studyCards() {
 			if (studyCards == null) {
 				StudyService study = studyService.getIfAvailable();
@@ -334,6 +378,7 @@ public class MissionTracker {
 					User user = userRepository.getReferenceById(userId);
 					Map<Long, Integer> quantities = owned().stream()
 							.collect(Collectors.toMap(ui -> ui.getItem().getId(), UserItem::getQuantity));
+					// Hiển thị số lượt giữ streak sau khi đã tính phần cần dùng, giống số lượng trên Shop.
 					quantities.putAll(streakFreezeService.unitsLeft(user, owned(), missionDate(now)));
 					yield shopItemRepository.findCatalog(now, null).stream()
 							.anyMatch(item -> ShopPurchasePolicy.canBuyNow(item, quantities.getOrDefault(item.getId(), 0),

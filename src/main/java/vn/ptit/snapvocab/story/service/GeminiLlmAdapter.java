@@ -10,8 +10,14 @@ import java.time.Duration;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
-import java.util.Map;
 import lombok.RequiredArgsConstructor;
+import com.google.genai.Client;
+import com.google.genai.types.HttpOptions;
+import org.springframework.ai.chat.messages.SystemMessage;
+import org.springframework.ai.chat.messages.UserMessage;
+import org.springframework.ai.google.genai.GoogleGenAiChatModel;
+import org.springframework.ai.google.genai.GoogleGenAiChatOptions;
+import org.springframework.retry.support.RetryTemplate;
 import org.springframework.stereotype.Component;
 import vn.ptit.snapvocab.story.domain.dto.AiModelOptionDTO;
 import vn.ptit.snapvocab.story.domain.enumeration.AiProviderType;
@@ -32,49 +38,24 @@ public class GeminiLlmAdapter implements LlmProviderAdapter {
 	}
 
 	@Override
-	public String generateJson(ResolvedProvider provider, String systemPrompt, String userPrompt) {
-		String base = normalizeBaseUrl(provider.baseUrl());
-		String model = provider.modelName().startsWith("models/")
-				? provider.modelName().substring("models/".length())
-				: provider.modelName();
-		String url = base + "/v1beta/models/" + model + ":generateContent?key=" + provider.apiKey();
-
-		try {
-			Map<String, Object> payload = Map.of(
-					"systemInstruction", Map.of("parts", List.of(Map.of("text", systemPrompt))),
-					"contents", List.of(Map.of(
-							"role", "user",
-							"parts", List.of(Map.of("text", userPrompt))
-					)),
-					"generationConfig", Map.of(
-							"temperature", provider.temperature(),
-							"maxOutputTokens", provider.maxTokens(),
-							"responseMimeType", "application/json"
-					)
-			);
-
-			HttpRequest request = HttpRequest.newBuilder()
-					.uri(URI.create(url))
-					.timeout(Duration.ofMillis(provider.timeoutMs()))
-					.header("Content-Type", "application/json")
-					.POST(HttpRequest.BodyPublishers.ofString(objectMapper.writeValueAsString(payload)))
-					.build();
-
-			HttpResponse<String> response = httpClient.send(request, HttpResponse.BodyHandlers.ofString());
-			if (response.statusCode() < 200 || response.statusCode() >= 300) {
-				throw new IllegalStateException("Gemini HTTP " + response.statusCode() + ": " + truncate(response.body()));
+	public String generateJson(ResolvedProvider provider, String systemPrompt, String userPrompt, String jsonSchema) {
+		var httpOptions = HttpOptions.builder().baseUrl(normalizeBaseUrl(provider.baseUrl()))
+				.apiVersion("v1beta").timeout(provider.timeoutMs()).build();
+		try (Client client = Client.builder().apiKey(provider.apiKey()).vertexAI(false).httpOptions(httpOptions).build()) {
+			var options = GoogleGenAiChatOptions.builder()
+					.model(provider.modelName().replaceFirst("^models/", ""))
+					.temperature(provider.temperature()).maxOutputTokens(provider.maxTokens())
+					.responseMimeType("application/json");
+			if (jsonSchema != null) {
+				options.outputSchema(jsonSchema);
 			}
-
-			JsonNode root = objectMapper.readTree(response.body());
-			JsonNode textNode = root.path("candidates").path(0).path("content").path("parts").path(0).path("text");
-			if (textNode.isMissingNode() || textNode.asText().isBlank()) {
+			var model = GoogleGenAiChatModel.builder().genAiClient(client).defaultOptions(options.build())
+					.retryTemplate(RetryTemplate.builder().maxAttempts(1).build()).build();
+			String content = model.call(new SystemMessage(systemPrompt), new UserMessage(userPrompt));
+			if (content == null || content.isBlank()) {
 				throw new IllegalStateException("Gemini returned empty content");
 			}
-			return stripCodeFences(textNode.asText());
-		} catch (RuntimeException e) {
-			throw e;
-		} catch (Exception e) {
-			throw new IllegalStateException("Gemini request failed: " + e.getMessage(), e);
+			return content;
 		}
 	}
 
@@ -136,20 +117,6 @@ public class GeminiLlmAdapter implements LlmProviderAdapter {
 			b = b.substring(0, b.length() - 1);
 		}
 		return b;
-	}
-
-	static String stripCodeFences(String text) {
-		String trimmed = text.trim();
-		if (trimmed.startsWith("```")) {
-			int firstNewline = trimmed.indexOf('\n');
-			if (firstNewline > 0) {
-				trimmed = trimmed.substring(firstNewline + 1);
-			}
-			if (trimmed.endsWith("```")) {
-				trimmed = trimmed.substring(0, trimmed.length() - 3);
-			}
-		}
-		return trimmed.trim();
 	}
 
 	private String truncate(String s) {

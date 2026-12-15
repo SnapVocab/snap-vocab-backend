@@ -22,7 +22,7 @@ public interface UserDailyMissionRepository extends JpaRepository<UserDailyMissi
 	@Query("SELECT m.code FROM UserDailyMission m WHERE m.user.id = :userId AND m.missionDate = :date")
 	List<String> findCodes(@Param("userId") Long userId, @Param("date") LocalDate date);
 
-	/** Missions an action may advance (daily_mission.md §6.2); caller already holds the users lock. */
+	/** Lấy nhiệm vụ mà hành động có thể tăng tiến độ. Service gọi đã khóa bản ghi user. */
 	@Lock(LockModeType.PESSIMISTIC_WRITE)
 	@Query("SELECT m FROM UserDailyMission m WHERE m.user.id = :userId AND m.missionDate = :date "
 			+ "AND m.status = vn.ptit.snapvocab.mission.domain.enumeration.DailyMissionStatus.IN_PROGRESS "

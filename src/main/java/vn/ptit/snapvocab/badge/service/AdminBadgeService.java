@@ -44,6 +44,10 @@ import vn.ptit.snapvocab.shop.service.ShopMapper;
 import vn.ptit.snapvocab.storage.domain.dto.PresignedUploadResponse;
 import vn.ptit.snapvocab.storage.service.StorageService;
 
+/**
+ * Quản lý danh mục, hình ảnh và phần thưởng huy hiệu. Thay đổi chỉ áp dụng cho người mở huy hiệu về sau.
+ * Kiểm tra version của bản ghi để tránh ghi đè khi hai admin cập nhật đồng thời.
+ */
 @Service
 @RequiredArgsConstructor
 @Transactional(readOnly = true)
@@ -51,15 +55,19 @@ public class AdminBadgeService {
 
 	static final int NAME_MAX = 100;
 	static final int DESCRIPTION_MAX = 255;
+	/** Lưu ảnh huy hiệu trong MinIO dưới public/badges/. Dùng imageUploadUrl để xin key mới. */
 	static final String IMAGE_PREFIX = "public/badges/";
 	static final Pattern IMAGE_KEY = Pattern.compile("^public/badges/[A-Za-z0-9_-]+\\.(png|webp)$");
 	static final long IMAGE_MAX_BYTES = 500 * 1024;
+	/** Giữ nguyên điều kiện của huy hiệu đã tạo. Muốn ngưỡng khác thì tạo huy hiệu mới. */
 	static final List<String> LOCKED = List.of("code", "metric", "threshold");
 	static final Set<String> EDITABLE = Set.of("name", "description", "nameEn", "descriptionEn", "imageKey",
 			"sortOrder", "isActive", "rewardCoin", "rewardXp", "rewardItemCode");
+	/** Đưa chênh lệch vào audit theo thứ tự trường của form. */
 	static final List<String> AUDIT_FIELDS = List.of("name", "description", "nameEn", "descriptionEn", "imageKey",
 			"sortOrder", "rewardCoin", "rewardXp", "rewardItemCode", "isActive");
 	static final int REWARD_MAX = 1000;
+	/** Phần thưởng item chỉ nhận khung không bán, nên lượt trao huy hiệu không cần quy đổi thành coin. */
 	static final Set<ShopItemType> REWARD_ITEM_TYPES = Set.of(ShopItemType.AVATAR_FRAME, ShopItemType.CARD_FRAME);
 
 	private final BadgeRepository badgeRepository;
@@ -70,6 +78,7 @@ public class AdminBadgeService {
 	private final ShopMapper shopMapper;
 	private final StorageService storageService;
 
+	/** Các trường được sửa dùng cùng tên JSON với AdminBadgeDTO. */
 	record Form(String name, String description, String nameEn, String descriptionEn, String imageKey,
 			Integer sortOrder, Integer rewardCoin,
 			Integer rewardXp, String rewardItemCode, @JsonProperty("isActive") Boolean isActive) {
@@ -78,7 +87,9 @@ public class AdminBadgeService {
 	public record Violation(String field, BadgeErrorCode code, String message) {
 	}
 
+	// Đọc danh mục và ước lượng người chưa nhận.
 
+	/** Lấy danh mục huy hiệu theo thứ tự hiển thị trong trang quản trị. */
 	public List<AdminBadgeDTO> list() {
 		List<Badge> catalog = badgeRepository.findAllByOrderBySortOrderAscIdAsc();
 		if (catalog.isEmpty()) {
@@ -97,10 +108,14 @@ public class AdminBadgeService {
 				.toList();
 	}
 
+	/** Đọc chi tiết một huy hiệu và cấu hình thưởng hiện tại. */
 	public AdminBadgeDTO get(Long id) {
 		return dto(find(id));
 	}
 
+	/**
+	 * Đếm tài khoản đã kích hoạt, đạt ngưỡng nhưng chưa mở huy hiệu. Chỉ đọc, lần sync của từng user mới trao thưởng.
+	 */
 	public RefillEstimateDTO refillEstimate(Long id) {
 		Badge b = find(id);
 		long eligible = switch (b.getMetric()) {
@@ -113,6 +128,9 @@ public class AdminBadgeService {
 		return new RefillEstimateDTO(eligible, Instant.now().truncatedTo(ChronoUnit.MICROS), b.getVersion());
 	}
 
+	// Cập nhật cấu hình huy hiệu.
+
+	/** Ký URL PUT cho ảnh huy hiệu dưới public/badges/. Sau upload, app quản trị gửi key vào imageKey. */
 	public PresignedUploadResponse imageUploadUrl(String fileName) {
 		String ext = fileName == null ? "" : fileName.substring(fileName.lastIndexOf('.') + 1).toLowerCase(Locale.ROOT);
 		String contentType = switch (ext) {
@@ -123,6 +141,10 @@ public class AdminBadgeService {
 		return storageService.createUploadUrl(IMAGE_PREFIX + UUID.randomUUID() + "." + ext, contentType);
 	}
 
+	/**
+	 * Sửa hiển thị, phần thưởng hoặc trạng thái theo version admin đã đọc. Giữ nguyên lịch sử đã mở và đã xem.
+	 * Chỉ ghi DB và audit khi có thay đổi. Nếu request có reason thì ghi kèm audit.
+	 */
 	@Transactional
 	public AdminBadgeDTO patch(Long id, JsonNode body) {
 		Badge badge = find(id);
@@ -191,6 +213,9 @@ public class AdminBadgeService {
 		return dto(saved);
 	}
 
+	// Kiểm tra dữ liệu của các trường chỉnh sửa.
+
+	/** Bỏ khoảng trắng hai đầu trước khi kiểm tra độ dài để lưu đúng chuỗi đã kiểm tra. */
 	private static String text(ObjectNode body, String field, String current, int max, List<Violation> errors) {
 		if (!body.has(field)) {
 			return current;
@@ -204,7 +229,7 @@ public class AdminBadgeService {
 		return s;
 	}
 
-	/** The English twin: blank or null clears it, and the app then shows the Vietnamese. */
+	/** Bản tiếng Anh: để trống hoặc null sẽ xóa, khi đó app hiển thị bản tiếng Việt. */
 	private static String optionalText(ObjectNode body, String field, String current, int max, List<Violation> errors) {
 		if (!body.has(field)) {
 			return current;
@@ -222,6 +247,7 @@ public class AdminBadgeService {
 		return s.isEmpty() ? null : s;
 	}
 
+	/** Chỉ thay ảnh bằng key đã upload. Key giữ nguyên được dùng lại. */
 	private String imageKey(ObjectNode body, String current, List<Violation> errors) {
 		if (!body.has("imageKey")) {
 			return current;
@@ -271,6 +297,7 @@ public class AdminBadgeService {
 		return v.asInt();
 	}
 
+	/** Giá trị null xóa item thưởng. Mã mới phải trỏ tới một khung PUBLISHED đang không bán. Mã giữ nguyên được dùng lại. */
 	private String rewardItemCode(ObjectNode body, String current, List<Violation> errors) {
 		if (!body.has("rewardItemCode")) {
 			return current;
@@ -307,6 +334,8 @@ public class AdminBadgeService {
 		return v.asBoolean();
 	}
 
+	// Kiểm tra cấu hình và dựng kết quả quản trị.
+
 	static Form formOf(Badge b) {
 		return new Form(b.getName(), b.getDescription(), b.getNameEn(), b.getDescriptionEn(), b.getImageKey(),
 				b.getSortOrder(), b.getRewardCoin(),
@@ -339,6 +368,7 @@ public class AdminBadgeService {
 				Map.of("errors", errors));
 	}
 
+	/** Trả currentVersion rỗng khi admin khác ghi sau lúc đọc và lượt flush hiện tại thua tranh chấp. */
 	private static BadgeException conflict(Long currentVersion) {
 		return new BadgeException(BadgeErrorCode.VERSION_CONFLICT, "Badge was modified by someone else; reload it",
 				currentVersion == null ? null : Map.of("currentVersion", currentVersion));

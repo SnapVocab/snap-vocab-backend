@@ -1,5 +1,5 @@
 package vn.ptit.snapvocab.mnemonic.dto;
 
-/** A freshly generated mnemonic and how many generations the learner has left today. */
+/** Mẹo vừa tạo và số lượt tạo còn lại trong ngày của người học. */
 public record MnemonicResultDTO(MnemonicDTO mnemonic, int dailyLimit, int remainingToday) {
 }

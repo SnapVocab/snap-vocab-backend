@@ -16,12 +16,8 @@ import javax.imageio.stream.ImageOutputStream;
 import vn.ptit.snapvocab.scan.domain.dto.scan.ScanImage;
 
 /**
- * Shrinks a photo to the size the AI service works at before sending it.
- *
- * <p>The AI resizes every image so its long edge is at most MAX_INPUT_SIZE, so
- * the extra pixels of a phone photo are only upload time: a 2.4MB shot took
- * about a minute to reach a remote GPU, the same scene at 1400px ~6s, with the
- * same detections. Anything this class cannot handle safely is sent as is.
+ * Thu nhỏ ảnh trước khi gửi AI để giảm thời gian upload khi kích thước gốc vượt mức AI xử lý.
+ * Giữ nguyên ảnh nếu định dạng hoặc metadata khiến backend không thể đổi an toàn.
  */
 public final class ScanImageDownscaler {
 
@@ -31,8 +27,9 @@ public final class ScanImageDownscaler {
 	}
 
 	/**
-	 * @param maxLongEdge target long edge in pixels; 0 or less disables downscaling
-	 * @return a JPEG no larger than {@code maxLongEdge}, or {@code image} unchanged
+	 * Thu nhỏ ảnh theo cạnh dài tối đa nếu định dạng cho phép.
+	 * @param maxLongEdge giới hạn cạnh dài tính bằng pixel. Giá trị không dương tắt thu nhỏ.
+	 * @return ảnh JPEG sau khi đổi kích thước hoặc ảnh gốc.
 	 */
 	public static ScanImage fit(ScanImage image, int maxLongEdge) {
 		if (maxLongEdge <= 0 || !isDecodable(image.contentType()) || hasRotatingExif(image.bytes())) {
@@ -49,13 +46,13 @@ public final class ScanImageDownscaler {
 			}
 			return new ScanImage(jpeg, jpegName(image.filename()), "image/jpeg");
 		} catch (IOException | RuntimeException e) {
-			// CMYK JPEGs and the like: let the AI service decode the original.
+			// Để AI giải mã ảnh gốc nếu backend không đọc được định dạng, ví dụ JPEG CMYK.
 			return image;
 		}
 	}
 
 	private static boolean isDecodable(String contentType) {
-		// ImageIO has no WebP reader.
+		// Giữ WebP nguyên vì ImageIO chưa có bộ đọc định dạng này.
 		String type = contentType == null ? "" : contentType.toLowerCase(Locale.ROOT);
 		return type.equals("image/jpeg") || type.equals("image/png");
 	}
@@ -70,7 +67,7 @@ public final class ScanImageDownscaler {
 		try {
 			g.setRenderingHint(RenderingHints.KEY_INTERPOLATION, RenderingHints.VALUE_INTERPOLATION_BICUBIC);
 			g.setRenderingHint(RenderingHints.KEY_RENDERING, RenderingHints.VALUE_RENDER_QUALITY);
-			// Transparent PNG areas become white rather than black.
+			// Đổ nền trắng vào vùng trong suốt của PNG trước khi chuyển sang JPEG.
 			g.setColor(Color.WHITE);
 			g.fillRect(0, 0, width, height);
 			g.drawImage(source, 0, 0, width, height, null);
@@ -101,9 +98,7 @@ public final class ScanImageDownscaler {
 	}
 
 	/**
-	 * True when a JPEG carries an EXIF orientation other than "upright". ImageIO
-	 * ignores that tag and the re-encoded file would drop it, turning the photo
-	 * sideways, so such images are left for the AI service, which honours it.
+	 * Giữ nguyên JPEG có EXIF xoay ảnh. Mã hóa lại tại backend có thể mất thông tin hướng, còn AI xử lý được.
 	 */
 	static boolean hasRotatingExif(byte[] bytes) {
 		if (bytes.length < 4 || (bytes[0] & 0xFF) != 0xFF || (bytes[1] & 0xFF) != 0xD8) {
@@ -113,7 +108,7 @@ public final class ScanImageDownscaler {
 		while (pos + 4 <= bytes.length && (bytes[pos] & 0xFF) == 0xFF) {
 			int marker = bytes[pos + 1] & 0xFF;
 			if (marker == 0xDA || marker == 0xD9) {
-				return false; // image data starts: no EXIF before it
+				return false; // Đã vào phần dữ liệu ảnh nên không còn EXIF phía trước.
 			}
 			int length = u16(bytes, pos + 2, false);
 			int segment = pos + 4;
@@ -131,7 +126,7 @@ public final class ScanImageDownscaler {
 				&& b[at + 4] == 0 && b[at + 5] == 0;
 	}
 
-	/** Reads tag 0x0112 from IFD0 of the TIFF block starting at {@code tiff}. */
+	/** Đọc hướng ảnh từ tag 0x0112 trong bảng IFD0 của khối TIFF tại vị trí tiff. */
 	private static Integer readOrientation(byte[] b, int tiff, int end) {
 		if (tiff + 8 > end) {
 			return null;

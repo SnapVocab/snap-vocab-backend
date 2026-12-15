@@ -36,24 +36,23 @@ import vn.ptit.snapvocab.vocab.domain.enumeration.CardState;
 import vn.ptit.snapvocab.vocab.repository.FsrsRecordRepository;
 
 /**
- * Background jobs of notification.md §4.4: J1 daily review reminder, J3 retention, J4 streak warning. No ShedLock:
- * several instances are safe because the UNIQUE dedupe_key lets only one of them insert, and only the inserter pushes
- * (§5.1).
+ * Chạy các tác vụ nhắc ôn, cảnh báo streak và dọn dữ liệu cũ.
+ * Khóa duy nhất dedupe_key giúp nhiều instance có thể chạy cùng lịch, chỉ instance tạo được dòng mới gửi push.
  */
 @Slf4j
 @Component
 public class NotificationJobs {
 
-	/** §2.3: SRS_REMINDER always opens today's review. */
+	/** Thông báo nhắc ôn mở phiên học hôm nay. */
 	static final String SRS_ROUTE = "/study/select";
 	static final int WINDOW_MINUTES = 30;
 	static final int RETENTION_DAYS = 90;
-	/** UI-NOTIF-05: reminders are only worth their day; everything else (SYSTEM) keeps {@link #RETENTION_DAYS}. */
+	/** Thông báo nhắc chỉ có ích trong ngày. Thông báo hệ thống dùng thời gian lưu dài hơn. */
 	static final int REMINDER_RETENTION_DAYS = 7;
 	static final List<String> REMINDER_TYPES = List.of(NotificationType.SRS_REMINDER.name(),
 			NotificationType.STREAK_WARNING.name());
 	static final List<String> ALL_TYPES = Arrays.stream(NotificationType.values()).map(Enum::name).toList();
-	/** OQ-NOTIF-06: a chain shorter than this is not worth a warning. */
+	/** Chỉ cảnh báo nếu streak đạt số ngày tối thiểu. */
 	static final int STREAK_WARNING_MIN = 3;
 	static final int TOKEN_IDLE_DAYS = 60;
 	static final int DELETE_BATCH = 5000;
@@ -73,9 +72,9 @@ public class NotificationJobs {
 			UserNotificationRepository userNotificationRepository, DeviceTokenRepository deviceTokenRepository,
 			FsrsRecordRepository fsrsRecordRepository, UserRepository userRepository,
 			StreakFreezeService streakFreezeService, PushSender pushSender, PlatformTransactionManager transactionManager,
-			// Off until the app ships push and SRS (DEP-NOTIF-01/02); turn on per environment.
+			// Bật job nhắc ôn theo cấu hình từng môi trường.
 			@Value("${notification.srs-reminder.enabled:false}") boolean srsReminderEnabled,
-			// Off until the app that renders STREAK_WARNING ships; turn on per environment.
+			// Bật job cảnh báo streak ở môi trường đã hỗ trợ loại thông báo này.
 			@Value("${notification.streak-warning.enabled:false}") boolean streakWarningEnabled) {
 		this.notificationRepository = notificationRepository;
 		this.userNotificationRepository = userNotificationRepository;
@@ -96,7 +95,7 @@ public class NotificationJobs {
 		}
 	}
 
-	/** 21:00 VN, then every 5 minutes until 21:55 so one missed tick (restart, deploy) is caught up. */
+	/** Chạy từ 21:00 giờ Việt Nam và lặp mỗi năm phút đến 21:55 để có thể chạy bù sau restart. */
 	@Scheduled(cron = "0 */5 21 * * *", zone = "Asia/Ho_Chi_Minh")
 	public void streakWarningTick() {
 		if (streakWarningEnabled) {
@@ -110,18 +109,18 @@ public class NotificationJobs {
 	}
 
 	/**
-	 * J1: learners whose reminder time (VN time of day) fell in the last 30 minutes of today, with at least one due
-	 * card and no reminder yet today. Returns how many reminders were created. One learner failing never stops the rest.
+	 * Chọn user có giờ nhắc đến trong 30 phút gần đây, còn thẻ đến hạn và chưa có nhắc hôm nay.
+	 * Trả số nhắc mới, một user gặp lỗi không ngăn phần còn lại.
 	 */
 	public int runSrsReminders(Instant now) {
 		LocalDateTime nowVn = LocalDateTime.ofInstant(now, ProgressService.ZONE);
 		LocalTime end = nowVn.toLocalTime().truncatedTo(ChronoUnit.SECONDS);
 		LocalTime start = end.minusMinutes(WINDOW_MINUTES);
 		if (start.isAfter(end)) {
-			start = LocalTime.MIDNIGHT; // the window never crosses midnight (§5.5)
+			start = LocalTime.MIDNIGHT; // Giới hạn cửa sổ tìm kiếm trong cùng ngày, không lùi qua nửa đêm.
 		}
 		LocalDate today = nowVn.toLocalDate();
-		LocalDateTime nowUtc = LocalDateTime.ofInstant(now, ZoneOffset.UTC); // fsrs_records.due is UTC (TD-NOTIF-01)
+		LocalDateTime nowUtc = LocalDateTime.ofInstant(now, ZoneOffset.UTC); // Đọc mốc đến hạn FSRS theo UTC.
 		LocalDateTime dayStartUtc = today.atStartOfDay(ProgressService.ZONE).withZoneSameInstant(ZoneOffset.UTC)
 				.toLocalDateTime();
 		LocalDateTime dayEndUtc = today.plusDays(1).atStartOfDay(ProgressService.ZONE)
@@ -132,7 +131,7 @@ public class NotificationJobs {
 				long due = fsrsRecordRepository.countDueToday(c.getUserId(), CardState.SUSPENDED,
 						CollectionStudyPlanner.LEARNING_STATES, nowUtc, dayStartUtc, dayEndUtc);
 				if (due == 0) {
-					continue; // B3: nothing written; a later scan in the window counts again
+					continue; // Chưa có thẻ đến hạn thì bỏ qua. Lượt chạy sau trong cùng cửa sổ sẽ kiểm tra lại.
 				}
 				SrsReminderTemplate.Rendered copy = SrsReminderTemplate.render(c.getUiLanguage(), c.getFirstName(), due);
 				UserNotification saved = createReminder(c.getUserId(), NotificationType.SRS_REMINDER, copy,
@@ -152,9 +151,8 @@ public class NotificationJobs {
 	}
 
 	/**
-	 * J4 (OQ-NOTIF-06): learners whose streak of at least 3 days ends tonight because they have not studied today. With
-	 * a Streak Freeze unit left the chain survives, so the copy says a unit will be used instead. Returns how many
-	 * warnings were created; one learner failing never stops the rest.
+	 * Tìm user có chuỗi ít nhất ba ngày và chưa học hôm nay. Nội dung cảnh báo phân biệt còn lượt giữ hay sắp đứt chuỗi.
+	 * Trả số cảnh báo mới và xử lý độc lập từng người học.
 	 */
 	public int runStreakWarnings(Instant now) {
 		LocalDate today = LocalDate.ofInstant(now, ProgressService.ZONE);
@@ -164,12 +162,12 @@ public class NotificationJobs {
 				User user = userRepository.findById(c.getUserId()).orElse(null);
 				if (user == null || user.getLastStudiedAt() == null
 						|| !LocalDate.ofInstant(user.getLastStudiedAt(), ProgressService.ZONE).isBefore(today)) {
-					continue; // studied today: nothing to lose
+					continue; // User đã học hôm nay nên không cần cảnh báo.
 				}
 				StreakFreezeService.Settlement s = streakFreezeService.preview(user, today);
 				int streak = s.streak(user.getStreakDays(), today);
 				if (streak < STREAK_WARNING_MIN) {
-					continue; // already broken, settled lazily
+					continue; // Chuỗi đã đứt khi tính lại theo thời gian hiện tại.
 				}
 				SrsReminderTemplate.Rendered copy = StreakWarningTemplate.render(c.getUiLanguage(), streak,
 						s.remaining() > 0);
@@ -190,8 +188,8 @@ public class NotificationJobs {
 	}
 
 	/**
-	 * B4: own transaction; null when another instance (or a previous scan) already created today's copy. The new
-	 * reminder supersedes older unread ones of its type (UI-NOTIF-05), rolled back with it on a duplicate.
+	 * Tạo thông báo trong transaction riêng. Trả null khi lượt khác đã ghi cùng khóa ngày.
+	 * Nhắc cũ chỉ bị thay thế nếu thông báo mới commit thành công.
 	 */
 	private UserNotification createReminder(Long userId, NotificationType type, SrsReminderTemplate.Rendered copy,
 			String dedupeKey, Instant now) {
@@ -219,8 +217,8 @@ public class NotificationJobs {
 	}
 
 	/**
-	 * B5: after commit, to every device of the learner; a push failure leaves the in-app copy as it is. {@code badge}
-	 * sets the iOS app icon number to the unread count (OQ-NOTIF-06).
+	 * Gửi push sau commit đến thiết bị của user. Lỗi push vẫn giữ nội dung trong app.
+	 * badge là con số chưa đọc hiện trên biểu tượng iOS.
 	 */
 	private void push(Long userId, UserNotification saved) {
 		Notification n = saved.getNotification();
@@ -235,9 +233,8 @@ public class NotificationJobs {
 	}
 
 	/**
-	 * J3: reminders older than 7 days (UI-NOTIF-05) and every other notification older than 90 days (OQ-NOTIF-05),
-	 * with their inbox rows, in batches of 5000 so no transaction holds the tables for long; then device tokens unseen
-	 * for 60 days.
+	 * Dọn nhắc ôn quá bảy ngày, thông báo khác quá 90 ngày và các dòng hộp thư liên quan theo lô 5000.
+	 * Sau đó dọn token thiết bị không được gặp trong 60 ngày.
 	 */
 	public void purge(Instant now) {
 		long inbox = 0;

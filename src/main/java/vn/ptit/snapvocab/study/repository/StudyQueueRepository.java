@@ -29,7 +29,7 @@ public interface StudyQueueRepository extends JpaRepository<FsrsRecord, Long> {
         Long getWordCount();
     }
 
-    /** One grouped read for the entire collection list, including collections never studied. */
+    /** Lấy số lượng theo nhóm cho cả danh sách bộ từ, gồm bộ chưa học. */
     @Query("""
             SELECT ti.topic.id AS topicId, ti.topic.collection.id AS collectionId,
               SUM(CASE WHEN fr.id IS NULL AND ti.topic.hiddenAt IS NULL THEN 1 ELSE 0 END) AS newCount,
@@ -49,6 +49,7 @@ public interface StudyQueueRepository extends JpaRepository<FsrsRecord, Long> {
             LocalDateTime dayStart, LocalDateTime dayEnd, Instant from, Instant to, List<CardState> states,
             List<CardState> learningStates);
 
+    /** Lấy thẻ đang học hoặc học lại đã chấm hôm nay và đã đến giờ hẹn. */
     @Query("""
             SELECT fr FROM FsrsRecord fr
             WHERE fr.user.id = :userId AND fr.topicItem.topic.id IN :topicIds
@@ -58,6 +59,10 @@ public interface StudyQueueRepository extends JpaRepository<FsrsRecord, Long> {
     List<FsrsRecord> findIntradayLearning(Long userId, List<Long> topicIds, LocalDateTime now,
             LocalDateTime dayStart, List<CardState> learningStates, Pageable pageable);
 
+    /**
+     * Lấy thẻ ôn đã quá hạn hoặc đến hạn trước đầu ngày mai. Loại thẻ đang học hoặc học lại đã chấm
+     * hôm nay để nhóm đó chỉ xuất hiện khi đến đúng giờ hẹn qua {@link #findIntradayLearning}.
+     */
     @Query("""
             SELECT fr FROM FsrsRecord fr
             WHERE fr.user.id = :userId AND fr.topicItem.topic.id IN :topicIds
@@ -91,6 +96,7 @@ public interface StudyQueueRepository extends JpaRepository<FsrsRecord, Long> {
 			@Param("states") List<CardState> states,
 			Pageable pageable);
 
+	/** Lấy mục từ trong topic đang hiển thị mà user này chưa có lịch FSRS. */
 	@Query("""
 			SELECT ti FROM TopicItem ti
 			WHERE ti.topic.id IN :topicIds AND ti.topic.hiddenAt IS NULL
@@ -137,7 +143,7 @@ public interface StudyQueueRepository extends JpaRepository<FsrsRecord, Long> {
 			""")
 	long countNewItems(@Param("userId") Long userId, @Param("topicIds") List<Long> topicIds);
 
-	/** A record is created by a card's first review, so this counts new words started in the window. */
+	/** Lượt chấm đầu tạo lịch ôn để đếm số từ bắt đầu học trong khoảng thời gian. */
 	long countByUserIdAndCreatedAtGreaterThanEqualAndCreatedAtLessThan(Long userId, Instant from, Instant to);
 
 	interface StudiedCollection {
@@ -172,7 +178,7 @@ public interface StudyQueueRepository extends JpaRepository<FsrsRecord, Long> {
 
 	Optional<FsrsRecord> findByUser_IdAndTopicItem_Id(Long userId, Long topicItemId);
 
-	/** "Từ hay quên": the learner's cards forgotten at least {@code minForgetCount} times, most forgotten first. */
+	/** Lấy thẻ bị quên ít nhất minForgetCount lần, từ hay quên nhất trước. */
 	@Query("""
 			SELECT fr FROM FsrsRecord fr JOIN FETCH fr.topicItem
 			WHERE fr.user.id = :userId AND fr.forgetCount >= :minForgetCount AND fr.state <> :suspended
@@ -188,7 +194,7 @@ public interface StudyQueueRepository extends JpaRepository<FsrsRecord, Long> {
 	long countLeeches(@Param("userId") Long userId, @Param("minForgetCount") int minForgetCount,
 			@Param("suspended") CardState suspended);
 
-	/** Cards the forecast projects: everything the learner has started, except suspended ones. */
+	/** Dự báo mọi thẻ user đã bắt đầu, trừ thẻ tạm ngừng. */
 	@Query("SELECT fr FROM FsrsRecord fr WHERE fr.user.id = :userId AND fr.state IN :states")
 	List<FsrsRecord> findForForecast(@Param("userId") Long userId, @Param("states") List<CardState> states);
 }

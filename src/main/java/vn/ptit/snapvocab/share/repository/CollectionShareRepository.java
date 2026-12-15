@@ -24,7 +24,7 @@ public interface CollectionShareRepository extends JpaRepository<CollectionShare
 	@Query("UPDATE CollectionShare s SET s.importCount = s.importCount + 1 WHERE s.id = :id")
 	void incrementImportCount(@Param("id") Long id);
 
-	/** Serializes imports of one share, so a double tap cannot make two copies. */
+	/** Khóa bản ghi chia sẻ để hai lượt nhập cùng mã từ một thao tác gửi lại không tạo hai bản sao. */
 	@Lock(LockModeType.PESSIMISTIC_WRITE)
 	@Query("SELECT s FROM CollectionShare s WHERE s.id = :id")
 	Optional<CollectionShare> findForUpdate(@Param("id") Long id);

@@ -24,11 +24,13 @@ public class StudyController {
 
 	private final StudyService studyService;
 
+	/** Lấy hàng đợi thẻ của topic và các topic con có thể học hôm nay. */
 	@GetMapping("/queue")
 	public ResponseEntity<StudyQueueDTO> getQueue(@PathVariable Long topicId) {
 		return ResponseEntity.ok(studyService.getQueue(currentUserId(), topicId));
 	}
 
+	/** Nộp rating của thẻ trong cây topic. Ví dụ chọn topic cha vẫn có thể chấm thẻ của topic con. */
 	@PostMapping("/items/{topicItemId}/reviews")
 	public ResponseEntity<ReviewResultDTO> submitRating(
 			@PathVariable Long topicId,

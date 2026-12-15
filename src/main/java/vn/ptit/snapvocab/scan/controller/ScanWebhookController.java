@@ -17,6 +17,7 @@ import vn.ptit.snapvocab.scan.domain.dto.scan.ScanWebhookPayloadDTO;
 import vn.ptit.snapvocab.scan.service.ScanWebhookVerifier;
 import vn.ptit.snapvocab.scan.service.ScanWorker;
 
+/** Nhận phản hồi AI về backend và kiểm tra chữ ký trước khi cập nhật job scan. */
 @Slf4j
 @RestController
 @RequestMapping("/api/webhooks/scan")
@@ -27,6 +28,7 @@ public class ScanWebhookController {
 	private final ScanWorker scanWorker;
 	private final ObjectMapper objectMapper;
 
+	/** Nhận kết quả AI. Kiểm tra timestamp và chữ ký trên nội dung gốc trước khi parse JSON. */
 	@PostMapping(consumes = MediaType.APPLICATION_JSON_VALUE)
 	public ResponseEntity<Void> receive(
 			@RequestHeader(value = "X-Webhook-Timestamp", required = false) String timestamp,

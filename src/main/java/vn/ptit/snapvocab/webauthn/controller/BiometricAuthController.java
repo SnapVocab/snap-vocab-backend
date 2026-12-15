@@ -16,6 +16,7 @@ import vn.ptit.snapvocab.user.domain.dto.auth.ResponseLoginDTO;
 import vn.ptit.snapvocab.webauthn.service.BiometricAuthService;
 import vn.ptit.snapvocab.webauthn.service.BiometricAuthService.BiometricRegisterResponse;
 
+/** Điểm vào đăng ký và đăng nhập bằng token thiết bị mà app giữ sau khi xác thực trên máy. */
 @RestController
 @RequestMapping("/api/auth/biometric")
 @RequiredArgsConstructor
@@ -37,6 +38,7 @@ public class BiometricAuthController {
 			String biometricToken
 	) {}
 
+	/** Tạo credential và token bí mật cho thiết bị của user đã đăng nhập. */
 	@PostMapping("/register")
 	public ResponseEntity<BiometricRegisterResponse> register(
 			@Valid @RequestBody(required = false) BiometricRegisterRequest request) {
@@ -47,6 +49,7 @@ public class BiometricAuthController {
 		return ResponseEntity.ok(biometricAuthService.registerDevice(email, deviceName));
 	}
 
+	/** Nhận credential ID và token thiết bị, đối chiếu rồi trả cặp token nếu hợp lệ. */
 	@PostMapping("/login")
 	public ResponseEntity<ResponseLoginDTO> login(@Valid @RequestBody BiometricLoginRequest request) {
 		log.info("POST /api/auth/biometric/login");

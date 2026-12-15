@@ -1,6 +1,6 @@
 package vn.ptit.snapvocab.share.exception;
 
-/** The app receives {@code code} as the error and {@code details} (if any) as the response data. */
+/** Phản hồi lỗi mang code và dữ liệu details của tình huống nếu có. */
 public class ShareException extends RuntimeException {
 
 	private final ShareErrorCode code;

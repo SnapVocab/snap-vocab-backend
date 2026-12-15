@@ -24,7 +24,7 @@ import org.hibernate.type.SqlTypes;
 import vn.ptit.snapvocab.common.domain.BaseCreatedAtEntity;
 import vn.ptit.snapvocab.notification.domain.enumeration.NotificationType;
 
-/** One message, already rendered; delivered to each recipient through {@link UserNotification} (notification.md §4.1). */
+/** Nội dung thông báo đã dựng xong. Mỗi người nhận có một dòng UserNotification. */
 @Getter
 @NoArgsConstructor
 @AllArgsConstructor
@@ -46,7 +46,7 @@ public class Notification extends BaseCreatedAtEntity {
 	@Column(nullable = false, length = 255)
 	private String title;
 
-	/** Plain text; the app shows it verbatim. */
+	/** Nội dung văn bản mà app có thể hiển thị trực tiếp. */
 	@Lob
 	@Column(nullable = false, length = Length.LONG32)
 	private String content;
@@ -56,16 +56,16 @@ public class Notification extends BaseCreatedAtEntity {
 	@Column(nullable = false, length = 30)
 	private NotificationType type;
 
-	/** Screen opened on tap: null or a whitelisted route (§2.3). */
+	/** Đích mở khi bấm thông báo. Để trống nếu không điều hướng. */
 	@Column(length = 100)
 	private String route;
 
-	/** UNIQUE: what keeps concurrent jobs and repeated admin calls from creating a second copy (§5.1). */
+	/** Khóa duy nhất để các job chạy đồng thời và các request gửi lại dùng chung một thông báo. */
 	@Column(name = "dedupe_key", length = 120)
 	private String dedupeKey;
 
 	@Builder.Default
-	// Same DEFAULT 0 as migration_notifications_v3, so a Hibernate-built schema accepts rows that omit the count.
+	// Giá trị mặc định 0 để có thể tạo thông báo trước khi xác định số người nhận.
 	@ColumnDefault("0")
 	@Column(name = "recipient_count", nullable = false)
 	private int recipientCount = 0;
@@ -93,12 +93,12 @@ public class Notification extends BaseCreatedAtEntity {
 		this.recipientCount = recipientCount;
 	}
 
-	/** Same format as the NOT EXISTS in {@code NotificationRepository#findSrsReminderCandidates}. */
+	/** Tạo khóa nhắc ôn cùng định dạng với truy vấn kiểm tra đã gửi hôm nay. */
 	public static String srsReminderDedupeKey(Long userId, LocalDate dayVn) {
 		return "SRS_REMINDER:" + userId + ":" + dayVn;
 	}
 
-	/** Same format as the NOT EXISTS in {@code NotificationRepository#findStreakWarningCandidates}. */
+	/** Tạo khóa cảnh báo streak cùng định dạng với truy vấn kiểm tra đã gửi hôm nay. */
 	public static String streakWarningDedupeKey(Long userId, LocalDate dayVn) {
 		return "STREAK_WARNING:" + userId + ":" + dayVn;
 	}

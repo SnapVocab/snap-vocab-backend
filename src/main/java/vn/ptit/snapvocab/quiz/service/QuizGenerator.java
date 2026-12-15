@@ -103,9 +103,8 @@ public class QuizGenerator {
 	}
 
 	/**
-	 * One question per word: the app reads {@code prompt} aloud and hides it; the options are the word and three
-	 * words that sound like it. They come from {@code wordPool} (curated system vocabulary) and this topic, so a small
-	 * topic still gets good wrong answers. The meaning is kept for the reveal after answering.
+	 * Tạo một câu cho mỗi từ. App đọc và ẩn prompt. Các lựa chọn gồm từ đúng và ba từ gần âm.
+	 * Lấy ứng viên từ bộ hệ thống và topic hiện tại. Giữ nghĩa để hiện sau khi trả lời.
 	 */
 	public void populateListening(Quiz quiz, List<ItemContent> items, Collection<String> wordPool, int count) {
 		List<ItemContent> eligible = items.stream()

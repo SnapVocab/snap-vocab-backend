@@ -7,7 +7,7 @@ import lombok.Setter;
 import vn.ptit.snapvocab.common.domain.BaseCreatedAtEntity;
 import vn.ptit.snapvocab.user.domain.User;
 
-/** A dictionary word explicitly saved to a user's personal vocabulary. */
+/** Liên kết giữa một user và mục từ họ chủ động lưu vào danh sách cá nhân. */
 @Entity
 @Table(name = "user_words",
         uniqueConstraints = @UniqueConstraint(name = "uk_user_words_user_word", columnNames = {"user_id", "word_id"}),

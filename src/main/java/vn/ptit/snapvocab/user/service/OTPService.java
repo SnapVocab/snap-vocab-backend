@@ -8,6 +8,7 @@ import org.redisson.api.RedissonClient;
 import org.springframework.stereotype.Service;
 import vn.ptit.snapvocab.common.constant.OtpPurpose;
 
+/** Quản lý mã dùng một lần theo email và mục đích, gồm cấp mã, kiểm tra và tiêu thụ. */
 @Service
 @RequiredArgsConstructor
 public class OTPService {
@@ -16,25 +17,25 @@ public class OTPService {
 	private static final String ATTEMPTS_PREFIX = "otp-attempts:";
 	private static final int OTP_TTL = 5;
 	/**
-	 * Wrong guesses one code survives. A 6-digit code without a limit can be brute-forced within its 5 minutes,
-	 * and checking a reset code before the new password is typed adds a second guessing endpoint.
+	 * Giới hạn số lần nhập sai của mỗi mã sáu chữ số. Bước kiểm tra mã và bước dùng mã chia sẻ cùng bộ đếm.
 	 */
 	static final int MAX_WRONG_ATTEMPTS = 5;
 	private final RedissonClient redissonClient;
 
+	/** Cấp mã mới và lưu với mục đích, thời hạn sử dụng tương ứng. */
 	public String saveOtp(String email, OtpPurpose otpPurpose) {
 		String key = buildKey(email, otpPurpose);
 		SecureRandom secureRandom = new SecureRandom();
 		int otp = 100000 + secureRandom.nextInt(900000);
 		String code = String.valueOf(otp);
 		redissonClient.<String>getBucket(key).set(code, Duration.ofMinutes(OTP_TTL));
-		// A new code starts with a clean count.
+		// Khi phát mã mới, đặt lại bộ đếm nhập sai.
 		redissonClient.getAtomicLong(attemptsKey(email, otpPurpose)).delete();
 		return code;
 	}
 
 	private String buildKey(String email, OtpPurpose otpPurpose) {
-		// key format: otp:SIGNUP_VERIFY:email,
+		// Redis tách các mã theo mục đích và email, ví dụ otp:SIGNUP_VERIFY:email.
 		return OTP_PREFIX + otpPurpose.toString() + ":" + email;
 	}
 
@@ -42,7 +43,7 @@ public class OTPService {
 		return ATTEMPTS_PREFIX + otpPurpose.toString() + ":" + email;
 	}
 
-	/** Checks and consumes the code. */
+	/** Kiểm tra và tiêu thụ mã nếu đúng. */
 	public boolean verifyOtp(String email, String code, OtpPurpose otpPurpose) {
 		if (!matches(email, code, otpPurpose)) {
 			return false;
@@ -53,8 +54,8 @@ public class OTPService {
 	}
 
 	/**
-	 * Checks the code without consuming it, so the reset screen can say "wrong code" before the learner types a new
-	 * password. Wrong guesses count against the same limit as {@link #verifyOtp}.
+	 * Kiểm tra mã để app có thể báo sai trước khi nhập mật khẩu mới. Mã đúng vẫn dùng được ở bước đặt mật khẩu.
+	 * Các lần nhập sai dùng cùng giới hạn với {@link #verifyOtp}.
 	 */
 	public boolean checkOtp(String email, String code, OtpPurpose otpPurpose) {
 		return matches(email, code, otpPurpose);
@@ -75,7 +76,7 @@ public class OTPService {
 			attempts.expire(Duration.ofMinutes(OTP_TTL));
 		}
 		if (wrong >= MAX_WRONG_ATTEMPTS) {
-			// Burnt: the learner asks for a new code.
+			// Mã đã vượt quá số lần thử. User cần xin mã mới.
 			redissonClient.<String>getBucket(key).delete();
 			attempts.delete();
 		}

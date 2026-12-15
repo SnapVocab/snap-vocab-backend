@@ -65,7 +65,7 @@ public class Template extends BaseTimeEntity {
 		this.isDefault = isDefault;
 	}
 
-	/** Admin editor's optimistic lock (templates_ui.md §8, migration_admin_content_v1), bumped by AdminTemplateService. */
+	/** Phiên bản dùng để phát hiện admin khác đã sửa template trong lúc form đang mở. */
 	@Builder.Default
 	@ColumnDefault("0")
 	@Column(name = "version", nullable = false)

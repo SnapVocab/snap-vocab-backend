@@ -30,7 +30,7 @@ public class CustomAuthenticationEntryPoint implements AuthenticationEntryPoint 
 		securityAuditLogger.unauthorizedAccess(
 				request.getMethod(), request.getRequestURI(), request.getRemoteAddr());
 
-		// resetBuffer, not reset: reset() would also drop the CORS headers set earlier by CorsFilter.
+		// Chỉ xóa nội dung response để giữ các header CORS mà CorsFilter đã đặt.
 		response.resetBuffer();
 		response.setStatus(401);
 		response.setContentType("application/json;charset=UTF-8");

@@ -20,8 +20,7 @@ import vn.ptit.snapvocab.common.domain.BaseCreatedAtEntity;
 import vn.ptit.snapvocab.user.domain.User;
 
 /**
- * Append-only receipt of one claim (daily_mission.md §7.4) and the idempotency anchor of the item reward:
- * {@code ShopRewardService} does not dedupe items by event key.
+ * Biên nhận chỉ ghi một lần cho mỗi nhiệm vụ, dùng để tránh trao lại item khi client gửi lại.
  */
 @Entity
 @Table(name = "user_daily_mission_claims",

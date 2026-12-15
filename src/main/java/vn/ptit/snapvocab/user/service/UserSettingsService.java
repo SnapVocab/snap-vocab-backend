@@ -12,7 +12,7 @@ import vn.ptit.snapvocab.user.repository.UserRepository;
 import vn.ptit.snapvocab.user.repository.UserSettingsRepository;
 import vn.ptit.snapvocab.common.exception.ResourceNotFoundException;
 
-/** Settings screen (MH-PROFILE-03). Defaults are created on first read. */
+/** Đọc thiết lập và tạo giá trị mặc định ở lần đọc đầu tiên. */
 @Service
 @RequiredArgsConstructor
 public class UserSettingsService {
@@ -20,15 +20,14 @@ public class UserSettingsService {
 	private final UserSettingsRepository userSettingsRepository;
 	private final UserRepository userRepository;
 
+	/** Đọc tùy chọn của user hoặc dựng giá trị mặc định nếu chưa có bản ghi. */
 	@Transactional
 	public UserSettingsDTO get(Long userId) {
 		return toDto(getOrCreate(userId));
 	}
 
 	/**
-	 * Partial update: a null field keeps the stored value, so the app can send
-	 * only what changed. The reminder is switched off with
-	 * {@code srsReminderCleared}, because null already means "unchanged".
+	 * Chỉ cập nhật trường app gửi giá trị. Dùng {@code srsReminderCleared} để tắt nhắc ôn vì null biểu thị giữ nguyên.
 	 */
 	@Transactional
 	public UserSettingsDTO update(Long userId, UpdateUserSettingsRequest request) {

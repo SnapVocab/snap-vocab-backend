@@ -13,6 +13,10 @@ import vn.ptit.snapvocab.shop.domain.ShopItem;
 import vn.ptit.snapvocab.shop.domain.enumeration.ShopItemType;
 import vn.ptit.snapvocab.shop.repository.ShopItemRepository;
 
+/**
+ * So giá với khoảng tham chiếu hệ số 1,5 khi có ít nhất ba món cùng loại đang bán.
+ * Nếu vượt ngưỡng, admin cần nhập lý do để lưu.
+ */
 @Component
 @RequiredArgsConstructor
 class PriceGuardrail {
@@ -25,6 +29,7 @@ class PriceGuardrail {
 
 	private final ShopItemRepository repository;
 
+	/** Trả thông báo nếu giá lệch nhiều so với các vật phẩm cùng loại đang bán. */
 	Optional<String> check(Long selfId, ShopItemType type, Boolean purchasable, Long price) {
 		if (!Boolean.TRUE.equals(purchasable) || price == null) {
 			return Optional.empty();
@@ -49,6 +54,7 @@ class PriceGuardrail {
 		return Optional.empty();
 	}
 
+	/** 2400 → "2.400". */
 	static String vi(long n) {
 		return NumberFormat.getIntegerInstance(Locale.forLanguageTag("vi-VN")).format(n);
 	}

@@ -23,8 +23,7 @@ import vn.ptit.snapvocab.vocab.domain.dto.topic.UpdateTopicDTO;
 import vn.ptit.snapvocab.vocab.service.TopicService;
 
 /**
- * Admin › Chủ đề: edit and delete SYSTEM topics (FR-14.05). Create, items and template switch stay on the shared
- * /api/collections and /api/topics endpoints. ROLE_ADMIN via SecurityConfiguration.
+ * API admin sửa, ẩn, khôi phục và xóa topic hệ thống. Việc tạo topic, sửa thẻ và chọn mẫu dùng API topic và collection chung.
  */
 @RestController
 @RequestMapping("/api/admin/topics")
@@ -35,31 +34,33 @@ public class AdminTopicController {
 	private final TopicService topicService;
 
 	@PutMapping("/{id}")
-	@Operation(summary = "Rename / re-describe a system topic; audited")
+	@Operation(summary = "Sửa tên hoặc mô tả của topic hệ thống và ghi audit")
 	public ResponseEntity<TopicDTO> update(@PathVariable Long id, @Valid @RequestBody UpdateTopicDTO body) {
 		return ResponseEntity.ok(topicService.updateSystemTopic(id, body));
 	}
 
 	@GetMapping("/hidden")
-	@Operation(summary = "Hidden topics of a system collection, newest first, with learner counts")
+	@Operation(summary = "Danh sách topic đã ẩn trong một bộ từ hệ thống, mới nhất trước, kèm số người đã học")
 	public ResponseEntity<List<HiddenTopicDTO>> hidden(@RequestParam Long collectionId) {
 		return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(topicService.hiddenSystemTopics(collectionId));
 	}
 
+	/** Ẩn cả nhánh với một mốc thời gian để biết topic con nào cần khôi phục cùng cha. */
 	@PostMapping("/{id}/hide")
-	@Operation(summary = "Soft delete: hide the topic and its subtopics; reviews of studied cards go on; reason required")
+	@Operation(summary = "Ẩn topic và các topic con, giữ lịch ôn hiện tại. Cần lý do")
 	public ResponseEntity<HiddenTopicDTO> hide(@PathVariable Long id, @RequestBody(required = false) AuditReasonRequest body) {
 		return ResponseEntity.ok(topicService.hideSystemTopic(id, body == null ? null : body.reason()));
 	}
 
 	@PostMapping("/{id}/restore")
-	@Operation(summary = "Bring back a hidden topic with the subtopics hidden with it")
+	@Operation(summary = "Khôi phục topic và các topic con bị ẩn cùng lúc")
 	public ResponseEntity<TopicDTO> restore(@PathVariable Long id, @RequestBody(required = false) AuditReasonRequest body) {
 		return ResponseEntity.ok(topicService.restoreSystemTopic(id, body == null ? null : body.reason()));
 	}
 
+	/** Service khóa và kiểm tra lịch sử học trước khi xóa. Topic đã có dữ liệu học phải được bảo vệ. */
 	@DeleteMapping("/{id}")
-	@Operation(summary = "Purge a system topic without subtopics nobody studied (else 409); reason 10..500 required")
+	@Operation(summary = "Xóa hẳn topic hệ thống chưa ai học và không có topic con. Lý do dài từ 10 đến 500 ký tự")
 	public ResponseEntity<Void> delete(@PathVariable Long id, @RequestBody(required = false) AuditReasonRequest body) {
 		topicService.deleteSystemTopic(id, body == null ? null : body.reason());
 		return ResponseEntity.noContent().build();

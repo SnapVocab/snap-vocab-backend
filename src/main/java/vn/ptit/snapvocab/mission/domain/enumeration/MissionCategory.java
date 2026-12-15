@@ -10,7 +10,7 @@ public enum MissionCategory {
 	RETENTION,
 	SHOP;
 
-	/** Slots 1–4 (daily_mission.md §2.2): the core learning groups a slot without candidates falls back to. */
+	/** Nhóm học cốt lõi dùng để bù cho các vị trí 1–4 chưa có mẫu phù hợp. */
 	public boolean isCore() {
 		return this != RETENTION && this != SHOP;
 	}

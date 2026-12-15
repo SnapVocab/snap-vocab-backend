@@ -13,7 +13,7 @@ public class MissionException extends RuntimeException {
 		this(code, code.getStatus(), message, null);
 	}
 
-	/** {@code status} overrides the code's default, e.g. an Admin write breaking the catalog is 409, not 503. */
+	/** HTTP status tường minh có thể ghi đè mã mặc định. Ví dụ danh mục admin thiếu mẫu trả 409. */
 	public MissionException(MissionErrorCode code, HttpStatus status, String message, Object details) {
 		super(message);
 		this.code = code;

@@ -2,7 +2,7 @@ package vn.ptit.snapvocab.adminstats.dto;
 
 import vn.ptit.snapvocab.scan.domain.enumeration.ScanErrorCode;
 
-/** Records shared by the Dashboard and Analytics responses (admin_overview_backend.md §3.2). */
+/** Các DTO dùng chung cho Dashboard và Analytics. */
 public final class StatsDTOs {
 
 	private StatsDTOs() {
@@ -17,16 +17,15 @@ public final class StatsDTOs {
 	public record CoinDay(String date, long coinIn, long coinOut) {}
 
 	/**
-	 * Reading thresholds the PO approved 2026-11-29 (OQ-DASH-01, OQ-ANL-01, PD-ANL-03): when Admin flags something for
-	 * a look. Nothing blocks on them. Scan thresholds are not here: their decision waits for the scan round.
-	 * Rates are 0–1; the coin band is inclusive at both ends; trendMinPrev is in the metric's own unit.
+	 * Các ngưỡng giúp admin đọc chỉ số và đánh dấu mục cần xem xét.
+	 * Tỷ lệ nằm trong khoảng 0 đến 1. Khoảng giá trị coin tính cả hai đầu, mức tối thiểu để so xu hướng theo đơn vị của từng chỉ số.
 	 */
 	public record Thresholds(int endingSoonDays, int endingUrgentDays, int staleDraftDays, int missionWindowDays,
 			double missionMinRate, int missionMinAssigned, int minRateSample, int retentionMinLearners,
 			double hardTopicRate, int recallGroupMinReviews, int recallGroupMinLearners, double coinBandLow,
 			double coinBandHigh, double trendRate, int trendMinPrev) {
 
-		// ponytail: constants, so a new value is a backend deploy; move to application.yaml if the PO tunes them often.
+		// Các ngưỡng hiện là hằng số, nên thay đổi cần triển khai phiên bản backend mới.
 		public static final Thresholds APPROVED = new Thresholds(7, 2, 14, 7, 0.25, 20, 20, 200, 0.6, 150, 30, 0.5, 0.9,
 				0.15, 20);
 	}

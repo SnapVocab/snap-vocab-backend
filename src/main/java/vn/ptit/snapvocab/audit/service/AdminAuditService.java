@@ -23,12 +23,12 @@ import vn.ptit.snapvocab.audit.repository.AdminAuditLogRepository;
 import vn.ptit.snapvocab.progress.service.ProgressService;
 import vn.ptit.snapvocab.security.SecurityUtils;
 
-/** Writes the audit row of an admin write (admin_audit_log_backend.md §4.2, PD-ADS-10). */
+/** Ghi lịch sử thay đổi khi admin thực hiện thao tác ghi. */
 @Service
 @RequiredArgsConstructor
 public class AdminAuditService {
 
-	/** "Giá và phần thưởng" cell (§5.3); names as they appear in changes. */
+	/** "Giá và phần thưởng" cell; names as they appear in changes. */
 	public static final Set<String> ECONOMY_FIELDS = Set.of("price", "purchasable", "rewardCoin", "rewardXp",
 			"rewardItemCode", "rewardItemFallbackCoin");
 
@@ -36,9 +36,8 @@ public class AdminAuditService {
 	private final ObjectMapper objectMapper;
 
 	/**
-	 * One row in the write's transaction (MANDATORY: calling it outside one is a programming error). A failure here
-	 * propagates and rolls the write back ("audit fails ⇒ the change fails"). Call it AFTER the object is saved and
-	 * AFTER AuditReason.check.
+	 * Ghi một bản audit trong transaction đang thay đổi dữ liệu. Gọi sau khi kiểm tra lý do bằng
+	 * AuditReason.check và lưu đối tượng. Lỗi ghi audit làm rollback cả thay đổi nghiệp vụ.
 	 */
 	@Transactional(propagation = Propagation.MANDATORY)
 	public void record(AuditAction action, AuditTarget target, List<AuditChange> changes, String reason,
@@ -75,7 +74,7 @@ public class AdminAuditService {
 		Metrics.counter("admin.audit.recorded", "area", action.getArea().name(), "action", action.name()).increment();
 	}
 
-	/** Calendar day in Vietnam (UTC+7, no DST) of an instant. */
+	/** Quy đổi thời điểm về ngày dương lịch theo giờ Việt Nam. */
 	static LocalDate vnDay(Instant at) {
 		return LocalDate.ofInstant(at, ProgressService.ZONE);
 	}

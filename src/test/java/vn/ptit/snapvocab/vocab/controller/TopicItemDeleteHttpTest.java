@@ -3,6 +3,8 @@ package vn.ptit.snapvocab.vocab.controller;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.Mockito.doAnswer;
+import static org.mockito.Mockito.mockingDetails;
 import static org.mockito.Mockito.when;
 
 import com.fasterxml.jackson.databind.JsonNode;
@@ -98,7 +100,7 @@ class TopicItemDeleteHttpTest {
 	@Autowired
 	private TopicRepository topicRepository;
 
-	// A spy only to hold the delete between its check and its deletes (studyInsertedBetweenTheCheckAndTheDelete...).
+	// Observe and coordinate the real repository calls in the concurrent delete tests.
 	@org.springframework.test.context.bean.override.mockito.MockitoSpyBean
 	private TopicItemRepository topicItemRepository;
 
@@ -235,40 +237,64 @@ class TopicItemDeleteHttpTest {
 	@Test
 	@DisplayName("Race: a learner's FSRS card inserted but not yet committed when the admin delete starts is not lost")
 	void studyCommittedDuringTheDeleteIsKept() throws Exception {
-		assertConcurrentStudyKept(item -> studied(learner, item));
+		assertConcurrentStudyKept(item -> studied(learner, item), "fsrs_records");
 	}
 
 	@Test
 	@DisplayName("Race: a learner's daily card inserted but not yet committed when the admin delete starts is not lost")
 	void dailyCardCommittedDuringTheDeleteIsKept() throws Exception {
-		assertConcurrentStudyKept(item -> dailyCard(learner, item, item.getTopic()));
+		assertConcurrentStudyKept(item -> dailyCard(learner, item, item.getTopic()), "study_daily_cards");
 	}
 
 	/**
-	 * The learner's transaction has inserted its row (no commit yet) when the DELETE request arrives. The learner
-	 * commits only once the delete is provably waiting on that row's lock, so the order is fixed, not timed.
+	 * Hold the learner's insert open until the DELETE reaches its real item-lock query. Keep the insert open
+	 * while checking that the query cannot finish, then commit and inspect the original HTTP response.
 	 */
-	private void assertConcurrentStudyKept(java.util.function.Consumer<TopicItem> study) throws Exception {
+	private void assertConcurrentStudyKept(java.util.function.Consumer<TopicItem> study, String studyTable) throws Exception {
 		TopicItem item = newItem(newTopic(CollectionType.SYSTEM, null));
-		CountDownLatch inserted = new CountDownLatch(1), commit = new CountDownLatch(1);
-		Thread learnerTx = new Thread(() -> new TransactionTemplate(transactionManager).executeWithoutResult(s -> {
-			study.accept(item);
-			inserted.countDown();
-			awaitQuietly(commit);
-		}));
-		learnerTx.start();
-		assertThat(inserted.await(10, TimeUnit.SECONDS)).isTrue();
+		CountDownLatch inserted = new CountDownLatch(1);
+		CountDownLatch commit = new CountDownLatch(1);
+		CountDownLatch lockStarted = new CountDownLatch(1);
+		CountDownLatch lockFinished = new CountDownLatch(1);
+		var forward = mockingDetails(topicItemRepository).getMockCreationSettings().getDefaultAnswer();
+		doAnswer(invocation -> {
+			lockStarted.countDown();
+			try {
+				return forward.answer(invocation);
+			} finally {
+				lockFinished.countDown();
+			}
+		}).when(topicItemRepository).lockForDelete(item.getId());
 
-		CompletableFuture<ResponseEntity<String>> delete = CompletableFuture.supplyAsync(() -> delete(item, token(admin, "ROLE_ADMIN")));
-		boolean deleteWaitsOnTheLearnersRow = waitForLockWait();		commit.countDown();
-		learnerTx.join(10_000);
-		ResponseEntity<String> resp = delete.get(30, TimeUnit.SECONDS);
+		CompletableFuture<Void> learnerTx = CompletableFuture.runAsync(() ->
+				new TransactionTemplate(transactionManager).executeWithoutResult(s -> {
+					study.accept(item);
+					inserted.countDown();
+					awaitQuietly(commit);
+				}));
 
-		assertThat(deleteWaitsOnTheLearnersRow).as("the delete reached a statement that waits for the learner's row").isTrue();
+		CompletableFuture<ResponseEntity<String>> delete = null;
+		try {
+			assertThat(inserted.await(10, TimeUnit.SECONDS)).as("the learner inserted a card").isTrue();
+			delete = CompletableFuture.supplyAsync(() -> delete(item, token(admin, "ROLE_ADMIN")));
+			assertThat(lockStarted.await(10, TimeUnit.SECONDS)).as("the delete reached the item lock").isTrue();
+			assertThat(lockFinished.await(1, TimeUnit.SECONDS))
+					.as("the item lock is held by the uncommitted learner transaction").isFalse();
+		} finally {
+			commit.countDown();
+			learnerTx.get(10, TimeUnit.SECONDS);
+			if (delete != null) {
+				delete.get(30, TimeUnit.SECONDS);
+			}
+		}
+
+		ResponseEntity<String> resp = delete.join();
 		assertThat(resp.getStatusCode()).isEqualTo(HttpStatus.CONFLICT);
+		assertThat(new ObjectMapper().readTree(resp.getBody()).path("error").asText())
+				.isEqualTo("TOPIC_ITEM_HAS_LEARNING_DATA");
 		assertThat(topicItemRepository.existsById(item.getId())).isTrue();
-		assertThat(count("SELECT COUNT(*) FROM fsrs_records WHERE topic_item_id = ?", item.getId())
-				+ count("SELECT COUNT(*) FROM study_daily_cards WHERE topic_item_id = ?", item.getId())).isEqualTo(1);
+		assertThat(count("SELECT COUNT(*) FROM " + studyTable + " WHERE topic_item_id = ? AND user_id = ?",
+				item.getId(), learner.getId())).isEqualTo(1);
 	}
 
 	@Test
@@ -313,9 +339,9 @@ class TopicItemDeleteHttpTest {
 		TopicItem item = newItem(newTopic(CollectionType.SYSTEM, null));
 		CountDownLatch checked = new CountDownLatch(1), finish = new CountDownLatch(1);
 		// The repository is a JDK proxy, so Spring's spy forwards to it (its default answer) instead of a real method.
-		org.mockito.stubbing.Answer<?> forward = org.mockito.Mockito.mockingDetails(topicItemRepository)
+		org.mockito.stubbing.Answer<?> forward = mockingDetails(topicItemRepository)
 				.getMockCreationSettings().getDefaultAnswer();
-		org.mockito.Mockito.doAnswer(inv -> {
+		doAnswer(inv -> {
 			Object learners = forward.answer(inv);
 			checked.countDown();
 			awaitQuietly(finish);
@@ -354,10 +380,6 @@ class TopicItemDeleteHttpTest {
 						+ " insert error: %s, cards kept: %s", learnerInsert, kept)
 				.isTrue();
 		assertThat(learnerInsert).as("the card insert must wait for the delete").isNotNull();
-	}
-
-	private boolean waitForLockWait() throws InterruptedException {
-		return vn.ptit.snapvocab.support.LockWaits.await(jdbcTemplate, 10, () -> false);
 	}
 
 	private void withLockWait(Runnable insert) {

@@ -17,7 +17,7 @@ import vn.ptit.snapvocab.scan.domain.enumeration.ScanStatus;
 @Repository
 public interface ScanRequestRepository extends JpaRepository<ScanRequest, String> {
 
-	/** Scans of {@code userId} in one of {@code statuses} created at or after {@code since}. */
+	/** Đếm job theo user, các trạng thái cần tính và mốc bắt đầu khoảng thời gian. */
 	@Query("""
 			SELECT COUNT(s) FROM ScanRequest s
 			WHERE s.user.id = :userId AND s.status IN :statuses AND s.createdAt >= :since
@@ -27,7 +27,7 @@ public interface ScanRequestRepository extends JpaRepository<ScanRequest, String
 
 	Optional<ScanRequest> findByIdAndUser_Id(String id, Long userId);
 
-	/** "Lịch sử scan": the learner's scans, newest first. */
+	/** Đọc lịch sử scan của người gọi, mới nhất trước. */
 	Page<ScanRequest> findByUser_IdOrderByCreatedAtDesc(Long userId, Pageable pageable);
 
 	List<ScanRequest> findByStatusIn(Collection<ScanStatus> statuses);
@@ -36,7 +36,11 @@ public interface ScanRequestRepository extends JpaRepository<ScanRequest, String
 
 	List<ScanRequest> findByStatusAndStartedAtBefore(ScanStatus status, Instant cutoff);
 
-	/** ScanDetectionBackfill page: DONE scans with no scan_detections row, oldest first, after the keyset cursor. */
+	/**
+	 * Tìm tối đa 500 job DONE chưa có dòng scan_detections để bổ sung thống kê cũ.
+	 * Cursor gồm created_at và ID. Ví dụ hai job có cùng created_at thì afterId phân biệt job đã đọc với job kế tiếp.
+	 * Job không có nhãn vẫn được đi qua một lần nhờ cursor, dù bước bổ sung không tạo dòng thống kê cho nó.
+	 */
 	@Query(value = """
 			SELECT s.* FROM scan_requests s
 			WHERE s.status = 'DONE'

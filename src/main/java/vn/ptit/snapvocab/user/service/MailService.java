@@ -15,6 +15,7 @@ import org.springframework.stereotype.Service;
 import org.thymeleaf.TemplateEngine;
 import org.thymeleaf.context.Context;
 
+/** Gửi email xác thực, đặt lại mật khẩu và cảnh báo vận hành. */
 @Service
 @RequiredArgsConstructor
 public class MailService {
@@ -24,6 +25,7 @@ public class MailService {
 	@Value("${spring.mail.username}")
 	private String from;
 
+	/** Tạo nội dung email chứa mã xác minh rồi gửi cho user đăng ký. */
 	@Async
 	public void sendVerificationEmail(
 			String to,
@@ -53,6 +55,7 @@ public class MailService {
 		javaMailSender.send(message);
 	}
 
+	/** Gửi mã xác minh dùng trong màn hình đặt lại mật khẩu. */
 	@Async
 	public void sendPasswordResetEmail(
 			String to,
@@ -82,7 +85,7 @@ public class MailService {
 		javaMailSender.send(message);
 	}
 
-	/** Plain-text alert to the operator (daily_mission.md §12); no template, nothing learner-facing. */
+	/** Gửi email văn bản cho người vận hành hệ thống, tách khỏi email xác minh của người học. */
 	@Async
 	public void sendOpsAlert(String to, String subject, String text) {
 		SimpleMailMessage message = new SimpleMailMessage();

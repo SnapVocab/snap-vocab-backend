@@ -3,7 +3,7 @@ package vn.ptit.snapvocab.mission.domain.dto;
 import vn.ptit.snapvocab.mission.domain.UserDailyMissionClaim;
 import vn.ptit.snapvocab.mission.domain.enumeration.DailyMissionStatus;
 
-/** {@code POST /api/me/daily-missions/{id}/claim} (daily_mission.md §8.2). A replay reports the original grant. */
+/** Biên nhận thưởng sau khi claim. Gửi lại trả phần thưởng đã cấp ở lần đầu. */
 public record MissionClaimResultDTO(Long missionId, DailyMissionStatus status, Granted rewardGranted, long coinBalance,
 		long totalXp, boolean replayed) {
 

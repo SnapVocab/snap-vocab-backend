@@ -17,6 +17,7 @@ import vn.ptit.snapvocab.progress.service.StreakFreezeService;
 import vn.ptit.snapvocab.shop.repository.ShopItemRepository;
 import vn.ptit.snapvocab.shop.repository.UserItemRepository;
 
+/** Giao item thưởng vào kho hoặc quy đổi thành coin theo điều kiện của phần thưởng. */
 @Service
 @RequiredArgsConstructor
 public class ShopRewardService {
@@ -30,6 +31,11 @@ public class ShopRewardService {
 	public record RewardGrant(int grantedQuantity, long fallbackCoin) {
 	}
 
+	/**
+	 * Trao item thưởng theo mã cố định. Nếu user đã sở hữu, đạt giới hạn hoặc item không còn đủ điều kiện, quy đổi từng đơn vị sang coin.
+	 * Dòng quy đổi dùng khóa {@code eventKey}:FALLBACK. Lỗi kỹ thuật làm rollback thay vì quy đổi.
+	 * Chạy trong transaction nhận thưởng. Biên nhận và khóa duy nhất của sổ coin ngăn nhận lặp.
+	 */
 	@Transactional(propagation = Propagation.MANDATORY)
 	public RewardGrant grantShopItemReward(Long userId, String itemCode, int quantity, long fallbackCoin,
 			CoinSourceType source, String eventKey) {
@@ -40,6 +46,7 @@ public class ShopRewardService {
 		ShopItem item = shopItemRepository.findByCode(itemCode)
 				.orElseThrow(() -> new ShopException(ShopErrorCode.SHOP_ITEM_NOT_FOUND, "Reward item " + itemCode + " not found"));
 		if (item.getType() == ShopItemType.STREAK_FREEZE) {
+			// Tính và trừ lượt giữ streak đã dùng trước khi thêm lượt mới, giống luồng mua.
 			streakFreezeService.settle(user, StreakFreezeService.today());
 		}
 		UserItem owned = userItemRepository.findByUserIdAndItemId(userId, item.getId()).orElse(null);

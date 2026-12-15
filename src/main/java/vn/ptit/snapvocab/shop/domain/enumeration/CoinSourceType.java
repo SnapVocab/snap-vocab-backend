@@ -5,6 +5,6 @@ public enum CoinSourceType {
 	BADGE_REWARD,
 	SHOP_PURCHASE,
 	ADMIN_ADJUSTMENT,
-	/** Coin (and item fallback) for reaching a new level. */
+	/** Coin thưởng hoặc quy đổi vật phẩm khi người học đạt cấp mới. */
 	LEVEL_REWARD
 }

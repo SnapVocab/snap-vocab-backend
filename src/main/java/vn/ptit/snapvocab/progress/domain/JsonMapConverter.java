@@ -8,8 +8,7 @@ import jakarta.persistence.Converter;
 import java.util.Map;
 
 /**
- * Map as JSON text. Unlike {@code SqlTypes.JSON}, a text column passes ddl-auto: validate on both MySQL (whose
- * existing {@code json} columns report LONGVARCHAR) and MariaDB (where {@code json} is an alias of LONGTEXT).
+ * Lưu Map thành chuỗi JSON để kiểm tra schema tương thích cả MySQL và MariaDB.
  */
 @Converter
 public class JsonMapConverter implements AttributeConverter<Map<String, Object>, String> {

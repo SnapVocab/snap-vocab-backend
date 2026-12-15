@@ -8,13 +8,13 @@ import org.springframework.data.repository.Repository;
 import org.springframework.data.repository.query.Param;
 import vn.ptit.snapvocab.xp.domain.ExperienceLog;
 
-/** Read-only leaderboard queries Q1–Q4 (leaderboard_backend.md §5.3). */
+/** Các truy vấn tính điểm, người đủ điều kiện và hồ sơ hiển thị trên bảng xếp hạng. */
 public interface LeaderboardRepository extends Repository<ExperienceLog, String> {
 
 	/**
-	 * Q1: Weekly XP and admin signals per eligible learner (LB-01, LB-03). Days are whole days since {@code :start}
-	 * (00:00 Vietnam), the same days as {@code DATE_FORMAT(created_at + INTERVAL 7 HOUR, '%Y-%m-%d')} without a
-	 * string per row (MariaDB 10.11, Phụ lục C.2).
+	 * Truy vấn con cộng XP theo user trong khoảng tuần và nguồn được phép, tách XP ôn, quiz và booster để admin xem.
+	 * TIMESTAMPDIFF gom các ngày tính từ đầu tuần giờ Việt Nam. MAX(created_at) là thời điểm có giao dịch XP cuối trong kỳ, dùng khi xếp đồng điểm.
+	 * Chỉ giữ user đã kích hoạt, chưa bị khóa và không có quyền admin.
 	 */
 	@Query(nativeQuery = true, value = """
 			SELECT x.user_id                                                        AS userId,
@@ -51,9 +51,8 @@ public interface LeaderboardRepository extends Repository<ExperienceLog, String>
 			@Param("sources") Collection<String> sources);
 
 	/**
-	 * Q2: largest XP in one clock hour. Buckets are whole hours since {@code :start}, which is 00:00 Vietnam and so a
-	 * whole hour in UTC too: the same buckets as {@code DATE_FORMAT(created_at, '%Y-%m-%d %H')}, without building a
-	 * string per row (MariaDB 10.11, Phụ lục C data: 717 → 343 ms median).
+	 * Gom XP theo cặp user và giờ tính từ đầu kỳ, rồi lấy tổng lớn nhất trong một giờ của mỗi user.
+	 * Dùng cho tín hiệu quản trị về mức tập trung XP trong một khung giờ.
 	 */
 	@Query(nativeQuery = true, value = """
 			SELECT h.user_id AS userId, MAX(h.xp) AS peakHourXp
@@ -69,7 +68,7 @@ public interface LeaderboardRepository extends Repository<ExperienceLog, String>
 	List<PeakRow> peakHourXp(@Param("start") Instant start, @Param("end") Instant end,
 			@Param("sources") Collection<String> sources);
 
-	/** Q3: eligible learners, the admin participation denominator. */
+	/** Đếm mọi user đủ điều kiện xếp hạng dù tuần này chưa có XP. Đây là mẫu số khi tính tỷ lệ tham gia. */
 	@Query(nativeQuery = true, value = """
 			SELECT COUNT(*) FROM users u
 			WHERE u.activated = TRUE
@@ -78,7 +77,10 @@ public interface LeaderboardRepository extends Repository<ExperienceLog, String>
 			""")
 	long countEligibleLearners();
 
-	/** Q4: display profile; read when building a response, never stored in the snapshot. */
+	/**
+	 * Lấy thông tin hiển thị theo lô ID khi dựng bảng. LEFT JOIN giữ user chưa trang bị khung avatar.
+	 * Truy vấn con tìm cấp cao nhất user đã đạt theo ngưỡng XP.
+	 */
 	@Query(nativeQuery = true, value = """
 			SELECT u.id AS id, u.first_name AS firstName, u.last_name AS lastName, u.email AS email,
 			       u.avatar_url AS avatarKey, si.frame_asset_key AS frameKey,
@@ -107,7 +109,7 @@ public interface LeaderboardRepository extends Repository<ExperienceLog, String>
 
 		Long getActiveDays();
 
-		/** Vietnam days with FLASHCARD_REVIEW XP: the REVIEW_BURST denominator (leaderboard_ui.md §4). */
+		/** Số ngày Việt Nam có XP ôn thẻ, dùng làm mẫu số kiểm tra mức tích lũy XP ôn. */
 		Long getReviewDays();
 	}
 
@@ -130,7 +132,7 @@ public interface LeaderboardRepository extends Repository<ExperienceLog, String>
 
 		String getFrameKey();
 
-		/** Highest level reached by total XP; null when no level is configured. */
+		/** Cấp cao nhất đạt theo tổng XP, rỗng nếu chưa có cấp phù hợp. */
 		Integer getLevel();
 	}
 }

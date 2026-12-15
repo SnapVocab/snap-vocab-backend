@@ -38,6 +38,7 @@ import vn.ptit.snapvocab.mission.service.MissionFacts;
 import vn.ptit.snapvocab.mission.service.MissionTracker;
 import vn.ptit.snapvocab.progress.service.StreakFreezeService;
 
+/** Cung cấp danh mục bán và điều phối giao dịch mua giữa ví coin và kho đồ. */
 @Service
 @Slf4j
 public class ShopService {
@@ -70,6 +71,7 @@ public class ShopService {
 		this.transaction.setIsolationLevel(TransactionDefinition.ISOLATION_READ_COMMITTED);
 	}
 
+	/** Lấy item đang bán cùng giá, số lượng sở hữu và điều kiện mua của user. */
 	@Transactional(readOnly = true)
 	public List<ShopItemDTO> getCatalog(Long userId, String type) {
 		ShopItemType typeFilter = parseType(type);
@@ -78,6 +80,7 @@ public class ShopService {
 		List<UserItem> ownedItems = userItemRepository.findAllByUserId(userId);
 		Map<Long, UserItem> owned = ownedItems.stream()
 				.collect(Collectors.toMap(ui -> ui.getItem().getId(), Function.identity()));
+		// Tính trước số lượt giữ streak đã dùng để hiển thị đúng số lượng có thể mua thêm.
 		Map<Long, Integer> freezeLeft = streakFreezeService.unitsLeft(user, ownedItems, StreakFreezeService.today());
 		return shopItemRepository.findCatalog(Economy.now(), typeFilter).stream()
 				.map(item -> toDto(item, owned.get(item.getId()), freezeLeft.get(item.getId()), user.getCoin()))
@@ -93,7 +96,13 @@ public class ShopService {
 				quantity, owned != null && Boolean.TRUE.equals(owned.getEquipped()), block == null, block);
 	}
 
+	/**
+	 * Mua một đơn vị item. Trừ coin, ghi giao dịch và cập nhật kho trong cùng transaction.
+	 * Tra {@code event_key} trong sổ giao dịch để nhận ra lượt mua gửi lại. Khi đó trả trạng thái hiện tại
+	 * với {@code replayed = true} và bỏ qua phát sự kiện.
+	 */
 	public PurchaseResultDTO purchase(Long userId, Long itemId, Long expectedPrice, String idempotencyKey) {
+		// Giá app gửi được đối chiếu với giá hiện tại. Key xác định lượt mua để chống trừ coin hai lần.
 		String key = Economy.requireKey(idempotencyKey);
 		if (expectedPrice == null) {
 			throw new ShopException(ShopErrorCode.VALIDATION_ERROR, "expectedPrice is required");
@@ -102,8 +111,8 @@ public class ShopService {
 		try {
 			return transaction.execute(status -> doPurchase(userId, itemId, expectedPrice, eventKey));
 		} catch (DataIntegrityViolationException e) {
-			// Last line of defence (UNIQUE event_key): re-evaluate against committed state, where the
-			// winning request's ledger row turns this one into a replay. Drop the rolled-back entities first.
+			// Nếu đụng UNIQUE event_key, bỏ entity của transaction đã rollback rồi đọc lại dữ liệu đã commit.
+			// Giao dịch của request đi trước sẽ giúp nhận ra đây là lượt mua gửi lại.
 			log.info("Purchase {} hit a constraint, re-evaluating: {}", eventKey, e.getMostSpecificCause().getMessage());
 			entityManager.clear();
 			return transaction.execute(status -> doPurchase(userId, itemId, expectedPrice, eventKey));
@@ -112,6 +121,7 @@ public class ShopService {
 
 	private PurchaseResultDTO doPurchase(Long userId, Long itemId, long expectedPrice, String eventKey) {
 		User user = Economy.lockUser(userRepository, userId);
+		// Nếu eventKey đã có giao dịch, dựng lại kết quả trước khi xét trạng thái bán và giá hiện tại.
 		CoinTransaction prior = ledger.findByEventKey(eventKey).orElse(null);
 		if (prior != null) {
 			return replay(user, prior, itemId);
@@ -123,10 +133,12 @@ public class ShopService {
 		if (!item.isAvailableAt(Economy.now())) {
 			throw new ShopException(ShopErrorCode.ITEM_NOT_AVAILABLE, "Shop item " + itemId + " is not on sale");
 		}
+		// Ví dụ app gửi giá 50 nhưng giá hiện tại là 60. Trả giá 60 để app cho user xác nhận lại trước khi trừ coin.
 		if (item.getPrice() != expectedPrice) {
 			throw new ShopException(ShopErrorCode.PRICE_CHANGED, "Price changed", Map.of("currentPrice", item.getPrice()));
 		}
 		if (item.getType() == ShopItemType.STREAK_FREEZE) {
+			// Tính phần giữ streak đã dùng trước khi thay đổi kho để lượt mua hôm nay không bù cho ngày đã mất trước đó.
 			streakFreezeService.settle(user, StreakFreezeService.today());
 		}
 		UserItem owned = userItemRepository.findByUserIdAndItemId(userId, itemId).orElse(null);
@@ -140,10 +152,12 @@ public class ShopService {
 						Map.of("balance", user.getCoin(), "required", item.getPrice()));
 			};
 		}
+		// Chốt thời điểm sau khi kiểm tra request và gán nhiệm vụ theo trạng thái trước khi mua.
 		Instant actionInstant = Economy.now();
 		LocalDate missionDate = MissionTracker.missionDate(actionInstant);
 		missionTracker.ensureAssigned(userId, missionDate, actionInstant);
 
+		// Trừ coin và ghi giao dịch trước khi tăng số lượng item. Cả hai thay đổi thuộc cùng transaction.
 		CoinTransaction receipt = walletService.apply(user, -item.getPrice(), CoinSourceType.SHOP_PURCHASE,
 				item.getId().toString(), item.getName(), item.getNameEn(), eventKey);
 		if (owned == null) {

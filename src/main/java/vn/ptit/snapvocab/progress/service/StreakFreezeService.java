@@ -21,10 +21,9 @@ import vn.ptit.snapvocab.shop.service.Economy;
 import vn.ptit.snapvocab.user.domain.User;
 
 /**
- * Streak Freeze settlement (streak_freeze.md §3). Each missed study day takes one unit while units last, oldest day
- * first; running out mid-gap breaks the chain, and a broken chain is closed ({@code streak_days = 0}) so a unit bought
- * later never reaches back. Lazy, no cron: writers settle under the users lock before anything that changes the units
- * held; readers evaluate the same rule without writing. Either way the outcome equals a midnight job's (§3.3).
+ * Dùng một lượt giữ streak cho mỗi ngày bỏ học, từ ngày cũ nhất. Nếu hết lượt giữa chừng thì chốt chuỗi đã đứt về 0.
+ * Lượt mua sau đó không giữ lại ngày trong chuỗi đã đứt.
+ * Luồng ghi quyết toán dưới khóa user trước khi đổi số lượt. Luồng đọc tính cùng quy tắc để hiển thị mà không cần cron.
  */
 @Service
 @RequiredArgsConstructor
@@ -34,30 +33,30 @@ public class StreakFreezeService {
 	private final StreakFreezeDayRepository dayRepository;
 
 	/**
-	 * {@code coveredThrough}: last day the chain reaches, studied or frozen (null before the first study day).
-	 * {@code remaining}: units left; {@code lastFrozen}: last frozen day, this settlement included.
+	 * {@code coveredThrough} là ngày cuối chuỗi phủ tới, gồm cả ngày được giữ. Null nếu user chưa từng học.
+	 * {@code remaining} là số lượt còn. {@code lastFrozen} là ngày gần nhất đã dùng lượt, tính cả lần quyết toán này.
 	 */
 	public record Settlement(int consumed, boolean broken, LocalDate coveredThrough, int remaining,
 			LocalDate lastFrozen) {
 
-		/** Streak to show on {@code today}: the stored chain while it reaches yesterday, else 0. */
+		/** Hiển thị streak đã lưu nếu chuỗi phủ đến hôm qua, nếu không trả 0. */
 		public int streak(int stored, LocalDate today) {
 			return stored > 0 && !broken && coveredThrough != null && !coveredThrough.isBefore(today.minusDays(1))
 					? stored : 0;
 		}
 
-		/** What the app shows: 0 for a new learner or a broken chain, else the active chain. */
+		/** Trả 0 khi user mới hoặc chuỗi đã đứt. Trả độ dài chuỗi khi vẫn còn hiệu lực. */
 		public int shownStreak(int stored, LocalDate today) {
 			return streak(stored, today);
 		}
 	}
 
-	/** Study day of the server clock, for writers that are not a learning action (purchase, reward grant). */
+	/** Lấy ngày học hiện tại cho các luồng ghi ngoài hoạt động học, ví dụ mua hoặc nhận thưởng. */
 	public static LocalDate today() {
 		return LocalDate.ofInstant(Economy.now(), ProgressService.ZONE);
 	}
 
-	/** The rule of §3.2 as a pure function of the stored chain, the units held and the study day. */
+	/** Tính các ngày thiếu trước hôm nay. Ví dụ học lần cuối thứ Hai và hôm nay thứ Năm thì thiếu thứ Ba và thứ Tư. */
 	static Settlement settle(int stored, LocalDate lastStudied, LocalDate lastFrozen, int held, LocalDate today) {
 		LocalDate covered = lastFrozen != null && (lastStudied == null || lastFrozen.isAfter(lastStudied))
 				? lastFrozen : lastStudied;
@@ -65,12 +64,13 @@ public class StreakFreezeService {
 		if (stored <= 0 || lastStudied == null || missed <= 0) {
 			return new Settlement(0, false, covered, held, lastFrozen);
 		}
+		// Nếu thiếu hai ngày và chỉ có một lượt, dùng cho ngày cũ hơn. Chuỗi vẫn đứt vì còn một ngày thiếu.
 		int consumed = (int) Math.min(missed, held);
 		LocalDate reached = covered.plusDays(consumed);
 		return new Settlement(consumed, consumed < missed, reached, held - consumed, consumed > 0 ? reached : lastFrozen);
 	}
 
-	/** Settles and writes (§3.4); the caller holds the users lock. Units come from the oldest catalog item first. */
+	/** Tính và ghi số lượt giữ streak đã dùng. Caller giữ khóa user. Trừ từ item vào danh mục sớm nhất trước. */
 	@Transactional(propagation = Propagation.MANDATORY)
 	public Settlement settle(User user, LocalDate today) {
 		List<UserItem> units = userItemRepository.findAllByUserIdAndType(user.getId(), ShopItemType.STREAK_FREEZE);
@@ -96,15 +96,15 @@ public class StreakFreezeService {
 		return s;
 	}
 
-	/** The same rule without writing (§3.2), for screens that show the streak. */
+	/** Tính trước kết quả để hiển thị streak mà chưa cập nhật số lượt. */
 	public Settlement preview(User user, LocalDate today) {
 		return evaluate(user, userItemRepository.findAllByUserIdAndType(user.getId(), ShopItemType.STREAK_FREEZE),
 				today);
 	}
 
 	/**
-	 * Units left per Streak Freeze item id once the pending settlement is applied, for screens that list holdings
-	 * (catalog, inventory). {@code owned}: all of the user's items; empty when none is a Streak Freeze.
+	 * Tính số lượt còn lại theo mã item sau phần quyết toán đang chờ cho màn hình Shop và kho đồ.
+	 * {@code owned} là các item user sở hữu. Trả map rỗng nếu không có lượt giữ streak.
 	 */
 	public Map<Long, Integer> unitsLeft(User user, List<UserItem> owned, LocalDate today) {
 		List<UserItem> units = owned.stream().filter(ui -> ui.getItemType() == ShopItemType.STREAK_FREEZE)

@@ -8,7 +8,7 @@ import java.util.Objects;
 import java.util.stream.Stream;
 import vn.ptit.snapvocab.scan.domain.dto.scan.ScanDetectionsDTO;
 
-/** Labels and headwords a finished scan detected ({@code scan_requests.result_json}): the words it can be credited for. */
+/** Đọc nhãn và từ chính từ result_json của job hoàn thành để xác định từ mà lượt scan được ghi nhận. */
 public final class ScanDetectedWords {
 
 	private static final ObjectMapper MAPPER = new ObjectMapper()

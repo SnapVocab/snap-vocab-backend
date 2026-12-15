@@ -6,11 +6,9 @@ import vn.ptit.snapvocab.scan.domain.enumeration.ScanErrorCode;
 import vn.ptit.snapvocab.scan.domain.enumeration.ScanStatus;
 
 /**
- * One row of "Lịch sử scan". A scan the learner stopped waiting for still finishes and counts against the quota, so
- * this is where they find it again; tapping it opens GET /api/scan/{requestId}.
- *
- * @param words      up to 4 distinct detected words, for the row's preview
- * @param imageUrl   short-lived download URL of the photo, only when DONE
+ * Một dòng lịch sử scan, mở lại được theo requestId kể cả khi user rời màn hình chờ trước lúc xử lý xong.
+ * @param words tối đa bốn từ khác nhau để hiển thị nhanh.
+ * @param imageUrl URL đọc ảnh có thời hạn, có giá trị khi job DONE.
  */
 public record ScanHistoryItemDTO(
 		String requestId,

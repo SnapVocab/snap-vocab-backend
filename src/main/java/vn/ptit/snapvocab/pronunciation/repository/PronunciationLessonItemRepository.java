@@ -16,6 +16,11 @@ public interface PronunciationLessonItemRepository extends JpaRepository<Pronunc
 	@Query("SELECT i.lesson.id, COUNT(i) FROM PronunciationLessonItem i GROUP BY i.lesson.id")
 	List<Object[]> countGroupByLessonId();
 
+	/**
+	 * Dò có ít nhất một từ dùng được từ từ điển tiếng Anh ngoài danh sách đã chọn.
+	 * Giữ từ chưa xóa, dài 4–14 chữ cái, có nguyên âm và IPA chứa âm vị đích.
+	 * Từ phải có bản dịch tiếng Việt hoặc định nghĩa hữu ích. LIMIT 1 để chỉ kiểm tra tồn tại.
+	 */
 	@Query(value = """
 			SELECT 1
 			FROM words w
@@ -53,6 +58,12 @@ public interface PronunciationLessonItemRepository extends JpaRepository<Pronunc
 			@Param("excluded") Collection<String> excluded
 	);
 
+	/**
+	 * Lấy từ mở rộng theo cùng tiêu chí của phép kiểm tra tồn tại rồi phân trang theo thứ tự chữ cái.
+	 * Truy vấn con IPA chọn một cách phát âm có âm vị đang luyện.
+	 * COALESCE ưu tiên bản dịch tiếng Việt, định nghĩa tiếng Việt rồi định nghĩa có nội dung bằng ngôn ngữ khác.
+	 * Các mẫu viết tắt và biến thể hình thái bị loại khi dùng định nghĩa.
+	 */
 	@Query(value = """
 			SELECT LOWER(w.word) AS text, w.id AS wordId,
 			       (SELECT p.ipa FROM pronunciations p

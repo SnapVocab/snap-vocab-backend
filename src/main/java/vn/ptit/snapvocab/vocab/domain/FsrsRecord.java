@@ -52,8 +52,7 @@ public class FsrsRecord extends BaseTimeEntity {
 	@JoinColumn(name = "topic_item_id", nullable = false)
 	private TopicItem topicItem;
 
-	// a tinyint in the ERD -> ORDINAL keeps the compact storage; switch to
-	// EnumType.STRING if you'd rather trade a byte for readability/safety.
+	// Lưu ordinal để dùng cột số nhỏ. Thứ tự enum phải khớp dữ liệu đã lưu.
 	@Enumerated(EnumType.ORDINAL)
 	@Column(nullable = false)
 	private CardState state;
@@ -67,11 +66,11 @@ public class FsrsRecord extends BaseTimeEntity {
 	@Column(nullable = false)
 	private Float difficulty;
 
-	/** Short-term learning step required to restore the java-fsrs Card. */
+	/** Bước học ngắn hạn để khôi phục thẻ trong thư viện FSRS. */
 	@Column
 	private Integer step;
 
-	/** Last review instant; java-fsrs schedules in UTC. */
+	/** Thời điểm ôn gần nhất. Lịch FSRS tính theo UTC. */
 	@Column(name = "last_review")
 	private LocalDateTime lastReview;
 
@@ -84,8 +83,7 @@ public class FsrsRecord extends BaseTimeEntity {
 	private Integer lapses = 0;
 
 	/**
-	 * Every "Quên" (AGAIN), also while the card is still being learned, unlike {@code lapses}. Two or more make
-	 * the word a leech that may get an AI mnemonic.
+	 * Đếm mọi lần chọn Quên, kể cả khi thẻ vẫn đang học. Từ hai lần app có thể gợi ý mẹo nhớ.
 	 */
 	@Builder.Default
 	@Column(name = "forget_count", nullable = false, columnDefinition = "int not null default 0")

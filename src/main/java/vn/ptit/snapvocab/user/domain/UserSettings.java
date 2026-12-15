@@ -17,12 +17,8 @@ import lombok.Setter;
 import vn.ptit.snapvocab.common.domain.BaseTimeEntity;
 
 /**
- * Per-user preferences shown on the Settings screen (MH-PROFILE-03). Kept apart
- * from {@code users} because the list keeps growing and none of it is needed
- * when loading a profile.
- *
- * <p>A row is created on first read, so every user has one without a migration
- * backfilling the whole table.
+ * Thiết lập riêng của mỗi user, tách khỏi hồ sơ để lấy khi cần.
+ * Tạo dòng mặc định ở lần đọc đầu tiên.
  */
 @Getter
 @Setter
@@ -33,7 +29,7 @@ import vn.ptit.snapvocab.common.domain.BaseTimeEntity;
 @Table(name = "user_settings")
 public class UserSettings extends BaseTimeEntity {
 
-	/** Same value as {@link #user}'s id: one row per user. */
+	/** Dùng chung ID với user để mỗi tài khoản có một dòng thiết lập. */
 	@Id
 	@Column(name = "user_id")
 	private Long userId;
@@ -43,7 +39,7 @@ public class UserSettings extends BaseTimeEntity {
 	@JoinColumn(name = "user_id")
 	private User user;
 
-	/** Local time for the daily review reminder; null means no reminder. */
+	/** Giờ địa phương để nhắc ôn mỗi ngày. Null là đã tắt. */
 	@Column(name = "srs_reminder_at")
 	private LocalTime srsReminderAt;
 

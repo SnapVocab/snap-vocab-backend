@@ -18,7 +18,7 @@ import vn.ptit.snapvocab.notification.domain.dto.DeviceUnregisterResultDTO;
 import vn.ptit.snapvocab.notification.domain.enumeration.DevicePlatform;
 import vn.ptit.snapvocab.notification.service.DeviceTokenService;
 
-/** Expo push tokens (notification.md §4.3 A5/A6, §3.9). */
+/** Đăng ký và hủy push token Expo của thiết bị hiện tại. */
 @RestController
 @RequestMapping("/api/me/devices")
 @RequiredArgsConstructor
@@ -28,14 +28,14 @@ public class DeviceController {
 	private final DeviceTokenService deviceTokenService;
 
 	@PostMapping
-	@Operation(summary = "Register or refresh this device's push token; moves it if another account owned it")
+	@Operation(summary = "Đăng ký hoặc làm mới push token. Chuyển token sang tài khoản hiện tại khi thiết bị đổi tài khoản")
 	public ResponseEntity<DeviceDTO> register(@Valid @RequestBody DeviceRegisterRequest request) {
 		return ResponseEntity.ok(deviceTokenService.register(currentUserId(), request.token(),
 				DevicePlatform.valueOf(request.platform())));
 	}
 
 	@PostMapping("/unregister")
-	@Operation(summary = "Drop this device's token before logout; always 200")
+	@Operation(summary = "Gỡ push token của thiết bị trước khi đăng xuất. Trả 200 kể cả khi token đã được gỡ")
 	public ResponseEntity<DeviceUnregisterResultDTO> unregister(@RequestBody DeviceUnregisterRequest request) {
 		return ResponseEntity.ok(deviceTokenService.unregister(currentUserId(), request.token()));
 	}

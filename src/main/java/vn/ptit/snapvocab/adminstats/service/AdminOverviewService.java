@@ -37,10 +37,10 @@ import vn.ptit.snapvocab.scan.config.ScanProperties;
 import vn.ptit.snapvocab.scan.domain.enumeration.ScanErrorCode;
 
 /**
- * Dashboard numbers, computed per call from the business tables (admin_overview_backend.md §3, KT-S1). Raw counts
- * plus the approved reading thresholds (OQ-DASH-01); the client judges the "Cần xử lý" rules with them.
+ * Mỗi request tính số liệu Dashboard từ các bảng nghiệp vụ.
+ * Trả số liệu cùng ngưỡng để client xác định mục nào hiện Cần xử lý.
  *
- * <p>ponytail: no cache, ~13 queries per call; add {@code @Cacheable} 60 s if p95 passes §5's 1 s target.
+ * <p>ponytail: no cache, ~13 queries per call; add {@code @Cacheable} 60 s if p95 passes 's 1 s target.
  */
 @Service
 @RequiredArgsConstructor
@@ -53,6 +53,7 @@ public class AdminOverviewService {
 	private final ScanProperties scanProperties;
 	private final Clock clock;
 
+	/** Lấy ảnh chụp hoạt động người học, scan và kinh tế tại thời điểm admin mở Dashboard. */
 	public AdminOverviewDTO overview() {
 		Instant now = clock.instant();
 		StatsWindow w = StatsWindow.at(now, ProgressService.ZONE);

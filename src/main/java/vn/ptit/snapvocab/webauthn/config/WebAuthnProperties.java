@@ -11,35 +11,35 @@ import org.springframework.boot.context.properties.ConfigurationProperties;
 @ConfigurationProperties(prefix = "webauthn")
 public class WebAuthnProperties {
 
-	/** Relying Party ID (effective domain, e.g. "localhost" or "snapvocab.vn"). */
+	/** RP ID là tên miền dùng để giới hạn nơi passkey có thể được sử dụng. */
 	private String rpId = "localhost";
 
-	/** Human-readable Relying Party display name shown in OS biometric prompts. */
+	/** Tên dịch vụ hiển thị khi thiết bị yêu cầu người dùng xác minh. */
 	private String rpName = "SnapVocab";
 
-	/** Origins allowed to submit WebAuthn ceremonies (scheme + host + optional port). */
+	/** Danh sách origin được chấp nhận, gồm giao thức, host và cổng nếu có. */
 	private List<String> allowedOrigins = new ArrayList<>(List.of(
 			"http://localhost:3000",
 			"http://localhost:5173",
 			"http://localhost:8080"
 	));
 
-	/** How long a single-use challenge stays valid in Redis. */
+	/** Số giây challenge dùng một lần được giữ trong Redis. */
 	private long challengeTtlSeconds = 300L;
 
-	/** Browser ceremony timeout in milliseconds. */
+	/** Thời gian chờ thao tác của trình duyệt, tính bằng mili giây. */
 	private long timeoutMs = 60000L;
 
-	/** Require biometric/PIN verification (UV flag) rather than presence-only tap. */
+	/** Yêu cầu thiết bị xác minh người dùng qua cờ UV, ví dụ bằng sinh trắc học hoặc PIN. */
 	private boolean requireUserVerification = true;
 
-	/** Android applicationId for /.well-known/assetlinks.json (Digital Asset Links). */
+	/** ID ứng dụng Android dùng khi trả assetlinks.json để liên kết app với domain. */
 	private String androidPackage = "com.snapvocab";
 
-	/** Colon-separated SHA-256 signing cert fingerprints for /.well-known/assetlinks.json. */
+	/** Danh sách fingerprint SHA-256 của chứng chỉ ký ứng dụng Android. */
 	private List<String> androidSha256Fingerprints = new ArrayList<>();
 
-	/** iOS App ID (<TEAM_ID>.<BUNDLE_ID>) for /.well-known/apple-app-site-association. */
+	/** ID ứng dụng iOS gồm team ID và bundle ID, dùng khi trả dữ liệu liên kết domain. */
 	private String iosAppId = "";
 }
 

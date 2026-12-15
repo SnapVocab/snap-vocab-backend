@@ -19,7 +19,7 @@ import vn.ptit.snapvocab.user.domain.User;
 import vn.ptit.snapvocab.vocab.domain.Collection;
 import vn.ptit.snapvocab.vocab.domain.TopicItem;
 
-/** Ensures a TopicItem consumes a collection's daily quota at most once per day. */
+/** Ghi một dòng cho mỗi thẻ đã tính vào hạn mức của bộ từ trong ngày. */
 @Getter
 @Setter
 @NoArgsConstructor

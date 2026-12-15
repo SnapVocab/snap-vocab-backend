@@ -60,6 +60,7 @@ import vn.ptit.snapvocab.xp.domain.ExperienceLog;
 import vn.ptit.snapvocab.xp.domain.XpSourceType;
 import vn.ptit.snapvocab.xp.service.XpService;
 
+/** Cung cấp bài luyện phát âm, gợi ý theo điểm yếu và ghi kết quả chấm audio qua Azure Speech. */
 @Service
 @RequiredArgsConstructor
 public class PronunciationService {
@@ -83,6 +84,7 @@ public class PronunciationService {
 	private final MissionTracker missionTracker;
 	private final ObjectMapper objectMapper;
 
+	/** Lấy lộ trình bài phát âm kèm tổng số bài tập và tiến độ của user. */
 	@Transactional(readOnly = true)
 	public CurriculumResponse getCurriculum(Long userId) {
 		List<PronunciationUnit> units = unitRepository.findAllByOrderBySortOrderAscIdAsc();
@@ -153,6 +155,7 @@ public class PronunciationService {
 		return new CurriculumResponse(unitDtos.size(), lessons.size(), completedLessons, totalPassedAttempts, unitDtos);
 	}
 
+	/** Lấy một trang bài tập của bài học và kết quả tương ứng của user. */
 	@Transactional(readOnly = true)
 	public LessonItemsPageResponse getLessonItems(Long userId, Long lessonId, int page, int size) {
 		if (page < 0) {
@@ -236,6 +239,7 @@ public class PronunciationService {
 		);
 	}
 
+	/** Lấy danh sách nhóm bài tập có thể luyện trong bài học phát âm. */
 	@Transactional(readOnly = true)
 	public LessonSetsResponse getLessonSets(Long userId, Long lessonId) {
 		PronunciationLesson lesson = lessonRepository.findById(lessonId)
@@ -313,6 +317,7 @@ public class PronunciationService {
 		);
 	}
 
+	/** Chọn bài luyện hôm nay từ lỗi phát âm, từ hay quên và các nguồn bổ sung. */
 	@Transactional(readOnly = true)
 	public DailyFocusResponse getDailyFocus(Long userId) {
 		LocalDate today = LocalDate.now(ProgressService.ZONE);
@@ -343,7 +348,7 @@ public class PronunciationService {
 
 		Map<String, DailyWordCandidate> picked = new LinkedHashMap<>();
 
-		// 1. Words the user pronounced below 75%
+		// 1. Ưu tiên từ user phát âm dưới 75%.
 		List<Object[]> weakRefs = attemptRepository.findWeakReferenceTexts(userId);
 		List<String> weakSingleWords = new ArrayList<>();
 		for (Object[] row : weakRefs) {
@@ -370,7 +375,7 @@ public class PronunciationService {
 					"Cải thiện từ phát âm dưới 75%"));
 		}
 
-		// 2. FSRS leech / forgotten words
+		// 2. Bổ sung các từ hay quên từ dữ liệu FSRS.
 		if (picked.size() < DAILY_TARGET_COUNT) {
 			for (Object[] row : attemptRepository.findLeechWordsForUser(userId)) {
 				if (picked.size() >= DAILY_TARGET_COUNT) {
@@ -386,7 +391,7 @@ public class PronunciationService {
 			}
 		}
 
-		// 3. Recent My Words
+		// 3. Bổ sung từ mới lưu trong Từ của tôi.
 		if (picked.size() < DAILY_TARGET_COUNT) {
 			for (Object[] row : attemptRepository.findRecentMyWordsForUser(userId)) {
 				if (picked.size() >= DAILY_TARGET_COUNT) {
@@ -402,7 +407,7 @@ public class PronunciationService {
 			}
 		}
 
-		// 4. Dictionary words targeting user's weakest phoneme
+		// 4. Tìm trong từ điển các từ có âm vị user đang phát âm yếu nhất.
 		if (picked.size() < DAILY_TARGET_COUNT && !weakPhonemes.isEmpty()) {
 			String weakest = weakPhonemes.get(0).phoneme();
 			List<String> excluded = picked.isEmpty() ? List.of("") : new ArrayList<>(picked.keySet());
@@ -420,7 +425,7 @@ public class PronunciationService {
 			}
 		}
 
-		// 5. Curated starter fallback
+		// 5. Dùng nhóm từ mẫu nếu các nguồn trên chưa đủ.
 		if (picked.size() < DAILY_TARGET_COUNT) {
 			for (PronunciationLesson lesson : allLessons) {
 				if (picked.size() >= DAILY_TARGET_COUNT) {
@@ -464,6 +469,7 @@ public class PronunciationService {
 		return new DailyFocusResponse(today.toString(), doneCount, words.size(), weakPhonemes, words);
 	}
 
+	/** Kiểm tra audio và văn bản mẫu, gọi Azure chấm điểm, lưu kết quả rồi ghi nhận tiến độ phù hợp. */
 	@Transactional
 	public PronunciationAssessResponse assess(
 			Long userId,
@@ -489,6 +495,7 @@ public class PronunciationService {
 			}
 		}
 
+		// Azure chấm audio theo văn bản mẫu rồi trả điểm và lỗi theo âm vị.
 		AzureAssessmentResult result = azureSpeechClient.assess(audioFile, trimmedRef);
 
 		boolean isSentence = trimmedRef.contains(" ");
@@ -521,6 +528,7 @@ public class PronunciationService {
 
 		updatePhonemeStats(user, result.phonemes(), now);
 
+		// Luôn lưu kết quả chấm. Chỉ khi nhận diện được lời nói mới cộng XP và ghi hoạt động học.
 		boolean recognized = !"NoMatch".equalsIgnoreCase(result.recognitionStatus())
 				&& !"InitialSilenceTimeout".equalsIgnoreCase(result.recognitionStatus())
 				&& (displayScore > 0 || !result.phonemes().isEmpty());

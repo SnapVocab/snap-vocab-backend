@@ -8,8 +8,10 @@ import org.springframework.web.cors.CorsConfiguration;
 import org.springframework.web.cors.CorsConfigurationSource;
 import org.springframework.web.cors.UrlBasedCorsConfigurationSource;
 
+/** Khai báo origin, phương thức và header mà trình duyệt được phép dùng khi gọi API. */
 @Configuration
 public class CorsConfig {
+	/** Gắn chính sách CORS cho các đường dẫn backend để trình duyệt có thể gọi từ origin phù hợp. */
 	@Bean
 	public CorsConfigurationSource corsConfigurationSource() {
 		CorsConfiguration configuration = new CorsConfiguration();

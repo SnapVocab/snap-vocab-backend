@@ -31,9 +31,7 @@ import vn.ptit.snapvocab.scan.service.ScanImageDownscaler;
 import vn.ptit.snapvocab.scan.exception.ScanException;
 
 /**
- * Calls the AI service and turns every failure into a {@link ScanException}
- * with
- * a code the app can act on, instead of a bare 500.
+ * Gọi AI service và ánh xạ lỗi sang {@link ScanException} để app xử lý theo errorCode.
  */
 @Slf4j
 @Service
@@ -46,6 +44,7 @@ public class AiDetectionServiceImpl implements AiDetectionService {
 	private final RestClient aiServiceRestClient;
 	private final AiServiceProperties properties;
 
+	/** Thu nhỏ ảnh multipart nếu cần trước khi gọi AI nhận diện đồng bộ. */
 	@Override
 	public AiDetectResponseDTO detect(ScanImage original, String requestId) {
 		ScanImage image = ScanImageDownscaler.fit(original, properties.getMaxInputPx());
@@ -56,6 +55,7 @@ public class AiDetectionServiceImpl implements AiDetectionService {
 		return response;
 	}
 
+	/** Gọi AI đọc ảnh từ URL storage và trả kết quả trong cùng lượt gọi. */
 	@Override
 	public AiDetectResponseDTO detectByUrl(String imageUrl, String requestId) {
 		AiDetectResponseDTO response = sendWithRetries(() -> sendUrl(imageUrl, requestId), requestId);
@@ -64,11 +64,14 @@ public class AiDetectionServiceImpl implements AiDetectionService {
 		return response;
 	}
 
+	/** Chọn nhánh webhook khi backend có cấu hình URL nhận callback. */
 	@Override
 	public boolean isAsyncEnabled() {
+		// Có URL callback thì worker gửi job sang AI rồi chờ webhook. Nếu để trống, worker chờ kết quả trực tiếp.
 		return StringUtils.hasText(properties.getCallbackUrl());
 	}
 
+	/** Gửi requestId, URL ảnh và URL callback để AI tiếp nhận job. */
 	@Override
 	public void submitByUrl(String imageUrl, String requestId) {
 		AiDetectAsyncResponseDTO response = sendWithRetries(() -> sendAsync(imageUrl, requestId), requestId);
@@ -76,8 +79,7 @@ public class AiDetectionServiceImpl implements AiDetectionService {
 	}
 
 	/**
-	 * A scaled-to-zero endpoint can fail a request while its worker is still booting,
-	 * so "not there yet" is retried; anything the AI service itself decided is final.
+	 * Worker AI có thể đang khởi động. Chỉ thử lại AI_UNAVAILABLE hoặc AI_TIMEOUT nếu cấu hình còn lượt retry.
 	 */
 	private <T> T sendWithRetries(Supplier<T> call, String requestId) {
 		for (int attempt = 0;; attempt++) {
@@ -102,9 +104,7 @@ public class AiDetectionServiceImpl implements AiDetectionService {
 
 	private AiDetectResponseDTO send(ScanImage image, String requestId) {
 		MultipartBodyBuilder body = new MultipartBodyBuilder();
-		// Set the part type explicitly: inferring it from the filename yields
-		// application/octet-stream for names without an extension, which the AI
-		// rejects.
+		// Đặt Content-Type cho phần file. Nếu tên file không có đuôi, kiểu suy ra có thể là application/octet-stream và bị AI từ chối.
 		body.part("file", new ByteArrayResource(image.bytes()))
 				.filename(image.filename())
 				.contentType(MediaType.parseMediaType(image.contentType()));
@@ -185,16 +185,14 @@ public class AiDetectionServiceImpl implements AiDetectionService {
 		} else if ("MODEL_NOT_READY".equals(aiCode) || status.value() == 503 || isGatewayError(status, detail)) {
 			code = ScanErrorCode.AI_UNAVAILABLE;
 		} else {
-			// MODEL_ERROR, or our own fault: INVALID_REQUEST (malformed call) and
-			// UNAUTHORIZED (token mismatch) are misconfiguration, not the user's image.
+			// Lỗi model, request sai định dạng hoặc token không khớp đều thuộc nhóm AI_ERROR.
 			code = ScanErrorCode.AI_ERROR;
 		}
 		return new ScanException(code, message);
 	}
 
 	/**
-	 * Not the AI service's JSON shape, so something in front of it answered (e.g. RunPod's
-	 * "no workers available"). A rejected key stays AI_ERROR: retrying cannot fix it.
+	 * Phản hồi không có dạng JSON của AI có thể do lớp gateway trả, ví dụ chưa có worker. Lỗi khóa bị từ chối vẫn là AI_ERROR.
 	 */
 	private boolean isGatewayError(HttpStatusCode status, AiErrorResponseDTO.Detail detail) {
 		return detail == null && status.value() != 401 && status.value() != 403;
@@ -205,13 +203,12 @@ public class AiDetectionServiceImpl implements AiDetectionService {
 			AiErrorResponseDTO body = ERROR_READER.readValue(res.getBody(), AiErrorResponseDTO.class);
 			return body != null ? body.error() : null;
 		} catch (IOException | RuntimeException e) {
-			return null; // not our JSON shape (e.g. a proxy's HTML page); fall back to the status
+			return null; // Phản hồi không đúng định dạng đã thỏa thuận, ví dụ trang HTML từ proxy. Phân loại lỗi qua HTTP status.
 		}
 	}
 
 	/**
-	 * Connect timeouts mean the service is down; only read timeouts mean it is too
-	 * slow.
+	 * Timeout lúc kết nối được xếp vào nhóm không truy cập được AI. Timeout lúc đọc phản hồi được xếp vào nhóm AI xử lý quá lâu.
 	 */
 	private boolean isReadTimeout(ResourceAccessException e) {
 		if (!(e.getCause() instanceof SocketTimeoutException timeout)) {

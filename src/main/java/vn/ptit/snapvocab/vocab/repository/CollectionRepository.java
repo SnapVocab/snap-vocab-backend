@@ -23,39 +23,49 @@ public interface CollectionRepository extends JpaRepository<Collection, Long> {
 
 	boolean existsByNameAndOwnerId(String name, Long ownerId);
 
-	// WI-NF-01: every write of study data for the collection takes a shared lock on the collection row (daily cards,
-	// daily progress, study settings: foreign keys) or on one of its item rows (FSRS cards, daily cards: foreign keys;
-	// quiz creation: explicit). The delete holds both kinds exclusively, so the learner reads below need no locks.
-	// NOWAIT: a review takes the two in either order, so waiting for one while holding the other could deadlock.
+	// Luồng ôn và quiz giữ khóa đọc trên bộ từ hoặc thẻ khi ghi dữ liệu, qua khóa ngoại hoặc lệnh khóa trực tiếp.
+	// Luồng xóa khóa ghi cả bộ từ, topic và thẻ trước khi dò lịch sử. NOWAIT giúp dừng ngay khi một khóa đang bận.
 
+	/** Lấy khóa ghi trên bộ từ trước khi kiểm tra dữ liệu và xóa. NOWAIT trả lỗi ngay nếu đang có giao dịch giữ khóa. */
 	@Query(value = "SELECT id FROM collections WHERE id = :collectionId FOR UPDATE NOWAIT", nativeQuery = true)
 	List<Long> lockForDelete(@Param("collectionId") Long collectionId);
 
+	/**
+	 * Nối topic để khóa toàn bộ thẻ trong bộ từ. Hạn chế lượt ôn hoặc quiz ghi dữ liệu mới vào thẻ trong lúc kiểm tra xóa.
+	 * Dùng NOWAIT để tránh hai luồng giữ một khóa rồi cùng chờ khóa còn lại.
+	 */
 	@Query(value = """
 			SELECT ti.id FROM topic_items ti JOIN topics t ON t.id = ti.topic_id
 			WHERE t.collection_id = :collectionId FOR UPDATE NOWAIT""", nativeQuery = true)
 	List<Long> lockItemsForDelete(@Param("collectionId") Long collectionId);
 
-	/** Topics too, including empty ones: an item added to an unlocked empty topic would escape the item lock. */
+	/** Khóa tất cả topic trong bộ, kể cả topic trống. Nhờ đó lượt thêm thẻ mới không chen vào topic chưa có row thẻ để khóa. */
 	@Query(value = "SELECT id FROM topics WHERE collection_id = :collectionId FOR UPDATE NOWAIT", nativeQuery = true)
 	List<Long> lockTopicsForDelete(@Param("collectionId") Long collectionId);
 
+	/** Đi từ lịch FSRS qua thẻ và topic để tìm user đã có lịch ôn trong bộ từ. Service gộp ID với các nguồn khác. */
 	@Query(value = """
 			SELECT f.user_id FROM fsrs_records f
 			JOIN topic_items ti ON ti.id = f.topic_item_id JOIN topics t ON t.id = ti.topic_id
 			WHERE t.collection_id = :collectionId""", nativeQuery = true)
 	List<Long> findFsrsLearners(@Param("collectionId") Long collectionId);
 
+	/** Lấy user đã có thẻ được ghi nhận trong hạn mức học ngày của bộ từ. */
 	@Query(value = "SELECT user_id FROM study_daily_cards WHERE collection_id = :collectionId", nativeQuery = true)
 	List<Long> findDailyCardLearners(@Param("collectionId") Long collectionId);
 
+	/** Lấy user có bản ghi tiến độ ngày của bộ từ, kể cả khi nguồn FSRS không còn cho thấy họ. */
 	@Query(value = "SELECT user_id FROM study_daily_progress WHERE collection_id = :collectionId", nativeQuery = true)
 	List<Long> findDailyProgressLearners(@Param("collectionId") Long collectionId);
 
+	/** Lấy user đã lưu thiết lập học riêng cho bộ từ để bước xóa nhận diện dữ liệu cần bảo vệ. */
 	@Query(value = "SELECT user_id FROM collection_study_settings WHERE collection_id = :collectionId", nativeQuery = true)
 	List<Long> findStudySettingsLearners(@Param("collectionId") Long collectionId);
 
-	/** Quizzes on the collection's topics, or holding a question built from one of its items. */
+	/**
+	 * Nhánh đầu tìm quiz gắn trực tiếp với topic trong bộ. Nhánh sau tìm quiz có câu hỏi lấy từ thẻ của bộ đó.
+	 * UNION gộp hai nhóm và bỏ ID trùng.
+	 */
 	@Query(value = """
 			SELECT q.user_id FROM quizzes q JOIN topics t ON t.id = q.topic_id WHERE t.collection_id = :collectionId
 			UNION
@@ -64,7 +74,10 @@ public interface CollectionRepository extends JpaRepository<Collection, Long> {
 			WHERE t.collection_id = :collectionId""", nativeQuery = true)
 	List<Long> findQuizLearners(@Param("collectionId") Long collectionId);
 
-	/** Quiz questions built from the collection's items, including any whose quiz row is gone (no learner known). */
+	/**
+	 * Đếm mọi câu hỏi tạo từ thẻ của bộ từ bằng cách nối thẻ và topic.
+	 * Không yêu cầu quiz cha còn tồn tại, nên câu hỏi mồ côi vẫn được phát hiện khi kiểm tra xóa.
+	 */
 	@Query(value = """
 			SELECT COUNT(*) FROM quiz_questions qq
 			JOIN topic_items ti ON ti.id = qq.topic_item_id JOIN topics t ON t.id = ti.topic_id

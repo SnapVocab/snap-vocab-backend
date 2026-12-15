@@ -17,7 +17,7 @@ public interface LearningEventRepository extends JpaRepository<LearningEvent, Lo
 
 	long countByUserIdAndEventType(Long userId, LearningEventType eventType);
 
-	/** The learner's events of one type since {@code from}, oldest first (best study time analysis). */
+	/** Lấy các sự kiện theo loại của user từ mốc from, cũ nhất trước, để phân tích thời gian học. */
 	List<LearningEvent> findByUser_IdAndEventTypeAndCreatedAtGreaterThanEqualOrderByCreatedAtAsc(Long userId,
 			LearningEventType eventType, Instant from);
 

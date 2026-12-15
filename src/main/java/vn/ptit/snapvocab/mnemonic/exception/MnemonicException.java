@@ -1,6 +1,6 @@
 package vn.ptit.snapvocab.mnemonic.exception;
 
-/** The app receives {@code code} as the error and {@code details} (if any) as the response data. */
+/** App nhận code ở trường lỗi và details ở dữ liệu phản hồi nếu có. */
 public class MnemonicException extends RuntimeException {
 
 	private final MnemonicErrorCode code;

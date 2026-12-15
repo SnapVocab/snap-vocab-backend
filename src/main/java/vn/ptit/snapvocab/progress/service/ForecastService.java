@@ -25,17 +25,17 @@ import vn.ptit.snapvocab.vocab.domain.FsrsRecord;
 import vn.ptit.snapvocab.vocab.domain.enumeration.CardState;
 
 /**
- * Adaptive-learning stats from data the app already keeps: FSRS state per card (forecast) and the review log in
- * {@code learning_events} (best study time). Nothing is stored.
+ * Dự báo từ trạng thái FSRS của từng thẻ và nhật ký học trong learning_events.
+ * Luồng này tính số liệu để hiển thị, không lưu dự báo.
  */
 @Service
 @RequiredArgsConstructor
 public class ForecastService {
 
 	static final int FORECAST_DAYS = 7;
-	/** Slots of 4 hours: 0-4, 4-8, ..., 20-24 local time. */
+	/** Chia ngày thành các khung bốn giờ theo giờ địa phương. */
 	static final int SLOT_HOURS = 4;
-	/** A follow-up review sooner than this is a learning step, not a test of memory. */
+	/** Hai lượt quá gần nhau được xem là bước học liên tiếp, chưa đủ để đo khả năng nhớ. */
 	static final Duration MIN_GAP = Duration.ofHours(12);
 	static final int MIN_PAIRS = 30;
 	static final int MIN_SLOT_REVIEWS = 5;
@@ -48,6 +48,7 @@ public class ForecastService {
 	private final LearningEventRepository learningEventRepository;
 	private final Scheduler scheduler = Scheduler.builder().build();
 
+	/** Dự báo lượng thẻ sắp đến hạn và phân tích mức ghi nhớ theo thời điểm ôn. */
 	@Transactional(readOnly = true)
 	public ForecastDTO forecast(Long userId) {
 		Instant now = Instant.now();
@@ -78,7 +79,7 @@ public class ForecastService {
 		return bestTime(events);
 	}
 
-	/** Pairs each review with the same card's next review at least {@link #MIN_GAP} later. */
+	/** Ghép mỗi lượt ôn với lần ôn kế tiếp của cùng thẻ cách ít nhất {@link #MIN_GAP}. */
 	static ForecastDTO.BestTime bestTime(List<LearningEvent> events) {
 		int slotCount = 24 / SLOT_HOURS;
 		int[] reviews = new int[slotCount];

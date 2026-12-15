@@ -19,7 +19,7 @@ import lombok.NoArgsConstructor;
 import lombok.Setter;
 import vn.ptit.snapvocab.user.domain.User;
 
-/** Inbox row; its id is the id the API exposes and pages by (notification.md §4.3 A1). */
+/** Dòng hộp thư của người nhận. App dùng ID này để đọc tiếp trang hoặc đánh dấu. */
 @Getter
 @Setter
 @NoArgsConstructor

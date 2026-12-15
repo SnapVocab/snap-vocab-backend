@@ -10,7 +10,7 @@ import vn.ptit.snapvocab.progress.domain.StreakFreezeDay;
 @Repository
 public interface StreakFreezeDayRepository extends JpaRepository<StreakFreezeDay, Long> {
 
-	/** Last covered day; null before the first one. */
+	/** Ngày mới nhất được giữ bằng một lượt. Trả null nếu chưa có. */
 	@Query("SELECT MAX(d.frozenDate) FROM StreakFreezeDay d WHERE d.user.id = :userId")
 	LocalDate findLastFrozenDate(@Param("userId") Long userId);
 }

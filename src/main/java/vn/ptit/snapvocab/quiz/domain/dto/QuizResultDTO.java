@@ -21,7 +21,7 @@ public record QuizResultDTO(
 		Xp xp,
 		List<Item> items) {
 
-	/** XP actually written for this quiz ({@code null} until COMPLETED with ≥1 correct); bonus &gt; 0 when a booster applied. */
+	/** XP thực tế đã ghi cho quiz. Trả null trước khi hoàn thành có câu đúng. bonus dương khi đã áp dụng booster. */
 	public record Xp(int baseAmount, int bonusAmount, int amount) {
 	}
 

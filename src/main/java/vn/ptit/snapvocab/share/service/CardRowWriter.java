@@ -14,18 +14,17 @@ import org.springframework.jdbc.support.GeneratedKeyHolder;
 import org.springframework.stereotype.Component;
 
 /**
- * Writes copied cards with JDBC batches: one round trip per kind of row instead of one per row. Through JPA every
- * card, group and value was its own INSERT (identity ids rule out Hibernate batching), and against a remote database
- * a 38-card collection took about 30 seconds. Joins the caller's transaction.
+ * Ghi thẻ sao chép qua JDBC batch theo loại dòng để giảm lượt đi DB.
+ * Dùng transaction của lớp gọi và giữ thứ tự ID phát sinh để liên kết thẻ, nhóm và giá trị.
  */
 @Component
 public class CardRowWriter {
 
-	/** One field group of a copied card. */
+	/** Dữ liệu một nhóm của thẻ được sao chép. */
 	public record GroupRow(long itemId, long definitionId, short position) {
 	}
 
-	/** One field value of a copied card. */
+	/** Dữ liệu một giá trị trường của thẻ được sao chép. */
 	public record ValueRow(long groupId, long attributeId, String value) {
 	}
 
@@ -35,7 +34,7 @@ public class CardRowWriter {
 		this.jdbc = jdbc;
 	}
 
-	/** New card ids, in the order of {@code topicIds}. */
+	/** Trả ID thẻ mới theo thứ tự topicIds. */
 	public List<Long> insertItems(List<Long> topicIds, Instant now) {
 		Timestamp at = Timestamp.from(now);
 		return insertReturningIds("INSERT INTO topic_items (topic_id, created_at) VALUES (?, ?)", topicIds.size(),
@@ -45,7 +44,7 @@ public class CardRowWriter {
 				});
 	}
 
-	/** New group ids, in the order of {@code rows}. */
+	/** Trả ID nhóm mới theo thứ tự rows. */
 	public List<Long> insertGroups(List<GroupRow> rows) {
 		return insertReturningIds(
 				"INSERT INTO topic_item_attribute_groups (topic_item_id, group_definition_id, position) VALUES (?, ?, ?)",

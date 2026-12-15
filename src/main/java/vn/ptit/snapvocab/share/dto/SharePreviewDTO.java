@@ -1,8 +1,8 @@
 package vn.ptit.snapvocab.share.dto;
 
 /**
- * What a code shares, before importing. {@code ownerName} is the owner's first name only, never the email.
- * {@code importedCollectionId} is the learner's existing copy, if they still have one.
+ * Nội dung xem trước mã. Chỉ trả tên của chủ bộ từ.
+ * importedCollectionId trả ID bản sao còn tồn tại của người đang xem nếu có.
  */
 public record SharePreviewDTO(String code, String collectionName, String ownerName, int topicCount, long cardCount,
 		boolean includeImages, boolean ownCollection, Long importedCollectionId) {

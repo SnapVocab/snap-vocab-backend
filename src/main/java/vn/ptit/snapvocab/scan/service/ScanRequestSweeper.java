@@ -23,12 +23,10 @@ import vn.ptit.snapvocab.scan.domain.enumeration.ScanStatus;
 import vn.ptit.snapvocab.scan.repository.ScanRequestRepository;
 
 /**
- * Fails scans that can no longer finish, so the app stops polling and the
- * user gets the scan back (FAILED rows do not count toward quota).
+ * Chuyển các job quá hạn hoặc bị mất sang FAILED để app dừng poll và lượt scan được trả lại.
  *
- * <p>Thresholds are derived from the real limits rather than guessed: a running
- * job cannot outlive the AI read timeout, and a queued job waits at most for
- * every job ahead of it to time out.
+ * <p>Thời gian cho phép dựa vào timeout gọi AI. Với job PENDING, tính thêm số lượt worker
+ * có thể cần để xử lý hàng đợi khi các job đang chạy đều chạm timeout.
  */
 @Slf4j
 @Component
@@ -50,7 +48,10 @@ public class ScanRequestSweeper {
 		this.clock = clock;
 	}
 
-	/** The queue is in memory, so after a restart every unfinished job is gone. Single-instance assumption. */
+	/**
+	 * Xử lý job mất khi một instance backend khởi động lại. PENDING luôn mất khỏi hàng đợi.
+	 * Giữ PROCESSING nếu có callback vì AI service có thể vẫn đang xử lý và gửi kết quả về.
+	 */
 	@EventListener(ApplicationReadyEvent.class)
 	public void failJobsLostOnRestart() {
 		Collection<ScanStatus> lostStatuses = StringUtils.hasText(aiServiceProperties.getCallbackUrl())
@@ -77,13 +78,13 @@ public class ScanRequestSweeper {
 		}
 	}
 
-	/** Longest a job can legitimately stay PROCESSING. */
+	/** Giới hạn thời gian PROCESSING bằng timeout gọi AI, tính cả retry, cộng khoảng đệm. */
 	Duration maxRunTime() {
 		return Duration.ofMillis(aiServiceProperties.maxDetectTimeMs())
 				.plusSeconds(scanProperties.getStaleMarginSeconds());
 	}
 
-	/** Longest a job can legitimately stay PENDING: every job ahead of it runs to the timeout. */
+	/** Giới hạn thời gian PENDING dựa trên số lượt worker cần để xử lý các job đứng trước. */
 	Duration maxQueueWait() {
 		int rounds = (int) Math.ceil((double) scanProperties.getQueueCapacity() / Math.max(1, scanProperties.getWorkers()));
 		return Duration.ofMillis(aiServiceProperties.maxDetectTimeMs()).multipliedBy(rounds)

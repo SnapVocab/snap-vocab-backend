@@ -19,7 +19,7 @@ public interface UserBadgeRepository extends JpaRepository<UserBadge, Long> {
 
 	long countByBadgeId(Long badgeId);
 
-	/** One aggregate for the entire Admin list; never loads learner records or counts each badge separately. */
+	/** Gom số người đạt theo huy hiệu trong một truy vấn cho trang quản trị. */
 	@Query("SELECT ub.badge.id AS badgeId, COUNT(ub) AS earnerCount FROM UserBadge ub GROUP BY ub.badge.id")
 	List<BadgeEarnerCount> countEarnersByBadge();
 
@@ -29,7 +29,7 @@ public interface UserBadgeRepository extends JpaRepository<UserBadge, Long> {
 		long getEarnerCount();
 	}
 
-	/** Ids not owned, not earned or already seen are skipped (badges.md §8.3). */
+	/** Chỉ cập nhật những huy hiệu đã mở của user và chưa được đánh dấu đã xem. */
 	@Modifying(flushAutomatically = true, clearAutomatically = true)
 	@Query("UPDATE UserBadge ub SET ub.seenAt = :now "
 			+ "WHERE ub.user.id = :userId AND ub.badge.id IN :badgeIds AND ub.seenAt IS NULL")

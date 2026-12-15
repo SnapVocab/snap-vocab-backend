@@ -15,7 +15,7 @@ public interface TemplateRepository extends JpaRepository<Template, Long> {
 
 	List<Template> findBySchemaId(Long schemaId);
 
-	/** Templates the learner built in Template Builder ({@code TPL_} codes) on schemas they own, newest first. */
+	/** Lấy mẫu có mã TPL_ mà người học tự tạo trên schema của họ, mới sửa trước. */
 	@Query("""
 			SELECT t FROM Template t
 			WHERE t.schema.user.id = :userId AND t.schema.isSystem = false AND t.code LIKE 'TPL!_%' ESCAPE '!'
@@ -27,7 +27,7 @@ public interface TemplateRepository extends JpaRepository<Template, Long> {
 
 	Optional<Template> findBySchemaIdAndCode(Long schemaId, String code);
 
-	/** Rewriting only a template's elements does not make the template itself dirty, so its time is moved by hand. */
+	/** Sửa phần tử không nhất thiết làm entity template được đánh dấu bẩn, nên cập nhật thời điểm riêng. */
 	@Modifying
 	@Query("UPDATE Template t SET t.updatedAt = :now WHERE t.id = :id")
 	void touch(@Param("id") Long id, @Param("now") Instant now);

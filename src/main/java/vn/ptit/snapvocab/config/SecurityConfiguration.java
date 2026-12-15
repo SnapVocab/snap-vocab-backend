@@ -37,6 +37,7 @@ public class SecurityConfiguration {
 		return new BCryptPasswordEncoder();
 	}
 
+	/** Thiết lập thứ tự cho route public, route admin và các request cần JWT. */
 	@Bean
 	public SecurityFilterChain securityFilterChain(HttpSecurity http,
 			CustomAuthenticationEntryPoint customAuthenticationEntryPoint) throws Exception {
@@ -86,6 +87,7 @@ public class SecurityConfiguration {
 		return http.build();
 	}
 
+	/** Tạo bộ kiểm tra JWT bằng khóa và thuật toán cấu hình của ứng dụng. */
 	@Bean
 	public JwtDecoder jwtDecoder() {
 		NimbusJwtDecoder jwtDecoder = NimbusJwtDecoder.withSecretKey(
@@ -100,7 +102,7 @@ public class SecurityConfiguration {
 		};
 	}
 
-	/** Authorities come from the space-separated {@code auth} claim written by AuthenticationService, unprefixed. */
+	/** Tách quyền từ claim {@code auth} mà AuthenticationService ghi vào JWT. Giữ nguyên tên quyền như ROLE_ADMIN. */
 	@Bean
 	public JwtAuthenticationConverter jwtAuthenticationConverter() {
 		JwtGrantedAuthoritiesConverter authorities = new JwtGrantedAuthoritiesConverter();
@@ -111,6 +113,7 @@ public class SecurityConfiguration {
 		return converter;
 	}
 
+	/** Tạo bộ ký token mà AuthenticationService dùng khi phát access token. */
 	@Bean
 	public JwtEncoder jwtEncoder() {
 		return new NimbusJwtEncoder(new ImmutableSecret<>(getSecretKey()));

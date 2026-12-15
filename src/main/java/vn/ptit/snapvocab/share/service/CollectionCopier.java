@@ -23,11 +23,9 @@ import vn.ptit.snapvocab.vocab.repository.TopicRepository;
 import vn.ptit.snapvocab.vocab.service.SchemaCopier;
 
 /**
- * Copies a collection for another learner, as it is now: topics (subtopics under the same parents), their schemas
- * and templates, and the cards. A system schema is shared as is; a schema the owner made is copied once, with all
- * its templates, and the cards follow the copy. Nothing about the owner's learning comes along (review history,
- * mnemonics), and neither does the card frame, which is the owner's equipped item, not part of a template.
- * Runs inside the caller's transaction.
+ * Sao chép bộ từ, cây topic, cấu hình và thẻ tại lúc nhập. Schema hệ thống được dùng chung, schema riêng được sao chép cùng template.
+ * Lịch ôn, mẹo nhớ và khung đang trang bị thuộc user cũ nên nằm ngoài dữ liệu sao chép.
+ * Thực hiện trong transaction của lớp gọi.
  */
 @Component
 public class CollectionCopier {
@@ -91,7 +89,7 @@ public class CollectionCopier {
 
 	private long copyCards(List<Topic> sourceTopics, Map<Long, Topic> topicCopies,
 			Map<Long, SchemaCopier.Copy> schemaCopies, boolean includeImages) {
-		// Topics and copied schemas must be in the database before their cards are written with plain JDBC.
+		// Flush topic và schema mới xuống DB trước khi JDBC ghi thẻ tham chiếu các ID đó.
 		entityManager.flush();
 		Map<Long, Topic> sourceById = new HashMap<>();
 		sourceTopics.forEach(t -> sourceById.put(t.getId(), t));
@@ -108,7 +106,7 @@ public class CollectionCopier {
 			List<Long> newItemIds = rowWriter.insertItems(
 					batch.stream().map(r -> topicCopies.get((Long) r[1]).getId()).toList(), now);
 
-			// One group row per source group instance, in reading order; its values wait for the group's new id.
+			// Tạo dòng nhóm theo thứ tự đọc của bản gốc. Khi có ID nhóm mới mới gắn các giá trị vào.
 			List<CardRowWriter.GroupRow> groups = new ArrayList<>();
 			List<List<PendingValue>> valuesPerGroup = new ArrayList<>();
 			for (int i = 0; i < batch.size(); i++) {
@@ -147,7 +145,7 @@ public class CollectionCopier {
 	private record PendingValue(long attributeId, String value) {
 	}
 
-	/** A system schema's group is shared as is; an owner's schema maps to its copy. */
+	/** Dùng lại nhóm của schema hệ thống hoặc tra ID nhóm đã sao chép của schema riêng. */
 	private static long groupId(Long sourceId, SchemaCopier.Copy schemaCopy) {
 		return schemaCopy == null ? sourceId : schemaCopy.groups().get(sourceId).getId();
 	}
@@ -156,7 +154,7 @@ public class CollectionCopier {
 		return schemaCopy == null ? sourceId : schemaCopy.attributes().get(sourceId).getId();
 	}
 
-	/** "Body and Health", or "Body and Health (2)" when the learner already has one by that name. */
+	/** Giữ tên gốc nếu còn trống. Ví dụ đã có Body and Health thì thử Body and Health (2). */
 	String freeName(String name, Long ownerId) {
 		if (!collectionRepository.existsByNameAndOwnerId(name, ownerId)) {
 			return name;
@@ -169,7 +167,7 @@ public class CollectionCopier {
 		}
 	}
 
-	/** A parent is always copied before its subtopics, so they can point at its copy. */
+	/** Sao chép topic cha trước để topic con trỏ đúng ID cha mới. */
 	static List<Topic> parentsFirst(List<Topic> topics) {
 		List<Topic> sorted = new ArrayList<>(topics);
 		sorted.sort(Comparator.comparingInt(CollectionCopier::depth).thenComparing(Topic::getId));

@@ -3,7 +3,7 @@ package vn.ptit.snapvocab.vocab.domain.dto.topic;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.Size;
 
-/** PUT /api/admin/topics/{id}: the same text fields and limits as creating a topic (CreateTopicDTO). */
+/** Trường tên và mô tả admin có thể sửa trên topic hệ thống, dùng cùng giới hạn như lúc tạo. */
 public record UpdateTopicDTO(
 		@NotBlank @Size(min = 2, max = 100) String name,
 		@Size(max = 255) String translation,

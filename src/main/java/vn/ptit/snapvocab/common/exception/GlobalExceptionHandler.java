@@ -317,7 +317,7 @@ public class GlobalExceptionHandler {
 		return ResponseEntity.status(ex.getCode().getStatus()).body(response);
 	}
 
-	/** {@code ?size=abc} or {@code /notifications/abc/read}: a client error, not the 500 below. */
+	/** Định dạng sai ở size hoặc ID đường dẫn là lỗi đầu vào của client. */
 	@ExceptionHandler(MethodArgumentTypeMismatchException.class)
 	public ResponseEntity<RestResponse<Object>> handleTypeMismatch(MethodArgumentTypeMismatchException ex) {
 
@@ -330,8 +330,8 @@ public class GlobalExceptionHandler {
 	}
 
 	/**
-	 * Only a duplicate key is a race worth retrying (409). CHECK, FK, NOT NULL or too-long data is a
-	 * server bug (500), so it is not masked as "busy". Never leak SQL to the client.
+	 * Mã trùng khóa có thể báo 409 để client thử lại. Lỗi CHECK, FK, thiếu hoặc quá dài là lỗi phía server.
+	 * Chi tiết SQL không đưa vào phản hồi.
 	 */
 	@ExceptionHandler(DataIntegrityViolationException.class)
 	public ResponseEntity<RestResponse<Object>> handleDataIntegrity(DataIntegrityViolationException ex,
@@ -354,7 +354,7 @@ public class GlobalExceptionHandler {
 		return ResponseEntity.status(HttpStatus.CONFLICT).body(response);
 	}
 
-	/** MySQL ER_DUP_ENTRY (1062); every integrity error shares SQLState 23000, so the vendor code decides. */
+	/** Nhận biết khóa trùng qua mã MySQL 1062 vì các lỗi ràng buộc cùng dùng SQLState 23000. */
 	static boolean isDuplicateKey(Throwable ex) {
 		for (Throwable t = ex; t != null; t = t.getCause()) {
 			if (t instanceof DuplicateKeyException || (t instanceof SQLException sql && sql.getErrorCode() == 1062)) {
@@ -364,7 +364,7 @@ public class GlobalExceptionHandler {
 		return false;
 	}
 
-	/** Unexpected failure: a fixed code for the client, the details only in the server log. */
+	/** Trả mã chung cho lỗi ngoài dự kiến và ghi chi tiết vào log của server. */
 	@ExceptionHandler(RuntimeException.class)
 	public ResponseEntity<RestResponse<Object>> handleRuntime(RuntimeException ex, HttpServletRequest request) {
 

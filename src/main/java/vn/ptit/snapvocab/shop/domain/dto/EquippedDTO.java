@@ -1,5 +1,5 @@
 package vn.ptit.snapvocab.shop.domain.dto;
 
-/** Equipped cosmetics on GET /api/users/me (shop.md §10.1); a null field means that slot uses the default. */
+/** Khung đang dùng trong hồ sơ. Trường rỗng nghĩa là vị trí đó dùng mặc định. */
 public record EquippedDTO(String avatarFrameUrl, String cardFrameUrl) {
 }

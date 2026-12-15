@@ -22,8 +22,8 @@ import vn.ptit.snapvocab.webauthn.domain.WebAuthnCredential;
 import vn.ptit.snapvocab.webauthn.repository.WebAuthnCredentialRepository;
 
 /**
- * Hardware-backed native BiometricPrompt authentication (Android Keystore / iOS Keychain).
- * Stores only the SHA-256 hash of the high-entropy device secret in {@code user_webauthn_credentials}.
+ * Xác thực thiết bị cho luồng vân tay hoặc Face ID của app. App xác minh user trên máy rồi gửi token thiết bị.
+ * Backend dùng chung bảng {@code user_webauthn_credentials} với passkey và lưu SHA-256 của token.
  */
 @Service
 @RequiredArgsConstructor
@@ -46,8 +46,15 @@ public class BiometricAuthService {
 			Instant createdAt
 	) {}
 
+	/**
+	 * Gắn một thiết bị với tài khoản. App nhận token một lần để giữ trong kho an toàn, DB giữ hash.
+	 * @param email tài khoản đã đăng nhập khi đăng ký thiết bị.
+	 * @param deviceName tên thiết bị hiển thị trong danh sách credential.
+	 * @return thông tin credential và token để app lưu trên thiết bị.
+	 */
 	@Transactional
 	public BiometricRegisterResponse registerDevice(String email, String deviceName) {
+		// Trả token cho app giữ và lưu SHA-256 của token để đối chiếu khi đăng nhập.
 		User user = userRepository.findOneByEmailIgnoreCase(email)
 				.orElseThrow(() -> new ResourceNotFoundException("User not found: " + email));
 		if (user.getBannedAt() != null) {
@@ -57,6 +64,7 @@ public class BiometricAuthService {
 			throw new UserNotActivatedException("User is not activated");
 		}
 
+		// Tạo token ngẫu nhiên. Trả token gốc cho app, còn credential giữ hash để đối chiếu.
 		byte[] rawSecret = new byte[SECRET_BYTES];
 		secureRandom.nextBytes(rawSecret);
 		String biometricToken = Base64.getUrlEncoder().withoutPadding().encodeToString(rawSecret);
@@ -66,6 +74,7 @@ public class BiometricAuthService {
 				? "Biometric Device"
 				: deviceName.trim().substring(0, Math.min(deviceName.trim().length(), 120));
 
+		// Đánh dấu loại biometric_device để phân biệt hash token với public key của passkey trong cùng bảng.
 		WebAuthnCredential entity = WebAuthnCredential.builder()
 				.user(user)
 				.credentialId(credentialId)
@@ -87,8 +96,15 @@ public class BiometricAuthService {
 		);
 	}
 
+	/**
+	 * Đối chiếu token của thiết bị và kiểm tra tài khoản trước khi phát cặp token đăng nhập.
+	 * @param credentialId ID nhận ở bước đăng ký thiết bị.
+	 * @param biometricToken token bí mật mà app giữ trên thiết bị.
+	 * @return access token và refresh token của user sở hữu credential.
+	 */
 	@Transactional
 	public ResponseLoginDTO loginWithBiometric(String credentialId, String biometricToken) {
+		// App xác thực sinh trắc học trên máy. Backend tra credential và đối chiếu hash trước khi cấp token.
 		WebAuthnCredential credential = credentialRepository
 				.findWithUserAndAuthoritiesByCredentialId(credentialId)
 				.orElseThrow(() -> {
@@ -110,6 +126,8 @@ public class BiometricAuthService {
 			throw new UserNotActivatedException("User is not activated");
 		}
 
+		// Băm token app gửi rồi so với hash đã lưu bằng phép so sánh của MessageDigest.
+		// Trong luồng này publicKeyCose chứa hash token. App gửi token đã giữ khi đăng ký để backend băm và đối chiếu.
 		byte[] submittedHash = sha256(biometricToken);
 		if (!MessageDigest.isEqual(credential.getPublicKeyCose(), submittedHash)) {
 			securityAuditLogger.failure("BIOMETRIC_LOGIN", user.getEmail(), "INVALID_TOKEN");
@@ -125,6 +143,7 @@ public class BiometricAuthService {
 		return response;
 	}
 
+	/** Tạo hash từ chuỗi token để ghi DB hoặc đối chiếu khi đăng nhập. */
 	private byte[] sha256(String value) {
 		try {
 			return MessageDigest.getInstance("SHA-256")

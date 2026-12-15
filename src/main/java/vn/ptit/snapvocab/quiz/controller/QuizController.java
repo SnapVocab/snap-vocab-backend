@@ -39,55 +39,59 @@ public class QuizController {
 
 	private final QuizService quizService;
 
+	/** Khóa Idempotency-Key giúp app nhận lại cùng phiên quiz khi lần tạo trước đã thành công nhưng chưa nhận phản hồi. */
 	@PostMapping("/me/quizzes")
-	@Operation(summary = "Create a quiz session from a topic")
+	@Operation(summary = "Tạo phiên quiz từ một topic")
 	public ResponseEntity<QuizPlayDTO> create(@Valid @RequestBody CreateQuizRequest request,
 			@RequestHeader(value = IDEMPOTENCY_KEY, required = false) String idempotencyKey) {
 		return ResponseEntity.status(HttpStatus.CREATED).body(quizService.create(request, idempotencyKey));
 	}
 
 	@GetMapping("/me/quizzes/{quizId}")
-	@Operation(summary = "Get a quiz session as played (never includes the answer key)")
+	@Operation(summary = "Lấy dữ liệu để chơi quiz, đáp án đúng được giữ ở backend")
 	public ResponseEntity<QuizPlayDTO> get(@PathVariable Long quizId) {
 		return ResponseEntity.ok(quizService.getQuiz(quizId));
 	}
 
+	/** Tách bước chấm từng câu khỏi bước hoàn thành cả phiên. Ví dụ câu nghe nộp optionKey, câu điền từ nộp answer. */
 	@PostMapping("/questions/{questionId}/check")
-	@Operation(summary = "Grade one MCQ or LISTENING ({optionKey}) or FILL_BLANK ({answer}) question immediately")
+	@Operation(summary = "Chấm một câu. Gửi optionKey cho MCQ hoặc LISTENING, gửi answer cho FILL_BLANK")
 	public ResponseEntity<QuestionCheckDTO> check(@PathVariable Long questionId,
 			@RequestBody CheckQuestionRequest request,
 			@RequestHeader(value = IDEMPOTENCY_KEY, required = false) String idempotencyKey) {
 		return ResponseEntity.ok(quizService.checkQuestion(questionId, request, idempotencyKey));
 	}
 
+	/** Gửi hai lựa chọn của phép ghép trong một vòng. Service đối chiếu với trạng thái vòng và lượt thử đã ghi. */
 	@PostMapping("/me/quizzes/{quizId}/rounds/{roundNo}/attempts")
-	@Operation(summary = "Grade one matching pair immediately")
+	@Operation(summary = "Kiểm tra ngay một cặp ghép")
 	public ResponseEntity<MatchingAttemptDTO> attempt(@PathVariable Long quizId, @PathVariable int roundNo,
 			@Valid @RequestBody MatchingAttemptRequest request,
 			@RequestHeader(value = IDEMPOTENCY_KEY, required = false) String idempotencyKey) {
 		return ResponseEntity.ok(quizService.attemptPair(quizId, roundNo, request, idempotencyKey));
 	}
 
+	/** Chốt một phiên đã được chấm. Nếu app gọi lại sau khi hoàn thành, service trả kết quả đã lưu. */
 	@PostMapping("/me/quizzes/{quizId}/complete")
-	@Operation(summary = "Finalize a fully graded session")
+	@Operation(summary = "Chốt kết quả khi đã chấm xong toàn bộ phiên")
 	public ResponseEntity<QuizResultDTO> complete(@PathVariable Long quizId) {
 		return ResponseEntity.ok(quizService.complete(quizId));
 	}
 
 	@PostMapping("/me/quizzes/{quizId}/cancel")
-	@Operation(summary = "Cancel an in-progress session")
+	@Operation(summary = "Hủy phiên quiz đang chơi")
 	public ResponseEntity<QuizLifecycleDTO> cancel(@PathVariable Long quizId) {
 		return ResponseEntity.ok(quizService.cancel(quizId));
 	}
 
 	@GetMapping("/me/quizzes/{quizId}/result")
-	@Operation(summary = "Result of a finished session")
+	@Operation(summary = "Đọc kết quả của phiên đã kết thúc")
 	public ResponseEntity<QuizResultDTO> result(@PathVariable Long quizId) {
 		return ResponseEntity.ok(quizService.getResult(quizId));
 	}
 
 	@GetMapping("/me/quizzes")
-	@Operation(summary = "Quiz history, newest first; optional mode/status filters")
+	@Operation(summary = "Lịch sử quiz mới nhất trước, có thể lọc theo chế độ và trạng thái")
 	public ResponseEntity<PaginationObject<List<QuizHistoryItemDTO>>> history(
 			@RequestParam(defaultValue = "0") int page, @RequestParam(defaultValue = "20") int size,
 			@RequestParam(required = false) QuizMode mode, @RequestParam(required = false) QuizStatus status) {

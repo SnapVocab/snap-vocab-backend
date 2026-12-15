@@ -15,8 +15,8 @@ import vn.ptit.snapvocab.scan.domain.dto.scan.ScanDetectionsDTO;
 import vn.ptit.snapvocab.scan.repository.ScanRequestRepository;
 
 /**
- * One-off: writes scan_detections for DONE scans that finished before G2 (admin_overview_backend.md §2.5). Enabled by
- * {@code scan.detections-backfill: true}; skips scans that already have rows, so a second run adds nothing.
+ * Bổ sung scan_detections cho các job DONE cũ khi bật {@code scan.detections-backfill}.
+ * Bỏ qua job đã có dòng thống kê để lần chạy lại không ghi trùng.
  */
 @Slf4j
 @Component
@@ -44,9 +44,9 @@ public class ScanDetectionBackfill implements ApplicationRunner {
 		}
 	}
 
-	/** @return scans processed (with or without labels) */
+	/** @return số job đã xử lý, kể cả job không có nhãn. */
 	public int backfill() {
-		// Keyset cursor, not "WHERE NOT EXISTS" alone: a scan with zero labels never gets a row and would repeat.
+		// Dùng cursor để luôn chuyển sang job kế tiếp. Job không có nhãn vẫn không có dòng thống kê sau khi xử lý.
 		Instant afterCreated = Instant.EPOCH;
 		String afterId = "";
 		int total = 0;

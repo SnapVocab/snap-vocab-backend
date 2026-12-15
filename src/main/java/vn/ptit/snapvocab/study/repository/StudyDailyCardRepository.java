@@ -16,7 +16,7 @@ public interface StudyDailyCardRepository extends JpaRepository<StudyDailyCard, 
         Long getReviewCount();
     }
 
-    /** New introductions consume only the new quota; intraday repetitions never consume it twice. */
+    /** Thẻ mới dùng hạn mức mới. Chấm lại trong ngày không chiếm thêm lượt của thẻ đã tính. */
     @Query("""
             SELECT d.collection.id AS collectionId, COUNT(d) AS reviewCount
             FROM StudyDailyCard d JOIN FsrsRecord fr ON fr.topicItem = d.topicItem AND fr.user = d.user

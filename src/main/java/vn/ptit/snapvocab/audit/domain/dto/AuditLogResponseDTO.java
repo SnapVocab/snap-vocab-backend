@@ -7,10 +7,10 @@ import vn.ptit.snapvocab.audit.domain.enumeration.AuditArea;
 import vn.ptit.snapvocab.audit.domain.enumeration.AuditKind;
 import vn.ptit.snapvocab.common.dto.Meta;
 
-/** AuditLogResponse of snapAdmin/src/domains/admin-audit/types.ts (§5.1). */
+/** Trang nhật ký audit kèm dữ liệu tổng hợp của khoảng đang xem. */
 public record AuditLogResponseDTO(List<AuditEntryDTO> data, Meta meta, Summary summary) {
 
-	/** Over the period (and the target, if any), ignoring the other filters (§5.2). */
+	/** Phần tổng hợp dùng khoảng ngày và đối tượng nếu có, trước các bộ lọc chi tiết. */
 	public record Summary(long total, Map<AuditKind, Long> byKind, List<Day> daily, List<Area> areas,
 			List<ActorCount> actors) {
 	}
@@ -21,7 +21,7 @@ public record AuditLogResponseDTO(List<AuditEntryDTO> data, Meta meta, Summary s
 	public record Area(AuditArea area, long count) {
 	}
 
-	/** {@code actor} null = the system. */
+	/** {@code actor} rỗng khi thao tác do hệ thống thực hiện. */
 	public record ActorCount(AuditEntryDTO.Actor actor, long count) {
 	}
 }

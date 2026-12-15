@@ -10,46 +10,42 @@ import vn.ptit.snapvocab.adminstats.dto.StatsDTOs.ScanDay;
 import vn.ptit.snapvocab.adminstats.dto.StatsDTOs.Thresholds;
 
 /**
- * GET /api/admin/analytics; must match snapAdmin/src/domains/admin-analytics/types.ts field for field.
- * internalExcluded: non-admin accounts left out for users.is_internal (PD-ANL-02).
+ * Payload Analytics cho trang admin. internalExcluded đếm tài khoản nội bộ ngoài nhóm admin đã bị loại.
  */
 public record AdminAnalyticsDTO(Instant generatedAt, int days, Learning learning, Retention retention, Economy economy,
 		Scan scan, Previous previous, long internalExcluded, Thresholds thresholds) {
 
-	/** The KPI totals over the previous window of the same length, for ▲/▼ (B4). */
+	/** Chỉ số của kỳ trước có cùng độ dài để hiển thị xu hướng tăng hoặc giảm. */
 	public record Previous(long learners, long reviews, long newWords, long quizAnswers, long coinIn, long coinOut,
 			long scans) {}
 
 	/**
-	 * learners = learners with ≥ 1 learning event in the window (the Dashboard's active learner, Q-ACT7).
-	 * quizLearners = learners with ≥ 1 answer in a completed quiz of the window (A-QUIZLEARNERS).
+	 * learners là số người có hoạt động học trong kỳ. quizLearners là số người có câu trả lời trong quiz đã hoàn thành.
 	 */
 	public record Learning(Cards cards, List<LearningDay> daily, long learners, Ratings ratings,
 			RecallByLearner recallByLearner, QuizSessions quizSessions, long quizLearners, List<TopicStat> topics,
 			List<HardWord> hardWords) {}
 
 	/**
-	 * PD-ANL-03: recall per learner, then averaged, so one learner with many reviews weighs as one. learners = learners
-	 * with ≥ 1 rated later review (the contributors to Ratings' four counts). mean, low, high: mean of each learner's
-	 * recalled / rated and its 95% percentile-bootstrap interval resampling learners; null with no such learner.
+	 * Tính tỷ lệ nhớ riêng của mỗi user rồi lấy trung bình. Khoảng tin cậy 95% lấy mẫu lại theo người học.
+	 * Nếu không có ai đã chấm từ lần ôn thứ hai, trả null.
 	 */
 	public record RecallByLearner(long learners, Double mean, Double low, Double high) {}
 
 	/**
-	 * SRS ratings in the window, read from learning_events.metadata (written since 2026-10-31). The four ratings count a
-	 * card's second and later reviews; its first rating is learning, not recall, so it is counted apart (firstReviews).
-	 * unrated = reviews whose event carries no rating (older events).
+	 * Rating lấy từ metadata của learning_events. Bốn mức rating chỉ tính từ lượt ôn thứ hai.
+	 * Lượt đầu tính riêng trong firstReviews. Sự kiện cũ thiếu rating được gom vào unrated.
 	 */
 	public record Ratings(long again, long hard, long good, long easy, long firstReviews, long unrated) {}
 
-	/** Quizzes started in the window, by outcome; expired includes IN_PROGRESS past the session TTL. */
+	/** Kết quả của quiz bắt đầu trong kỳ. Quiz đang chơi nhưng quá hạn cũng được tính hết hạn. */
 	public record QuizSessions(long completed, long cancelled, long expired, long inProgress) {}
 
-	/** "new" is a Java keyword: the component is renamed, the JSON key is not. */
+	/** Dùng tên khác ở Java vì new là từ khóa. JSON giữ tên new. */
 	public record Cards(@JsonProperty("new") long newCount, long learning, long relearning, long review, long mastered,
 			long suspended, long dueToday) {}
 
-	/** rated / recalled: later reviews with a rating / not AGAIN (Ratings); learners: active learners that day (Q-DAILY). */
+	/** rated đếm các lượt ôn sau có rating. recalled đếm nhóm đó khi rating khác AGAIN. learners là số người hoạt động trong ngày. */
 	public record LearningDay(String date, long reviews, long newWords, long quizAnswers, long quizCorrect, long learners,
 			long rated, long recalled) {}
 
@@ -60,8 +56,8 @@ public record AdminAnalyticsDTO(Instant generatedAt, int days, Learning learning
 			long wrong, long lapses, long learners) {}
 
 	/**
-	 * currentReached: as longestReached, over the chains alive today (pending Streak Freeze included). freeze30d: Streak
-	 * Freeze days of the last 30 days; fixed like the rest of retention.
+	 * currentReached tính theo streak còn sống hôm nay, gồm ngày giữ streak chưa quyết toán.
+	 * freeze30d đếm ngày sử dụng Streak Freeze trong 30 ngày qua.
 	 */
 	public record Retention(long activated, List<Cohort> cohorts, List<Long> longestReached, List<Long> currentReached,
 			Freeze freeze30d, List<Segment> segments) {}
@@ -74,7 +70,7 @@ public record AdminAnalyticsDTO(Instant generatedAt, int days, Learning learning
 
 	public enum SegmentId { STREAK_AT_RISK, IDLE_8_30, NEVER_STUDIED, PENDING_EMAIL }
 
-	/** daily coinIn = inByMission + inBadges (BADGE_REWARD). */
+	/** Coin nhận mỗi ngày bằng thưởng nhiệm vụ cộng thưởng huy hiệu. */
 	public record Economy(List<CoinDay> daily, List<MissionCoin> inByMission, long inBadges, long adjustments,
 			List<ItemSales> sales, long circulation) {}
 
@@ -86,7 +82,7 @@ public record AdminAnalyticsDTO(Instant generatedAt, int days, Learning learning
 			Reliability reliability, Latency latency, List<ErrorCount> errors, long quotaHitLearners,
 			List<UnmappedLabel> unmappedLabels) {}
 
-	/** saved is null until a saved word carries its source scan (KT-A7). */
+	/** saved để trống khi chưa có dữ liệu từ đã lưu gắn với scan nguồn. */
 	public record Funnel(long submitted, long done, long withLabels, long withWord, Long saved) {}
 
 	public record Reliability(@JsonProperty("HIGH") long high, @JsonProperty("MEDIUM") long medium,

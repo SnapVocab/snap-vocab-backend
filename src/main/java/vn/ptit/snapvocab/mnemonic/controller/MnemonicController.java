@@ -25,21 +25,22 @@ public class MnemonicController {
 
 	private final MnemonicService mnemonicService;
 
+	/** Service đọc số lần quên trước khi giữ lượt tạo. Nếu có mẹo cũ, lượt tạo lại có thể thay nội dung cho thẻ đó. */
 	@PostMapping("/items/{topicItemId}/mnemonic")
-	@Operation(summary = "Create or regenerate the AI mnemonic of a word forgotten at least twice")
+	@Operation(summary = "Tạo hoặc tạo lại mẹo nhớ AI cho từ đã bị quên ít nhất hai lần")
 	public ResponseEntity<MnemonicResultDTO> generate(@PathVariable Long topicItemId) {
 		return ResponseEntity.ok(mnemonicService.generate(currentUserId(), topicItemId));
 	}
 
 	@DeleteMapping("/items/{topicItemId}/mnemonic")
-	@Operation(summary = "Remove the learner's mnemonic of a word")
+	@Operation(summary = "Xóa mẹo nhớ cá nhân của một từ")
 	public ResponseEntity<Void> delete(@PathVariable Long topicItemId) {
 		mnemonicService.delete(currentUserId(), topicItemId);
 		return ResponseEntity.noContent().build();
 	}
 
 	@GetMapping("/leeches")
-	@Operation(summary = "Words the learner keeps forgetting, with their mnemonics and today's AI quota")
+	@Operation(summary = "Danh sách từ hay quên, mẹo nhớ đã có và lượt tạo AI còn lại hôm nay")
 	public ResponseEntity<LeechListDTO> leeches(@RequestParam(defaultValue = "20") int limit) {
 		return ResponseEntity.ok(mnemonicService.leeches(currentUserId(), limit));
 	}

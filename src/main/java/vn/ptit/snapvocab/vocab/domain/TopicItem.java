@@ -42,7 +42,7 @@ public class TopicItem extends BaseCreatedAtEntity {
 	@JoinColumn(name = "topic_id", nullable = false)
 	private Topic topic;
 
-	/** Scan the learner saved this word from (admin_analytics_backend.md G3); written only by the Analytics path. */
+	/** ID job scan nguồn khi user lưu thẻ từ ảnh nhận diện, dùng cho thống kê. */
 	@Column(name = "source_scan_id", length = 36)
 	private String sourceScanId;
 

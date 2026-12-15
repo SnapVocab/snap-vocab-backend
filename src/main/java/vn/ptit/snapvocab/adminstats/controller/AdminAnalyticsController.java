@@ -11,7 +11,7 @@ import org.springframework.web.bind.annotation.RestController;
 import vn.ptit.snapvocab.adminstats.dto.AdminAnalyticsDTO;
 import vn.ptit.snapvocab.adminstats.service.AdminAnalyticsService;
 
-/** ROLE_ADMIN via SecurityConfiguration (/api/admin/**). */
+/** Spring Security yêu cầu quyền ROLE_ADMIN cho các API quản trị. */
 @RestController
 @RequestMapping("/api/admin/analytics")
 @RequiredArgsConstructor
@@ -20,8 +20,9 @@ public class AdminAnalyticsController {
 
 	private final AdminAnalyticsService service;
 
+	/** Nhận số ngày của kỳ hiện tại. Service dùng kỳ ngay trước với cùng độ dài làm mốc so sánh. */
 	@GetMapping
-	@Operation(summary = "Learning, retention, economy and scan trends over 7, 30 or 90 days (admin_analytics_backend.md)")
+	@Operation(summary = "Xu hướng học tập, giữ chân, kinh tế và scan trong 7, 30 hoặc 90 ngày")
 	public ResponseEntity<AdminAnalyticsDTO> analytics(@RequestParam(defaultValue = "30") int days) {
 		return ResponseEntity.ok(service.analytics(days));
 	}

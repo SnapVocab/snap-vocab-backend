@@ -8,12 +8,9 @@ import org.springframework.stereotype.Service;
 import org.springframework.util.StringUtils;
 
 /**
- * Turns the stored avatar value into something the app can load.
- *
- * <p>{@code users.avatar_url} holds the storage object key. Keys under
- * {@code public/avatars/} resolve to stable public/CDN URLs; private keys
- * resolve to presigned URLs. Rows written before that change hold a full URL; those are
- * passed through, even though an expired one no longer loads.
+ * Đổi dữ liệu ảnh đại diện thành URL app đọc được.
+ * {@code users.avatar_url} lưu object key. Key dưới public/avatars/ dùng URL công khai ổn định, còn key riêng tư cần chữ ký.
+ * Các bản ghi cũ lưu URL trực tiếp sẽ trả lại URL đó và vẫn chịu hạn của URL gốc.
  */
 @Slf4j
 @Service
@@ -22,17 +19,18 @@ public class AvatarUrlService {
 
 	private final StorageService storageService;
 
+	/** Chuyển object key thành URL ảnh để gắn vào hồ sơ, đồng thời hỗ trợ dữ liệu cũ lưu URL trực tiếp. */
 	public String resolve(String stored) {
 		if (!StringUtils.hasText(stored)) {
 			return null;
 		}
 		if (stored.startsWith("http://") || stored.startsWith("https://")) {
-			return stored; // legacy row: a URL was stored directly
+			return stored; // Dữ liệu cũ có thể đã lưu URL trực tiếp thay vì object key.
 		}
 		try {
 			return storageService.createDownloadUrl(stored);
 		} catch (RuntimeException e) {
-			// A missing avatar must not stop the profile from loading.
+			// Ảnh đại diện lỗi thì cung cấp hồ sơ với ảnh rỗng để app vẫn mở được màn hình.
 			log.warn("Could not sign avatar {}: {}", stored, e.getMessage());
 			return null;
 		}

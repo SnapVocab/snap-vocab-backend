@@ -22,17 +22,16 @@ import vn.ptit.snapvocab.vocab.repository.TemplateRepository;
 import vn.ptit.snapvocab.vocab.repository.TopicRepository;
 
 /**
- * The learner's default topic (buss_mainflow.md BF-07: "Topic gần nhất → Topic mặc định → Đổi Topic").
- * <p>
- * Created on first need rather than at sign-up, so accounts made before this existed get one too. It is an ordinary
- * USER topic: the learner can rename or delete it, and a deleted one is replaced on the next call.
+ * Lấy topic mặc định để lưu từ khi app chưa chọn được topic gần nhất.
+ * <p>Tạo lúc dùng lần đầu để tài khoản cũ cũng có topic. User có thể đổi tên hoặc xóa như topic riêng thông thường.
+ * Sau khi xóa, lần gọi tiếp theo sẽ tạo topic mặc định mới.
  */
 @Service
 @RequiredArgsConstructor
 @Slf4j
 public class DefaultTopicService {
 
-	/** Accounts that got their default topic before sign-up created "Bộ từ của tôi" keep using this collection. */
+	/** Giữ liên kết với bộ từ cũ của các tài khoản đã có topic mặc định trước khi luồng đăng ký tạo bộ cá nhân. */
 	static final String LEGACY_COLLECTION_NAME = "My vocabulary";
 	static final String TOPIC_NAME = "New words";
 	static final String TOPIC_TRANSLATION = "Từ mới";
@@ -45,10 +44,11 @@ public class DefaultTopicService {
 	private final TemplateRepository templateRepository;
 	private final CollectionService collectionService;
 
+	/** Tìm topic mặc định của user, hoặc tạo trong bộ từ cá nhân khi gọi lần đầu. */
 	@Transactional
 	@CacheEvict(cacheNames = "topic-tree", allEntries = true)
 	public DefaultTopicDTO getOrCreate(Long userId) {
-		// Row lock first: two saves racing on a fresh account must not create two default topics.
+		// Khóa bản ghi user trước khi đọc hoặc tạo để hai lượt lưu đầu tiên không sinh hai topic mặc định.
 		User user = Economy.lockUser(userRepository, userId);
 
 		Optional<Topic> existing = Optional.ofNullable(user.getDefaultTopicId())
@@ -58,8 +58,7 @@ public class DefaultTopicService {
 			return toDto(existing.get());
 		}
 
-		// The collection sign-up creates (CollectionService.ensureDefaultUserCollection), so the default topic does
-		// not bring a second "my words" collection.
+		// Dùng bộ từ cá nhân đã có từ lúc đăng ký để topic mặc định không tạo thêm một bộ Từ của tôi.
 		Collection collection = findUserCollection(CollectionService.DEFAULT_USER_COLLECTION_NAME, userId)
 				.or(() -> findUserCollection(LEGACY_COLLECTION_NAME, userId))
 				.orElseGet(() -> {

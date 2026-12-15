@@ -7,7 +7,7 @@ import java.util.Map;
 import vn.ptit.snapvocab.audit.domain.enumeration.AuditErrorCode;
 import vn.ptit.snapvocab.audit.exception.AuditException;
 
-/** The admin's "why" (§4.5.4): required past a guardrail, on archive and on ban; 10..500 characters when given. */
+/** Lý do admin thực hiện thao tác. Bắt buộc khi vượt ngưỡng, lưu trữ hoặc khóa tài khoản. Nếu có, dài từ 10 đến 500 ký tự. */
 public final class AuditReason {
 
 	public static final int MIN = 10;
@@ -21,7 +21,7 @@ public final class AuditReason {
 	private AuditReason() {
 	}
 
-	/** Reads and removes "reason" from a JSON body copy (it is not an entity field). */
+	/** Tách reason khỏi bản sao body vì lý do chỉ dùng cho audit. */
 	public static String take(ObjectNode body) {
 		JsonNode node = body.remove("reason");
 		if (node == null || node.isNull()) {
@@ -33,12 +33,12 @@ public final class AuditReason {
 		return node.asText();
 	}
 
-	/** Trimmed reason or null; throws when it is required and missing, or present but not 10..500 characters. */
+	/** Chuẩn hóa lý do rồi kiểm tra độ dài. Báo lỗi khi thao tác yêu cầu lý do mà chưa có. */
 	public static String check(String raw, boolean required, String rule, String guardrail) {
 		String reason = raw == null || raw.isBlank() ? null : raw.strip();
 		if (reason == null) {
 			if (required) {
-				Map<String, Object> details = new HashMap<>(); // Map.of rejects a null guardrail
+				Map<String, Object> details = new HashMap<>(); // Chỉ đưa guardrail vào Map.of khi có giá trị vì Map.of từ chối null.
 				details.put("rule", rule);
 				details.put("guardrail", guardrail);
 				throw new AuditException(AuditErrorCode.AUDIT_REASON_REQUIRED, "reason required: " + rule, details);

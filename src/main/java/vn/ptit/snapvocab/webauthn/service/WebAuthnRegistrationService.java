@@ -38,6 +38,7 @@ import vn.ptit.snapvocab.webauthn.domain.dto.WebAuthnRegisterOptionsResponse.Use
 import vn.ptit.snapvocab.webauthn.domain.dto.WebAuthnRegisterVerifyRequest;
 import vn.ptit.snapvocab.webauthn.repository.WebAuthnCredentialRepository;
 
+/** Tạo và xác minh yêu cầu đăng ký passkey, lưu public key và quản lý credential của user. */
 @Service
 @RequiredArgsConstructor
 @Slf4j
@@ -62,8 +63,8 @@ public class WebAuthnRegistrationService {
 	private final SecurityAuditLogger securityAuditLogger;
 
 	/**
-	 * Step 1 of WebAuthn registration: generates PublicKeyCredentialCreationOptions and stores a
-	 * single-use challenge in Redis for the authenticated user.
+	 * Bước 1: tạo options để client yêu cầu thiết bị tạo passkey.
+	 * Lưu challenge dùng một lần vào Redis theo ID của user đang đăng nhập.
 	 */
 	@Transactional(readOnly = true)
 	public WebAuthnRegisterOptionsResponse createRegistrationOptions(String email) {
@@ -98,8 +99,8 @@ public class WebAuthnRegistrationService {
 	}
 
 	/**
-	 * Step 2 of WebAuthn registration: consumes the Redis challenge, cryptographically verifies
-	 * clientDataJSON + attestationObject, and persists the device's COSE public key.
+	 * Bước 2: lấy và xóa challenge trong Redis, rồi dùng WebAuthn4J kiểm tra phản hồi đăng ký.
+	 * Lưu public key cùng credential ID và user ID để xác minh lần đăng nhập sau.
 	 */
 	@Transactional
 	public WebAuthnCredentialResponse verifyRegistration(String email, WebAuthnRegisterVerifyRequest request) {
@@ -119,6 +120,7 @@ public class WebAuthnRegistrationService {
 		return toResponse(saved);
 	}
 
+	/** Liệt kê credential của tài khoản đang đăng nhập để app hiển thị trong cài đặt. */
 	@Transactional(readOnly = true)
 	public List<WebAuthnCredentialResponse> listCredentials(String email) {
 		User user = loadActiveUser(email);
@@ -128,6 +130,7 @@ public class WebAuthnRegistrationService {
 				.toList();
 	}
 
+	/** Thu hồi credential bằng ID bản ghi sau khi xác minh nó thuộc user hiện tại. */
 	@Transactional
 	public void deleteCredential(String email, Long credentialDbId) {
 		User user = loadActiveUser(email);

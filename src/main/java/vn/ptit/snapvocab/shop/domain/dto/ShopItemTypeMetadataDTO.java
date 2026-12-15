@@ -9,7 +9,7 @@ import vn.ptit.snapvocab.shop.domain.enumeration.Behavior;
 import vn.ptit.snapvocab.shop.domain.enumeration.ShopItemStatus;
 import vn.ptit.snapvocab.shop.domain.enumeration.ShopItemType;
 
-/** Dynamic-form metadata (shop.md §8.4): common fields plus, per type, its own fields and developer constants. */
+/** Thông tin dựng form động, gồm trường chung và cấu hình theo loại vật phẩm. */
 public record ShopItemTypeMetadataDTO(List<FieldSpec> commonFields, List<TypeSpec> types) {
 
 	public record TypeSpec(ShopItemType type, Behavior behavior, boolean stackable, Map<String, Object> fixed,
@@ -17,8 +17,8 @@ public record ShopItemTypeMetadataDTO(List<FieldSpec> commonFields, List<TypeSpe
 	}
 
 	/**
-	 * {@code required}: must be set on every save; {@code requiredToPublish}: may stay empty in DRAFT.
-	 * {@code editableIn}: statuses in which the field may change (otherwise FIELD_LOCKED).
+	 * required áp dụng mỗi lần lưu. requiredToPublish cho phép để trống khi nháp.
+	 * editableIn liệt kê trạng thái cho sửa từng trường.
 	 */
 	@Builder
 	@JsonInclude(JsonInclude.Include.NON_NULL)

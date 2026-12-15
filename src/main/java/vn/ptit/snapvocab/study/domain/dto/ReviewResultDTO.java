@@ -4,9 +4,8 @@ import java.time.LocalDateTime;
 import vn.ptit.snapvocab.vocab.domain.enumeration.CardState;
 
 /**
- * {@code xpAwarded} includes any booster bonus and is 0 when the card was already reviewed today.
- * {@code becameMastered} is true only on the review that first lifts the card to Mastered.
- * {@code forgetCount} counts every "Quên"; from 2 the app offers an AI mnemonic.
+ * xpAwarded gồm phần booster và bằng 0 nếu thẻ đã được ôn hôm nay.
+ * becameMastered chỉ bật ở lượt vừa đạt mức thuộc. forgetCount tăng mỗi lần chọn Quên, app có thể gợi ý tạo mẹo từ lần thứ hai.
  */
 public record ReviewResultDTO(
 		Long topicItemId,

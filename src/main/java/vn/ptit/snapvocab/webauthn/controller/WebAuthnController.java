@@ -24,6 +24,7 @@ import vn.ptit.snapvocab.webauthn.domain.dto.WebAuthnRegisterVerifyRequest;
 import vn.ptit.snapvocab.webauthn.service.WebAuthnAuthenticationService;
 import vn.ptit.snapvocab.webauthn.service.WebAuthnRegistrationService;
 
+/** Điểm vào đăng ký passkey, đăng nhập theo challenge và quản lý credential. */
 @RestController
 @RequestMapping("/api/auth/webauthn")
 @RequiredArgsConstructor
@@ -33,6 +34,7 @@ public class WebAuthnController {
 	private final WebAuthnRegistrationService registrationService;
 	private final WebAuthnAuthenticationService authenticationService;
 
+	/** Phát thông số và challenge đăng ký cho user đang đăng nhập. */
 	@PostMapping("/register/options")
 	public ResponseEntity<WebAuthnRegisterOptionsResponse> registerOptions() {
 		log.info("POST /api/auth/webauthn/register/options");
@@ -40,6 +42,7 @@ public class WebAuthnController {
 		return ResponseEntity.ok(registrationService.createRegistrationOptions(email));
 	}
 
+	/** Kiểm tra phản hồi đăng ký rồi gắn credential của thiết bị với user hiện tại. */
 	@PostMapping("/register/verify")
 	public ResponseEntity<WebAuthnCredentialResponse> registerVerify(
 			@Valid @RequestBody WebAuthnRegisterVerifyRequest request) {
@@ -48,6 +51,7 @@ public class WebAuthnController {
 		return ResponseEntity.ok(registrationService.verifyRegistration(email, request));
 	}
 
+	/** Bắt đầu đăng nhập passkey và trả challenge để thiết bị ký dữ liệu. */
 	@PostMapping("/login/options")
 	public ResponseEntity<WebAuthnLoginOptionsResponse> loginOptions(
 			@RequestBody(required = false) WebAuthnLoginOptionsRequest request) {
@@ -55,6 +59,7 @@ public class WebAuthnController {
 		return ResponseEntity.ok(authenticationService.createLoginOptions(request));
 	}
 
+	/** Xác minh phản hồi đã ký và trả cặp token đăng nhập. */
 	@PostMapping("/login/verify")
 	public ResponseEntity<ResponseLoginDTO> loginVerify(
 			@Valid @RequestBody WebAuthnLoginVerifyRequest request) {
@@ -62,6 +67,7 @@ public class WebAuthnController {
 		return ResponseEntity.ok(authenticationService.verifyLogin(request));
 	}
 
+	/** Liệt kê credential thuộc người đang đăng nhập để họ quản lý thiết bị. */
 	@GetMapping("/credentials")
 	public ResponseEntity<List<WebAuthnCredentialResponse>> listCredentials() {
 		log.info("GET /api/auth/webauthn/credentials");
@@ -69,6 +75,7 @@ public class WebAuthnController {
 		return ResponseEntity.ok(registrationService.listCredentials(email));
 	}
 
+	/** Thu hồi credential theo ID bản ghi sau khi kiểm tra quyền sở hữu. */
 	@DeleteMapping("/credentials/{id}")
 	public ResponseEntity<Void> deleteCredential(@PathVariable Long id) {
 		log.info("DELETE /api/auth/webauthn/credentials/{}", id);

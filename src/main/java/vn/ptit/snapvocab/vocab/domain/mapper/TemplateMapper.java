@@ -27,8 +27,7 @@ public interface TemplateMapper {
 	TemplateFieldDTO toFieldDto(TemplateField field);
 
 	/**
-	 * Hidden fields are server-only semantic bindings: drop the whole FIELD element so clients
-	 * render exactly what they did before the binding existed.
+	 * Bỏ toàn bộ phần tử FIELD ẩn khi dựng DTO để app chỉ nhận những trường cần hiển thị.
 	 */
 	default List<TemplateElementDTO> toElementDtos(List<TemplateElement> elements) {
 		if (elements == null) {

@@ -13,7 +13,7 @@ import vn.ptit.snapvocab.user.domain.User;
 @Repository
 public interface UserRepository extends JpaRepository<User, Long> {
 
-	// Rely on MariaDB/MySQL case-insensitive (_ci) collation so queries seek the unique `email` B-Tree index instead of scanning with LOWER(email).
+	// Dùng collation không phân biệt hoa thường để tìm email trên chỉ mục duy nhất.
 	@EntityGraph(attributePaths = "authorities")
 	@Query("SELECT u FROM User u WHERE u.email = :email")
 	Optional<User> findOneWithAuthoritiesByEmailIgnoreCase(@Param("email") String email);
@@ -25,7 +25,7 @@ public interface UserRepository extends JpaRepository<User, Long> {
 
 	long countByActivatedTrue();
 
-	/** Economy operations lock the user row first (shop.md §7.1) to serialize coin/item changes per user. */
+	/** Khóa user trước khi thay đổi coin hoặc item để các lượt ghi của tài khoản được tuần tự. */
 	@Lock(LockModeType.PESSIMISTIC_WRITE)
 	@Query("SELECT u FROM User u WHERE u.id = :id")
 	Optional<User> findByIdForUpdate(@Param("id") Long id);

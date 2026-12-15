@@ -1,8 +1,8 @@
 package vn.ptit.snapvocab.progress.domain.dto;
 
 /**
- * {@code totalWords} is the study library (own collections plus started system ones), the base of the learned split;
- * {@code savedWords} counts only the learner's own collections, the words they actually saved.
+ * totalWords là số thẻ trong thư viện học, gồm bộ riêng và bộ hệ thống đã bắt đầu học.
+ * savedWords chỉ đếm thẻ trong bộ cá nhân.
  */
 public record ProgressSummaryDTO(
 		long totalWords,

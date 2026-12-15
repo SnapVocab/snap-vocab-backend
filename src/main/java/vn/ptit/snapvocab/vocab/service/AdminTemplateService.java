@@ -40,9 +40,9 @@ import vn.ptit.snapvocab.vocab.exception.ContentException;
 import vn.ptit.snapvocab.vocab.repository.SchemaAttributeGroupRepository;
 
 /**
- * Admin › Mẫu thẻ writes for SYSTEM schemas (FR-13.07, snapAdmin templates_ui.md §8): edit a template's elements, make
- * a template the schema default. The app draws learners' cards with the default template; Quiz reads the template a
- * topic chose. A learner's forked schema is never touched.
+ * Admin sửa bố cục hoặc đặt mẫu mặc định cho schema hệ thống.
+ * App dùng mẫu mặc định khi vẽ thẻ. Quiz đọc template đang gắn với topic.
+ * Mẫu thuộc schema riêng của người học được quản lý qua luồng khác.
  */
 @Service
 @RequiredArgsConstructor
@@ -56,6 +56,7 @@ public class AdminTemplateService {
 	@PersistenceContext
 	private EntityManager em;
 
+	/** Kiểm tra phiên bản và ràng buộc của mẫu hệ thống trước khi sửa bố cục. */
 	@Transactional
 	@Caching(evict = {@CacheEvict(cacheNames = "topic-tree", allEntries = true)})
 	public TemplateDTO update(Long id, UpdateTemplateRequest request) {
@@ -82,7 +83,7 @@ public class AdminTemplateService {
 		List<String> backBefore = side(template, CardSide.BACK);
 		String nameBefore = template.getName();
 
-		// (template_id, position) is unique: park every row on a negative position before numbering 0..n.
+		// Vị trí phải duy nhất theo template. Tạm chuyển các phần tử sang vị trí âm rồi mới đánh số lại từ 0.
 		int parked = -1;
 		for (TemplateElement e : template.getElements()) {
 			e.setPosition(parked--);
@@ -114,7 +115,7 @@ public class AdminTemplateService {
 			e.setPosition(next.size());
 			next.add(e);
 		}
-		// Elements the body left out: orphanRemoval deletes them with their field (cascade ALL).
+		// Phần tử không còn trong request sẽ bị orphanRemoval xóa cùng field theo cascade.
 		visible.values().forEach(template::removeElement);
 		for (TemplateElement e : next) {
 			if (e.getId() == null) {
@@ -139,8 +140,8 @@ public class AdminTemplateService {
 	}
 
 	/**
-	 * Moves the schema's default flag to this template: every learner's flashcards of the schema are drawn with it
-	 * from the app's next load. Quiz is unchanged (topics keep the template they chose).
+	 * Chuyển cờ mặc định của schema sang template này. Lần tải sau, app dùng nó để vẽ thẻ của schema.
+	 * Quiz vẫn đọc template mà topic đã chọn.
 	 */
 	@Transactional
 	@Caching(evict = {@CacheEvict(cacheNames = "topic-tree", allEntries = true)})
@@ -152,8 +153,7 @@ public class AdminTemplateService {
 		if (template.isDefault()) {
 			return templateMapper.toDto(template);
 		}
-		// The default draws every learner's flashcard. On prod (2026-11-09) LISTENING and REVERSE hold only hidden Quiz
-		// bindings: as default they would give every card two blank sides.
+		// Template mặc định cần phần tử hiển thị. Template cũ chỉ có binding ẩn sẽ làm cả hai mặt thẻ trống.
 		for (CardSide side : CardSide.values()) {
 			if (template.getElements().stream().noneMatch(e -> e.getSide() == side && e.getType() == TemplateElementType.FIELD
 					&& e.getField() != null && !e.getField().isHidden())) {
@@ -185,13 +185,13 @@ public class AdminTemplateService {
 	private Template lockSystemTemplate(Long id) {
 		Template template = em.find(Template.class, id, LockModeType.PESSIMISTIC_WRITE);
 		if (template == null || !template.getSchema().isSystem()) {
-			// A learner's forked schema keeps its own copy (templates_ui.md §1 "Bản riêng").
+			// Luồng admin chỉ sửa template hệ thống. Các bản sao cá nhân được giữ nguyên.
 			throw new ResourceNotFoundException("System template not found: " + id);
 		}
 		return template;
 	}
 
-	/** §5.4 save rules: same as the editor, plus what only the server knows (ids, attributes, hidden bindings). */
+	/** Kiểm tra giống form chỉnh sửa, rồi xác minh thêm ID, attribute và binding ẩn mà server quản lý. */
 	private static void check(UpdateTemplateRequest request, Map<Long, SchemaAttribute> attributes,
 			Map<Long, TemplateElement> visible, List<TemplateElement> hidden) {
 		List<TemplateField> fields = new ArrayList<>();
@@ -251,7 +251,7 @@ public class AdminTemplateService {
 		field.setHidden(false);
 	}
 
-	/** One line per visible element, for the audit row: what the side shows, in order. */
+	/** Dựng dữ liệu audit theo mặt và thứ tự để thấy từng phần tử hiển thị trên thẻ. */
 	private static List<String> side(Template template, CardSide side) {
 		return template.getElements().stream()
 				.filter(e -> e.getSide() == side && (e.getField() == null || !e.getField().isHidden()))

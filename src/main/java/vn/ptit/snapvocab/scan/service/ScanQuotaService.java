@@ -21,9 +21,8 @@ import vn.ptit.snapvocab.user.repository.UserRepository;
 import vn.ptit.snapvocab.scan.exception.ScanException;
 
 /**
- * Daily scan quota, counted from {@code scan_requests} rather than a separate
- * counter: a scan uses quota while it is PENDING/PROCESSING/DONE, and a FAILED
- * scan stops counting by itself, so there is no refund logic to get wrong.
+ * Đếm quota theo trạng thái trong bảng scan_requests. PENDING, PROCESSING và DONE chiếm lượt.
+ * Job chuyển sang FAILED sẽ tự được loại khỏi phép đếm.
  */
 @Service
 public class ScanQuotaService {
@@ -49,6 +48,7 @@ public class ScanQuotaService {
 		this.clock = clock;
 	}
 
+	/** Tính giới hạn, lượt đã dùng, lượt còn lại và mốc reset theo múi giờ cấu hình. */
 	public ScanQuotaDTO quota(Long userId) {
 		int used = (int) countToday(userId);
 		int limit = properties.getQuotaPerDay();
@@ -56,13 +56,17 @@ public class ScanQuotaService {
 	}
 
 	/**
-	 * Creates the scan row if the user has quota left.
+	 * Kiểm tra số lượt còn lại rồi ghi ScanRequest để giữ lượt cho user.
 	 *
-	 * <p>Count-then-insert is not atomic, so two simultaneous requests could both
-	 * see 19/20. A per-user lock serialises them, and the insert commits before
-	 * the lock is released so the next holder's count includes it.
+	 * <p>Ví dụ user đã dùng 19/20 lượt: khóa Redis theo user buộc hai request gửi cùng lúc
+	 * phải lần lượt đếm quota. Request đầu commit job trước khi nhả khóa, nên request sau
+	 * sẽ thấy đã dùng đủ 20 lượt.
 	 *
-	 * @throws ScanException QUOTA_EXCEEDED, with {@link ScanQuotaDTO} as details
+	 * @param userId người đang yêu cầu scan.
+	 * @param objectKey key ảnh trên MinIO, có thể null nếu ảnh được gửi theo luồng multipart cũ.
+	 * @param initialStatus PENDING cho job xếp hàng, PROCESSING cho luồng multipart cũ.
+	 * @return ScanRequest đã được ghi vào DB.
+	 * @throws ScanException nếu hết quota hoặc không lấy được khóa để giữ lượt.
 	 */
 	public ScanRequest reserve(Long userId, String objectKey, ScanStatus initialStatus) {
 		RLock lock = redissonClient.getLock("scan:quota-lock:" + userId);
@@ -79,8 +83,7 @@ public class ScanQuotaService {
 		try {
 			ScanRequest reserved = transactionTemplate.execute(status -> {
 				if (quota(userId).remaining() <= 0) {
-					// Recorded for the Admin's "hết lượt" count (admin_overview_backend.md G1). FAILED never counts
-					// toward quota, so this row costs the user nothing.
+					// Ghi lần bị từ chối để admin thống kê lượt hết quota. Trạng thái FAILED không chiếm lượt.
 					scanRequestRepository.save(ScanRequest.builder()
 							.id(UUID.randomUUID().toString())
 							.user(userRepository.getReferenceById(userId))
@@ -100,6 +103,7 @@ public class ScanQuotaService {
 						.build());
 			});
 			if (reserved == null) {
+				// Ném lỗi sau khi transaction đã commit để giữ lại bản ghi hết lượt cho admin.
 				throw new ScanException(ScanErrorCode.QUOTA_EXCEEDED,
 						"Daily scan quota used up for user " + userId, quota(userId), null);
 			}
@@ -114,7 +118,7 @@ public class ScanQuotaService {
 				userId, ScanStatus.COUNTED, startOfDay(0));
 	}
 
-	/** Midnight in the quota zone, {@code daysFromToday} days from today. */
+	/** Lấy đầu ngày theo múi giờ tính quota, dịch {@code daysFromToday} ngày so với hôm nay. */
 	private Instant startOfDay(int daysFromToday) {
 		ZoneId zone = ZoneId.of(properties.getZone());
 		return LocalDate.now(clock.withZone(zone)).plusDays(daysFromToday).atStartOfDay(zone).toInstant();

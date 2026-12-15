@@ -13,8 +13,7 @@ import org.springframework.stereotype.Component;
 import vn.ptit.snapvocab.leaderboard.domain.LeaderboardSnapshot;
 
 /**
- * The module's only boundary with Redis (leaderboard_backend.md §5.5). Snapshots are JSON strings, not
- * JsonJacksonCodec values, so renaming a class never makes a stored snapshot unreadable (KT-02).
+ * Điểm đọc ghi Redis của bảng xếp hạng. Lưu JSON dạng chuỗi để dữ liệu không phụ thuộc tên lớp Java.
  */
 @Component
 @RequiredArgsConstructor
@@ -22,7 +21,7 @@ public class LeaderboardSnapshotStore {
 
 	private static final String LOCK_KEY = "leaderboard:v1:lock";
 	private static final String STALE_KEY = "leaderboard:v1:stale";
-	/** Longer than any refresh; Redisson frees the lock after this even if the holder died. */
+	/** Thời gian giữ khóa đủ cho một lượt tính bảng. Redis tự nhả sau hạn nếu tiến trình dừng giữa chừng. */
 	private static final Duration LOCK_LEASE = Duration.ofSeconds(60);
 
 	private final RedissonClient redissonClient;
@@ -38,17 +37,17 @@ public class LeaderboardSnapshotStore {
 				.set(write(snapshot), ttl.toMillis(), TimeUnit.MILLISECONDS);
 	}
 
-	/** Every cached window is out of date; kept in Redis so whichever instance refreshes next sees it. */
+	/** Báo mọi kỳ đang cache cần làm mới. Instance chạy lượt sau sẽ đọc được cờ này. */
 	public void markStale(Duration ttl) {
 		redissonClient.<String>getBucket(STALE_KEY, StringCodec.INSTANCE).set("1", ttl.toMillis(), TimeUnit.MILLISECONDS);
 	}
 
-	/** Reads and clears the {@link #markStale} mark in one step. */
+	/** Đọc và xóa cờ làm mới của {@link #markStale} trong một thao tác. */
 	public boolean takeStale() {
 		return redissonClient.<String>getBucket(STALE_KEY, StringCodec.INSTANCE).getAndDelete() != null;
 	}
 
-	/** Runs {@code work} holding the cluster-wide refresh lock; returns null if the lock was not free within {@code wait}. */
+	/** Chạy {@code work} dưới khóa làm mới dùng chung các instance. Trả null nếu hết thời gian chờ khóa. */
 	public <T> T withLock(Duration wait, Supplier<T> work) {
 		RLock lock = redissonClient.getLock(LOCK_KEY);
 		try {

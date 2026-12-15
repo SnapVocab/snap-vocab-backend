@@ -3,8 +3,7 @@ package vn.ptit.snapvocab.scan.domain.dto.scan;
 import jakarta.validation.constraints.NotBlank;
 
 /**
- * @param contentType image/jpeg, image/png or image/webp; the app must PUT the
- *                    file with exactly this Content-Type
+ * @param contentType kiểu ảnh image/jpeg, image/png hoặc image/webp. App dùng chính kiểu này trong request PUT.
  */
 public record ScanUploadUrlRequest(@NotBlank String contentType) {
 }

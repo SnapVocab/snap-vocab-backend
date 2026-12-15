@@ -113,18 +113,18 @@ public class User extends BaseTimeEntity {
 	@Builder.Default
 	private boolean activated = false;
 
-	/** Locked by an admin (never {@code activated}): no new tokens while set; learning data is kept. */
+	/** Thông tin khóa do admin đặt riêng với activated. Từ chối cấp token mới và giữ dữ liệu học khi bị khóa. */
 	@Column(name = "banned_at")
 	private Instant bannedAt;
 
 	@Column(name = "ban_reason", length = 500)
 	private String banReason;
 
-	/** Email of the admin who locked the account, as it was then. */
+	/** Email của admin thực hiện khóa tại thời điểm thao tác. */
 	@Column(name = "banned_by", length = 254)
 	private String bannedBy;
 
-	/** Team/QA account (PD-ANL-02): statistics only, Admin stats leave it out; not a permission. */
+	/** Đánh dấu tài khoản nội bộ để lọc thống kê. Quyền truy cập được quản lý riêng. */
 	@Column(name = "is_internal", nullable = false, columnDefinition = "BOOLEAN NOT NULL DEFAULT FALSE")
 	@Builder.Default
 	private boolean internal = false;
@@ -134,8 +134,8 @@ public class User extends BaseTimeEntity {
 	private String bio;
 
 	/**
-	 * The topic a word is saved to when the learner has not picked one (buss_mainflow.md BF-07 step 2). A plain id,
-	 * not a foreign key: the learner may delete that topic, and the next save then creates a new one.
+	 * ID topic mặc định khi user lưu từ mà chưa chọn chỗ lưu.
+	 * Lưu ID thường để user có thể xóa topic, lượt lưu sau sẽ tìm hoặc tạo lại.
 	 */
 	@Column(name = "default_topic_id")
 	private Long defaultTopicId;
@@ -144,7 +144,7 @@ public class User extends BaseTimeEntity {
 	@Builder.Default
 	private List<Collection> collections = new ArrayList<>();
 
-	// Legacy rows can hold NULL although database.md says NOT NULL DEFAULT 0; every caller unboxes these.
+	// Dữ liệu cũ có thể có bộ đếm null, cần chuẩn hóa trước khi đọc dưới dạng số.
 	public Long getExp() {
 		return exp == null ? 0L : exp;
 	}
@@ -157,7 +157,7 @@ public class User extends BaseTimeEntity {
 		return streakDays == null ? 0 : Math.max(0, streakDays);
 	}
 
-	/** Normalize legacy null/negative counters before Hibernate validates an updated user. */
+	/** Đưa giá trị null hoặc âm của dữ liệu cũ về giá trị hợp lệ trước khi Hibernate cập nhật. */
 	@PrePersist
 	@PreUpdate
 	void normalizeStreak() {

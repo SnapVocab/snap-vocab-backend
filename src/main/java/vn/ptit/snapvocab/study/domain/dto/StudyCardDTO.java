@@ -6,8 +6,8 @@ import vn.ptit.snapvocab.vocab.domain.dto.topic.TopicItemData;
 import vn.ptit.snapvocab.vocab.domain.enumeration.CardState;
 
 /**
- * {@code collectionName} is the source tag shown on a card when one session mixes collections.
- * {@code forgetCount} counts every "Quên" so far; {@code mnemonic} is the learner's own AI mnemonic, or null.
+ * collectionName cho biết bộ từ nguồn khi phiên trộn nhiều bộ.
+ * forgetCount là số lần đã quên và mnemonic là mẹo của riêng user, nếu đã tạo.
  */
 public record StudyCardDTO(
 		TopicItemData item,

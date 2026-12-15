@@ -1,7 +1,7 @@
 package vn.ptit.snapvocab.scan.domain.dto.scan;
 
 /**
- * Mirrors the AI service's error body: {@code {"error": {"code", "message"}}}.
+ * Body lỗi của AI, chứa code và message trong đối tượng error.
  */
 public record AiErrorResponseDTO(Detail error) {
 

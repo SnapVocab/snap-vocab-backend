@@ -4,12 +4,9 @@ import io.github.openspacedrepetition.Rating;
 import java.time.Instant;
 
 /**
- * One persisted rating, published synchronously in the review transaction.
- *
- * <p>PD-ANL-07, the card as it was just before this rating (admin_analytics_backend.md §5.4), all null when
- * {@code snapvocab.study.review-metadata} is off: stateBefore = fsrs_records.state, NEW when the card had no record;
- * daysSinceLastReview = whole days from its previous rating to this one, as FSRS counts them; retrievability = FSRS
- * recall probability at this rating, 0–1. The two numbers are null on a card's first rating.
+ * Sự kiện của một rating đã được lưu, phát đồng bộ trong transaction chấm thẻ.
+ * Khi bật review-metadata, lấy trạng thái thẻ, số ngày từ lần ôn trước và xác suất nhớ ngay trước rating.
+ * Thẻ chưa có lịch được ghi trạng thái NEW. Hai giá trị số để trống ở lần ôn đầu.
  */
 public record SrsReviewCompletedEvent(Long userId, Long collectionId, Long topicItemId,
 		int reviewNumber, Rating rating, Instant reviewedAt, String idempotencyKey, String stateBefore,
@@ -21,8 +18,7 @@ public record SrsReviewCompletedEvent(Long userId, Long collectionId, Long topic
 	}
 
 	/**
-	 * With an Idempotency-Key the client's key identifies the rating, so a retried POST finds it and replays.
-	 * Without one (older apps), the card's locked, increasing reps identifies each accepted rating.
+	 * Nếu request có Idempotency-Key, dùng nó để nhận diện lượt gửi lại. Với app cũ thiếu key, dùng số lần ôn đã tăng dưới khóa của thẻ để nhận diện từng rating được chấp nhận.
 	 */
 	public String sourceKey() {
 		return idempotencyKey != null ? keyedSourceKey(userId, idempotencyKey)

@@ -14,7 +14,7 @@ import vn.ptit.snapvocab.audit.domain.enumeration.AuditAction;
 import vn.ptit.snapvocab.audit.domain.enumeration.AuditArea;
 import vn.ptit.snapvocab.audit.domain.enumeration.AuditTargetType;
 
-/** §5.5. "Base set" = the period plus the target, if any; the summary queries see only that. */
+/** Truy vấn tổng hợp chỉ dùng khoảng thời gian và đối tượng nếu có, trước các bộ lọc chi tiết. */
 @Repository
 public interface AdminAuditLogRepository extends JpaRepository<AdminAuditLog, Long> {
 

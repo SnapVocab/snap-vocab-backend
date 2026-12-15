@@ -16,7 +16,7 @@ import lombok.Getter;
 import lombok.NoArgsConstructor;
 import vn.ptit.snapvocab.common.domain.BaseCreatedAtEntity;
 
-/** Append-only; one row per (mission, action) so an action advances each mission at most once (daily_mission.md §7.3). */
+/** Ghi một dòng cho mỗi cặp nhiệm vụ và hành động để tránh tăng tiến độ hai lần. */
 @Entity
 @Table(name = "user_daily_mission_progress_logs",
 		uniqueConstraints = @UniqueConstraint(name = "uq_mission_progress_logs_source",

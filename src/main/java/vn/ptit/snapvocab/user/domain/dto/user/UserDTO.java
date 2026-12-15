@@ -54,7 +54,7 @@ public class UserDTO {
 
 	private Instant updatedAt;
 
-	/** Shop state for GET/PUT /api/users/me only (shop.md §10.1); null on other responses such as login. */
+	/** Thông tin Shop dành cho API đọc và sửa hồ sơ. Các phản hồi như đăng nhập có thể để trống. */
 	private EquippedDTO equipped;
 
 	private InventoryDTO.ActiveBooster activeBooster;

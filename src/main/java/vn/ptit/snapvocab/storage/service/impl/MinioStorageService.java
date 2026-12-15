@@ -28,6 +28,7 @@ import vn.ptit.snapvocab.security.SecurityUtils;
 import vn.ptit.snapvocab.storage.service.StorageService;
 import vn.ptit.snapvocab.common.exception.BadRequestAlertException;
 
+/** Tạo URL có chữ ký, đọc metadata và quản lý object lưu trên MinIO. */
 @Service
 public class MinioStorageService implements StorageService {
 
@@ -48,8 +49,10 @@ public class MinioStorageService implements StorageService {
 		this.userRepository = userRepository;
 	}
 
+	/** Kiểm tra loại ảnh theo tên file và tạo URL PUT cho một key avatar mới. */
 	@Override
 	public PresignedUploadResponse createUploadUrl(String fileName) {
+		// Tạo object key riêng cho avatar rồi ký URL PUT để app gửi ảnh trực tiếp lên MinIO.
 		if (!StringUtils.hasText(fileName)) {
 			throw new BadRequestAlertException("Avatar file name is required");
 		}
@@ -61,6 +64,7 @@ public class MinioStorageService implements StorageService {
 		return createUploadUrl(AVATAR_PREFIX + UUID.randomUUID() + "." + extension, contentType);
 	}
 
+	/** Ký URL PUT có thời hạn cho object key mà caller đã chọn. */
 	@Override
 	public PresignedUploadResponse createUploadUrl(String objectName, String contentType) {
 		long expirySeconds = 300;
@@ -99,8 +103,10 @@ public class MinioStorageService implements StorageService {
 		};
 	}
 
+	/** Trả URL đọc theo object key, dùng đường dẫn public hoặc chữ ký có thời hạn. */
 	@Override
 	public String createDownloadUrl(String objectName) {
+		// Key public dùng đường dẫn ổn định. Key riêng tư cần URL GET có chữ ký và thời hạn.
 		if (objectName.startsWith("public/")) {
 			UriComponentsBuilder url = StringUtils.hasText(properties.getPublicBaseUrl())
 					? UriComponentsBuilder.fromUriString(properties.getPublicBaseUrl())
@@ -120,12 +126,13 @@ public class MinioStorageService implements StorageService {
 		}
 	}
 
+	/** Kiểm tra object tồn tại thông qua metadata của MinIO. */
 	@Override
 	public boolean exists(String objectName) {
 		return sizeOf(objectName).isPresent();
 	}
 
-	/** BF-04: an avatar must be an image of at most 5MB, checked server side. */
+	/** kiểm tra prefix, đuôi file ảnh và giới hạn 5 MB ở backend. */
 	private void validateAvatar(String objectName) {
 		if (!objectName.startsWith(AVATAR_PREFIX)) {
 			throw new BadRequestAlertException("Avatar must be uploaded under " + AVATAR_PREFIX);
@@ -139,6 +146,7 @@ public class MinioStorageService implements StorageService {
 		}
 	}
 
+	/** Đọc kích thước object từ metadata. Trả rỗng khi object không tồn tại. */
 	@Override
 	public Optional<Long> sizeOf(String objectName) {
 		try {
@@ -158,6 +166,7 @@ public class MinioStorageService implements StorageService {
 		}
 	}
 
+	/** Đọc toàn bộ bytes của object bằng kết nối MinIO nội bộ. */
 	@Override
 	public byte[] download(String objectName) {
 		try (GetObjectResponse object = minioClient.getObject(
@@ -171,13 +180,16 @@ public class MinioStorageService implements StorageService {
 		}
 	}
 
+	/** Xác nhận ảnh đã upload, kiểm tra điều kiện avatar và gắn object key vào user. */
 	@Override
 	@Transactional
 	public String confirmUpload(String objectName, UploadPurpose purpose) {
+		// Ví dụ public/avatars/7c1.jpg là key nhận từ bước xin URL. statObject xác nhận file đã có trong bucket.
 		if (!exists(objectName)) {
 			throw new BadRequestAlertException("Uploaded object not found in storage: " + objectName);
 		}
 
+		// Tạo URL để app đọc ảnh, độc lập với URL PUT ngắn hạn đã dùng khi tải lên.
 		String downloadUrl = createDownloadUrl(objectName);
 
 		switch (purpose) {
@@ -187,7 +199,7 @@ public class MinioStorageService implements StorageService {
 						.orElseThrow(() -> new RuntimeException("Not authenticated"));
 				User user = userRepository.findOneByEmailIgnoreCase(email)
 						.orElseThrow(() -> new RuntimeException("User not found"));
-				// Keep the key so changing the public/CDN base URL does not require DB updates.
+				// Lưu object key để khi đổi địa chỉ public/CDN chỉ cần đổi cấu hình.
 				user.setAvatarUrl(objectName);
 				userRepository.save(user);
 			}
@@ -196,6 +208,7 @@ public class MinioStorageService implements StorageService {
 		return downloadUrl;
 	}
 
+	/** Xóa object khỏi bucket theo key. */
 	@Override
 	public void delete(String objectName) {
 		try {

@@ -9,7 +9,7 @@ import vn.ptit.snapvocab.shop.domain.BoosterActivation;
 @Repository
 public interface BoosterActivationRepository extends JpaRepository<BoosterActivation, Long> {
 
-	/** Active ⇔ expiresAt > now (lazy expiry, no status column). At most one exists per user (§7.3). */
+	/** Booster còn chạy khi expiresAt sau hiện tại. Theo quy tắc mỗi user có tối đa một booster đang hoạt động. */
 	Optional<BoosterActivation> findFirstByUserIdAndExpiresAtAfterOrderByExpiresAtDesc(Long userId, Instant now);
 
 	Optional<BoosterActivation> findByUserIdAndIdempotencyKey(Long userId, String idempotencyKey);

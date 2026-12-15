@@ -4,10 +4,10 @@ import java.time.Instant;
 import java.util.List;
 import vn.ptit.snapvocab.xp.domain.XpSourceType;
 
-/** {@code GET /api/gamification/xp} (MH-STATS-02, Home). {@code level} is null when no level is configured. */
+/** Thông tin XP, cấp hiện tại và hoạt động XP gần đây để hiển thị trong app. */
 public record XpOverviewDTO(long totalXp, LevelInfo level, List<XpEvent> recentEvents) {
 
-	/** Max level: {@code nextLevelXp = null}, {@code progress = 1}. */
+	/** Ở cấp tối đa, nextLevelXp rỗng và progress bằng 1. */
 	public record LevelInfo(int levelNumber, String title, long minXp, Long nextLevelXp, double progress) {
 	}
 

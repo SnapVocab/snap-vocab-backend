@@ -1,5 +1,5 @@
 package vn.ptit.snapvocab.notification.domain.dto;
 
-/** A8. */
+/** Kết quả phát thông báo hệ thống. */
 public record SystemNotificationResultDTO(Long notificationId, int recipientCount) {
 }

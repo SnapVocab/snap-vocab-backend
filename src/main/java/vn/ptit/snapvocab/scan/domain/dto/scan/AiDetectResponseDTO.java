@@ -4,7 +4,7 @@ import com.fasterxml.jackson.annotation.JsonProperty;
 import java.util.List;
 
 /**
- * Mirrors the AI service's {@code DetectResponse} schema (snap-vocab-ai: app/schemas.py).
+ * Phản hồi nhận diện đồng bộ từ AI, gồm nhãn, kích thước ảnh và thời gian xử lý.
  */
 public record AiDetectResponseDTO(
 		@JsonProperty("request_id") String requestId,

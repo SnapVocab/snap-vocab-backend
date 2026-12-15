@@ -51,7 +51,7 @@ public class FormatRestResponse implements ResponseBodyAdvice<Object> {
 		RestResponse<Object> res = new RestResponse<>();
 		res.setStatusCode(status);
 
-		// success
+		// Bọc DTO thành công vào data. Body lỗi đã được exception handler tạo ở bước trước.
 		if (status < 400) {
 			res.setData(body);
 			return res;

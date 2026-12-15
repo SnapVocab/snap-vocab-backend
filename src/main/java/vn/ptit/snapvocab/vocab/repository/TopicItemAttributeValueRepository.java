@@ -16,8 +16,8 @@ public interface TopicItemAttributeValueRepository extends JpaRepository<TopicIt
 	long countByAttributeId(Long attributeId);
 
 	/**
-	 * [lowercased word, topicId, topicName, collectionId, collectionName] for each of the learner's own topics that
-	 * holds one of {@code words} as its TARGET_WORD (bound by the topic's active template).
+	 * Tra các topic cá nhân có trường TARGET_WORD khớp một từ trong danh sách.
+	 * Trả chữ thường của từ cùng ID và tên topic, collection để app gắn vào danh sách từ đã lưu.
 	 */
 	@Query("""
 			SELECT DISTINCT LOWER(TRIM(v.value)), t.id, t.name, c.id, c.name
@@ -37,7 +37,7 @@ public interface TopicItemAttributeValueRepository extends JpaRepository<TopicIt
 			@Param("role") vn.ptit.snapvocab.vocab.domain.enumeration.SemanticRole role,
 			@Param("words") Collection<String> words);
 
-	/** Every word bound as {@code role} in collections of {@code type}, e.g. the curated system vocabulary. */
+	/** Lấy giá trị mang role được chọn trong các bộ từ thuộc loại yêu cầu. */
 	@Query("""
 			SELECT DISTINCT TRIM(v.value)
 			FROM TopicItemAttributeValue v
@@ -89,8 +89,8 @@ public interface TopicItemAttributeValueRepository extends JpaRepository<TopicIt
 	List<Object[]> findFlatValuesByTopicIds(@Param("topicIds") Collection<Long> topicIds);
 
 	/**
-	 * [itemId, semanticRole, value] of {@code itemIds} for the given roles, bound through each item's topic's active
-	 * template; repeated groups come in their order (first definition / example first).
+	 * Đọc theo lô item, role và giá trị qua template đang dùng của từng topic.
+	 * Giữ thứ tự nhóm lặp để service lấy được nghĩa hoặc ví dụ đầu tiên.
 	 */
 	@Query("""
 			SELECT ti.id, f.semanticRole, v.value
@@ -106,7 +106,7 @@ public interface TopicItemAttributeValueRepository extends JpaRepository<TopicIt
 	List<Object[]> findRoleValuesOfItems(@Param("itemIds") Collection<Long> itemIds,
 			@Param("roles") Collection<vn.ptit.snapvocab.vocab.domain.enumeration.SemanticRole> roles);
 
-	/** [itemId, attribute name, value] of {@code itemIds}; the fallback for topics whose template binds no roles. */
+	/** Đọc item, tên trường và giá trị làm phương án dự phòng khi template thiếu binding. */
 	@Query("""
 			SELECT ti.id, sa.name, v.value
 			FROM TopicItemAttributeValue v

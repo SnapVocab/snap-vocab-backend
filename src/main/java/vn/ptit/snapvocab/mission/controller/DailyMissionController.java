@@ -17,7 +17,7 @@ import vn.ptit.snapvocab.mission.domain.dto.MissionClaimResultDTO;
 import vn.ptit.snapvocab.mission.service.DailyMissionService;
 import vn.ptit.snapvocab.security.SecurityUtils;
 
-/** Learner Daily Mission API (daily_mission.md §8). The owner is always the JWT subject. */
+/** API đọc nhiệm vụ và nhận thưởng của người học. Lấy user hiện tại từ thông tin JWT. */
 @RestController
 @RequestMapping("/api/me/daily-missions")
 @RequiredArgsConstructor
@@ -27,13 +27,14 @@ public class DailyMissionController {
 	private final DailyMissionService dailyMissionService;
 
 	@GetMapping
-	@Operation(summary = "Today's five missions (Asia/Ho_Chi_Minh), assigned on first call")
+	@Operation(summary = "Lấy năm nhiệm vụ hôm nay theo giờ Việt Nam, gán bộ ở lần gọi đầu tiên")
 	public ResponseEntity<DailyMissionsDTO> today() {
 		return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(dailyMissionService.getToday(currentUserId()));
 	}
 
+	/** User lấy từ JWT, missionId lấy từ đường dẫn. Khóa request giúp nhận lại biên nhận cũ nếu gửi lại. */
 	@PostMapping("/{id}/claim")
-	@Operation(summary = "Claim one completed mission of today; replay-safe via Idempotency-Key")
+	@Operation(summary = "Nhận thưởng cho một nhiệm vụ đã hoàn thành hôm nay. Idempotency-Key giúp xử lý khi app gửi lại")
 	public ResponseEntity<MissionClaimResultDTO> claim(@PathVariable Long id,
 			@RequestHeader(value = "Idempotency-Key", required = false) String idempotencyKey) {
 		return ResponseEntity.ok(dailyMissionService.claim(currentUserId(), id, idempotencyKey));

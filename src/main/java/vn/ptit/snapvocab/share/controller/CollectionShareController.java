@@ -31,13 +31,13 @@ public class CollectionShareController {
 	private final CollectionShareService shareService;
 
 	@GetMapping("/collections/{collectionId:[0-9]+}/share")
-	@Operation(summary = "Sharing state of one of the learner's collections (code shown as SV-XXXX-XXXX)")
+	@Operation(summary = "Xem trạng thái chia sẻ bộ từ của mình. Mã có dạng SV-XXXX-XXXX")
 	public ResponseEntity<ShareStatusDTO> status(@PathVariable Long collectionId) {
 		return ResponseEntity.ok(shareService.status(currentUserId(), collectionId));
 	}
 
 	@PostMapping("/collections/{collectionId:[0-9]+}/share")
-	@Operation(summary = "Turn sharing on (a new code when it was off); already on keeps the code")
+	@Operation(summary = "Bật chia sẻ. Giữ mã hiện tại nếu đang bật và cấp mã mới nếu đang tắt")
 	public ResponseEntity<ShareStatusDTO> enable(@PathVariable Long collectionId,
 			@RequestBody(required = false) ShareSettingsRequest request) {
 		return ResponseEntity.ok(shareService.enable(currentUserId(), collectionId,
@@ -45,27 +45,29 @@ public class CollectionShareController {
 	}
 
 	@PatchMapping("/collections/{collectionId:[0-9]+}/share")
-	@Operation(summary = "Change whether imports of the current code take card images")
+	@Operation(summary = "Đổi tùy chọn sao chép ảnh cho những lượt nhập sau bằng mã hiện tại")
 	public ResponseEntity<ShareStatusDTO> update(@PathVariable Long collectionId,
 			@RequestBody ShareSettingsRequest request) {
 		return ResponseEntity.ok(shareService.update(currentUserId(), collectionId, request.includeImages()));
 	}
 
 	@DeleteMapping("/collections/{collectionId:[0-9]+}/share")
-	@Operation(summary = "Turn sharing off; copies already made stay with their learners")
+	@Operation(summary = "Tắt chia sẻ. Các bản sao đã nhập vẫn thuộc người nhận")
 	public ResponseEntity<Void> disable(@PathVariable Long collectionId) {
 		shareService.disable(currentUserId(), collectionId);
 		return ResponseEntity.noContent().build();
 	}
 
+	/** Trích mã trong văn bản rồi đọc thông tin chia sẻ. Bước này chưa sao chép bộ từ. */
 	@GetMapping("/shares/preview")
-	@Operation(summary = "What a code shares; `code` may be the whole pasted share message")
+	@Operation(summary = "Xem trước nội dung chia sẻ. code có thể là toàn bộ tin nhắn đã sao chép")
 	public ResponseEntity<SharePreviewDTO> preview(@RequestParam String code) {
 		return ResponseEntity.ok(shareService.preview(currentUserId(), code));
 	}
 
+	/** Dùng mã còn hiệu lực để tạo bản sao theo cấu hình ảnh đã chọn. Lần gửi lại có thể nhận ID bản sao đang giữ. */
 	@PostMapping("/shares/import")
-	@Operation(summary = "Copy the shared collection into the learner's library")
+	@Operation(summary = "Nhập bản sao của bộ từ được chia sẻ vào thư viện cá nhân")
 	public ResponseEntity<ShareImportResultDTO> importShare(@RequestBody ShareImportRequest request) {
 		return ResponseEntity.ok(shareService.importShare(currentUserId(), request.code()));
 	}

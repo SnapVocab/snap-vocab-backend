@@ -75,8 +75,8 @@ public class TemplateField {
 	private String color;
 
 	/**
-	 * Server-side semantic binding: resolved by Quiz through {@link #semanticRole} but never
-	 * rendered. The whole FIELD element is left out of template DTOs sent to clients.
+	 * Field ẩn gắn dữ liệu với semanticRole để Quiz đọc mà app không vẽ.
+	 * Khi chuyển template thành DTO, bỏ phần tử hiển thị tương ứng.
 	 */
 	@Builder.Default
 	@ColumnDefault("0")

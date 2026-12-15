@@ -14,6 +14,7 @@ import vn.ptit.snapvocab.story.domain.dto.UpsertAiProviderRequest;
 import vn.ptit.snapvocab.story.domain.enumeration.AiProviderType;
 import vn.ptit.snapvocab.story.repository.AiProviderConfigRepository;
 
+/** Quản lý cấu hình nhà cung cấp LLM, danh sách model và thao tác thử kết nối. */
 @Service
 @RequiredArgsConstructor
 public class AdminAiProviderService {
@@ -22,6 +23,7 @@ public class AdminAiProviderService {
 	private final ApiKeyCryptoService cryptoService;
 	private final LlmGatewayService llmGatewayService;
 
+	/** Trả danh sách cấu hình provider cho trang quản trị. */
 	@Transactional(readOnly = true)
 	public List<AiProviderDTO> listAll() {
 		return repository.findAllByOrderByPriorityAscIdAsc().stream()
@@ -29,6 +31,7 @@ public class AdminAiProviderService {
 				.toList();
 	}
 
+	/** Lưu cấu hình nhà cung cấp và mã hóa API key trước khi ghi DB. */
 	@Transactional
 	public AiProviderDTO create(UpsertAiProviderRequest req) {
 		AiProviderConfig entity = AiProviderConfig.builder()
@@ -46,6 +49,7 @@ public class AdminAiProviderService {
 		return toDto(repository.save(entity));
 	}
 
+	/** Cập nhật cấu hình của provider hiện tại và xử lý lại API key nếu có giá trị mới. */
 	@Transactional
 	public AiProviderDTO update(Long id, UpsertAiProviderRequest req) {
 		AiProviderConfig entity = findOrThrow(id);
@@ -74,12 +78,14 @@ public class AdminAiProviderService {
 		return toDto(repository.save(entity));
 	}
 
+	/** Xóa cấu hình provider theo ID. */
 	@Transactional
 	public void delete(Long id) {
 		AiProviderConfig entity = findOrThrow(id);
 		repository.delete(entity);
 	}
 
+	/** Dò danh sách model từ kết nối do admin khai báo. */
 	@Transactional(readOnly = true)
 	public List<AiModelOptionDTO> fetchModels(FetchModelsRequest req) {
 		AiProviderType type = req.getProviderType();
@@ -105,6 +111,7 @@ public class AdminAiProviderService {
 		return llmGatewayService.fetchModels(type, baseUrl, rawApiKey);
 	}
 
+	/** Thử cấu hình provider đã lưu và trả kết quả kiểm tra. */
 	@Transactional(readOnly = true)
 	public TestAiProviderResponse test(Long id) {
 		return llmGatewayService.testProvider(findOrThrow(id));

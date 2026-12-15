@@ -19,7 +19,7 @@ import vn.ptit.snapvocab.notification.domain.dto.UnreadCountDTO;
 import vn.ptit.snapvocab.notification.service.NotificationService;
 import vn.ptit.snapvocab.security.SecurityUtils;
 
-/** Learner inbox, MH-PROFILE-04 (notification.md §4.3 A1–A4). The owner is always the JWT subject. */
+/** API hộp thư của người học. Dùng user hiện tại từ JWT để đọc và đánh dấu thông báo. */
 @RestController
 @RequestMapping("/api/me/notifications")
 @RequiredArgsConstructor
@@ -29,26 +29,26 @@ public class NotificationController {
 	private final NotificationService notificationService;
 
 	@GetMapping
-	@Operation(summary = "Inbox, newest first; pass the previous page's nextCursor as cursor")
+	@Operation(summary = "Đọc hộp thư mới nhất trước. Dùng nextCursor của trang trước để đọc tiếp")
 	public ResponseEntity<NotificationPageDTO> list(@RequestParam(required = false) Long cursor,
 			@RequestParam(required = false) Integer size) {
 		return ResponseEntity.ok(notificationService.list(currentUserId(), cursor, size));
 	}
 
 	@GetMapping("/unread-count")
-	@Operation(summary = "Exact unread count for the Home bell")
+	@Operation(summary = "Đếm thông báo chưa đọc cho biểu tượng chuông trên màn hình chính")
 	public ResponseEntity<UnreadCountDTO> unreadCount() {
 		return ResponseEntity.ok(notificationService.unreadCount(currentUserId()));
 	}
 
 	@PutMapping("/{id}/read")
-	@Operation(summary = "Mark one notification read (idempotent)")
+	@Operation(summary = "Đánh dấu một thông báo đã đọc. Gửi lại giữ thời điểm đọc ban đầu")
 	public ResponseEntity<NotificationReadDTO> markRead(@PathVariable Long id) {
 		return ResponseEntity.ok(notificationService.markRead(currentUserId(), id));
 	}
 
 	@PostMapping("/read-all")
-	@Operation(summary = "Mark every unread notification read")
+	@Operation(summary = "Đánh dấu tất cả thông báo chưa đọc là đã đọc")
 	public ResponseEntity<ReadAllResultDTO> markAllRead() {
 		return ResponseEntity.ok(notificationService.markAllRead(currentUserId()));
 	}

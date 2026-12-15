@@ -3,7 +3,7 @@ package vn.ptit.snapvocab.study.domain.dto;
 import java.time.LocalDateTime;
 import vn.ptit.snapvocab.vocab.domain.enumeration.CollectionType;
 
-/** A row of "Bộ từ của bạn": own collections plus system collections the learner has started. */
+/** Một dòng trong danh sách Bộ từ của bạn. Gồm bộ riêng và bộ hệ thống mà người học đã bắt đầu. */
 public record StudyCollectionDTO(
 		Long id,
 		String name,

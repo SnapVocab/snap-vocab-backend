@@ -2,11 +2,11 @@ package vn.ptit.snapvocab.notification.domain.enumeration;
 
 import org.springframework.http.HttpStatus;
 
-/** notification.md §4.2. Bean-validation failures stay the shared {@code Validation failed}. */
+/** Lỗi Bean Validation dùng thông báo chung của backend. */
 public enum NotificationErrorCode {
 	INVALID_DEVICE_TOKEN(HttpStatus.BAD_REQUEST),
 	ROUTE_NOT_ALLOWED(HttpStatus.BAD_REQUEST),
-	/** Unknown id or someone else's: never tell which. */
+	/** Dùng cùng mã khi ID không tồn tại và khi thông báo thuộc người khác. */
 	NOTIFICATION_NOT_FOUND(HttpStatus.NOT_FOUND),
 	DUPLICATE_NOTIFICATION(HttpStatus.CONFLICT),
 	NOTIFICATION_ALREADY_REVOKED(HttpStatus.BAD_REQUEST),
