@@ -90,6 +90,13 @@ public class UserDailyMission extends BaseTimeEntity {
 	@Column(nullable = false, length = 255)
 	private String description;
 
+	/** English copy, sent when the request asks for {@code Accept-Language: en}; null falls back to the Vietnamese. */
+	@Column(name = "name_en", length = 100)
+	private String nameEn;
+
+	@Column(name = "description_en", length = 255)
+	private String descriptionEn;
+
 	@Enumerated(EnumType.STRING)
 	@JdbcTypeCode(SqlTypes.VARCHAR)
 	@Column(nullable = false, length = 20)
@@ -148,6 +155,8 @@ public class UserDailyMission extends BaseTimeEntity {
 				.code(template.getCode())
 				.name(template.getName())
 				.description(template.getDescription())
+				.nameEn(template.getNameEn())
+				.descriptionEn(template.getDescriptionEn())
 				.category(template.getCategory())
 				.triggerEvent(template.getTriggerEvent())
 				.minQuizAccuracyPercent(template.getMinQuizAccuracyPercent())

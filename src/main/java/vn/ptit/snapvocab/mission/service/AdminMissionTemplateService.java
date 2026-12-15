@@ -50,16 +50,17 @@ public class AdminMissionTemplateService {
 	static final int DESCRIPTION_MAX = 255;
 	static final Set<Integer> QUIZ_SIZES = Set.of(5, 10, 20);
 
-	private static final Set<String> CREATE_FIELDS = Set.of("code", "name", "description", "category",
-			"triggerEvent", "minQuizAccuracyPercent", "quizRequestedCount", "targetValue", "rewardCoin", "rewardXp",
+	private static final Set<String> CREATE_FIELDS = Set.of("code", "name", "description", "nameEn", "descriptionEn",
+			"category", "triggerEvent", "minQuizAccuracyPercent", "quizRequestedCount", "targetValue", "rewardCoin", "rewardXp",
 			"rewardItemCode", "rewardItemFallbackCoin", "weight", "eligibilityRule");
 	private static final Set<String> PATCH_FIELDS = Stream.concat(CREATE_FIELDS.stream(), Stream.of("isActive"))
 			.collect(Collectors.toUnmodifiableSet());
 	private static final Form NEW_TEMPLATE = new Form(null, null, null, null, null, null, null, null, null, null,
-			null, null, 1, MissionEligibilityRule.NONE, false);
+			null, null, null, null, 1, MissionEligibilityRule.NONE, false);
 
 	/** Audit "changes", in Form order (admin_audit_log_backend.md §4.4.2). */
-	static final List<String> AUDIT_FIELDS = List.of("code", "name", "description", "category", "triggerEvent",
+	static final List<String> AUDIT_FIELDS = List.of("code", "name", "description", "nameEn", "descriptionEn",
+			"category", "triggerEvent",
 			"minQuizAccuracyPercent", "quizRequestedCount", "targetValue", "rewardCoin", "rewardXp", "rewardItemCode",
 			"rewardItemFallbackCoin", "weight", "eligibilityRule", "isActive");
 
@@ -69,7 +70,8 @@ public class AdminMissionTemplateService {
 	private final AdminAuditService audit;
 
 	/** Editable state of a template; JSON names match {@link MissionTemplateDTO}. */
-	record Form(String code, String name, String description, MissionCategory category,
+	record Form(String code, String name, String description, String nameEn, String descriptionEn,
+			MissionCategory category,
 			MissionTriggerEvent triggerEvent, Integer minQuizAccuracyPercent, Integer quizRequestedCount,
 			Integer targetValue, Integer rewardCoin, Integer rewardXp, String rewardItemCode,
 			Integer rewardItemFallbackCoin, Integer weight, MissionEligibilityRule eligibilityRule,
@@ -206,6 +208,8 @@ public class AdminMissionTemplateService {
 		text(v, "code", f.code(), CODE_MAX);
 		text(v, "name", f.name(), NAME_MAX);
 		text(v, "description", f.description(), DESCRIPTION_MAX);
+		maxLength(v, "nameEn", f.nameEn(), NAME_MAX);
+		maxLength(v, "descriptionEn", f.descriptionEn(), DESCRIPTION_MAX);
 		required(v, "category", f.category());
 		required(v, "triggerEvent", f.triggerEvent());
 		required(v, "eligibilityRule", f.eligibilityRule());
@@ -269,6 +273,13 @@ public class AdminMissionTemplateService {
 		}
 	}
 
+	/** The optional English twin: null or blank is fine (the app then shows the Vietnamese). */
+	private static void maxLength(List<Violation> v, String field, String value, int max) {
+		if (value != null && value.strip().length() > max) {
+			v.add(violation(field, "at most " + max + " characters"));
+		}
+	}
+
 	private static void required(List<Violation> v, String field, Object value) {
 		if (value == null) {
 			v.add(violation(field, "required"));
@@ -315,7 +326,8 @@ public class AdminMissionTemplateService {
 	}
 
 	static Form formOf(MissionTemplate t) {
-		return new Form(t.getCode(), t.getName(), t.getDescription(), t.getCategory(), t.getTriggerEvent(),
+		return new Form(t.getCode(), t.getName(), t.getDescription(), t.getNameEn(), t.getDescriptionEn(),
+				t.getCategory(), t.getTriggerEvent(),
 				t.getMinQuizAccuracyPercent(), t.getQuizRequestedCount(), t.getTargetValue(), t.getRewardCoin(),
 				t.getRewardXp(), t.getRewardItemCode(), t.getRewardItemFallbackCoin(), t.getWeight(),
 				t.getEligibilityRule(), t.getActive());
@@ -325,6 +337,8 @@ public class AdminMissionTemplateService {
 	private static void apply(Form f, MissionTemplate t) {
 		t.setName(f.name().trim());
 		t.setDescription(f.description().trim());
+		t.setNameEn(blankToNull(f.nameEn()));
+		t.setDescriptionEn(blankToNull(f.descriptionEn()));
 		t.setCategory(f.category());
 		t.setTriggerEvent(f.triggerEvent());
 		t.setMinQuizAccuracyPercent(f.minQuizAccuracyPercent());
@@ -336,6 +350,10 @@ public class AdminMissionTemplateService {
 		t.setRewardItemFallbackCoin(f.rewardItemFallbackCoin());
 		t.setWeight(f.weight());
 		t.setEligibilityRule(f.eligibilityRule());
+	}
+
+	private static String blankToNull(String value) {
+		return value == null || value.isBlank() ? null : value.strip();
 	}
 
 	private static MissionCategory parseCategory(String value) {

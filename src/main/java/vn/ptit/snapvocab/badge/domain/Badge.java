@@ -53,6 +53,13 @@ public class Badge extends BaseTimeEntity {
 	@Column(nullable = false, length = 255)
 	private String description;
 
+	/** English copy, sent when the request asks for {@code Accept-Language: en}; null falls back to the Vietnamese. */
+	@Column(name = "name_en", length = 100)
+	private String nameEn;
+
+	@Column(name = "description_en", length = 255)
+	private String descriptionEn;
+
 	@Enumerated(EnumType.STRING)
 	@JdbcTypeCode(SqlTypes.VARCHAR)
 	@Column(nullable = false, length = 30, updatable = false)

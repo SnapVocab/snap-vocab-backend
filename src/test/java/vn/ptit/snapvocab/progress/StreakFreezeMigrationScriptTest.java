@@ -164,6 +164,10 @@ class StreakFreezeMigrationScriptTest {
 			assertThat(mysql(client, sql)).as(next).startsWith("exit=0");
 			assertThat(mysql(client, sql)).as(next + " re-run").startsWith("exit=0");
 		}
+		// Then the English twins (migration_catalog_i18n_v1.sql). That script is MariaDB-only and also alters tables
+		// this scratch schema lacks, so the same columns on the two validated tables it touches.
+		db().execute("ALTER TABLE badges ADD COLUMN name_en VARCHAR(100) NULL, ADD COLUMN description_en VARCHAR(255) NULL");
+		db().execute("ALTER TABLE shop_items ADD COLUMN name_en VARCHAR(100) NULL, ADD COLUMN description_en VARCHAR(500) NULL");
 
 		hibernateValidate();
 	}

@@ -2,6 +2,7 @@ package vn.ptit.snapvocab.shop.service;
 
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Component;
+import vn.ptit.snapvocab.common.util.LocalizedText;
 import vn.ptit.snapvocab.storage.service.StorageService;
 import vn.ptit.snapvocab.shop.domain.BoosterActivation;
 import vn.ptit.snapvocab.shop.domain.ShopItem;
@@ -36,7 +37,8 @@ public class ShopMapper {
 	/** {@code quantity}: what the learner holds now, e.g. after a pending Streak Freeze settlement (streak_freeze.md §3.2). */
 	public InventoryDTO.Item toInventoryItem(UserItem owned, int quantity) {
 		ShopItem item = owned.getItem();
-		return new InventoryDTO.Item(item.getId(), item.getCode(), item.getType(), item.getStatus(), item.getName(),
+		return new InventoryDTO.Item(item.getId(), item.getCode(), item.getType(), item.getStatus(),
+				LocalizedText.pick(item.getName(), item.getNameEn()),
 				iconUrl(item), quantity, Boolean.TRUE.equals(owned.getEquipped()), config(item));
 	}
 

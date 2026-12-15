@@ -9,20 +9,19 @@ import java.util.Map;
 import java.util.function.Function;
 import java.util.stream.Collectors;
 import lombok.extern.slf4j.Slf4j;
-import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.TransactionDefinition;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.transaction.support.TransactionTemplate;
+import vn.ptit.snapvocab.common.util.LocalizedText;
 import vn.ptit.snapvocab.user.domain.User;
 import vn.ptit.snapvocab.user.repository.UserRepository;
 import vn.ptit.snapvocab.shop.domain.CoinTransaction;
 import vn.ptit.snapvocab.shop.domain.ShopItem;
 import vn.ptit.snapvocab.shop.domain.UserItem;
 import vn.ptit.snapvocab.shop.domain.dto.PurchaseResultDTO;
-import vn.ptit.snapvocab.shop.domain.dto.ShopEvents;
 import vn.ptit.snapvocab.shop.domain.dto.ShopItemDTO;
 import vn.ptit.snapvocab.shop.domain.dto.ShopItemDTO.BlockReason;
 import vn.ptit.snapvocab.shop.domain.enumeration.CoinSourceType;
@@ -49,7 +48,6 @@ public class ShopService {
 	private final CoinTransactionRepository ledger;
 	private final WalletService walletService;
 	private final ShopMapper mapper;
-	private final ApplicationEventPublisher eventPublisher;
 	private final EntityManager entityManager;
 	private final TransactionTemplate transaction;
 	private final MissionTracker missionTracker;
@@ -57,9 +55,8 @@ public class ShopService {
 
 	public ShopService(UserRepository userRepository, ShopItemRepository shopItemRepository,
 			UserItemRepository userItemRepository, CoinTransactionRepository ledger, WalletService walletService,
-			ShopMapper mapper, ApplicationEventPublisher eventPublisher, EntityManager entityManager,
-			PlatformTransactionManager transactionManager, MissionTracker missionTracker,
-			StreakFreezeService streakFreezeService) {
+			ShopMapper mapper, EntityManager entityManager, PlatformTransactionManager transactionManager,
+			MissionTracker missionTracker, StreakFreezeService streakFreezeService) {
 		this.missionTracker = missionTracker;
 		this.streakFreezeService = streakFreezeService;
 		this.userRepository = userRepository;
@@ -68,7 +65,6 @@ public class ShopService {
 		this.ledger = ledger;
 		this.walletService = walletService;
 		this.mapper = mapper;
-		this.eventPublisher = eventPublisher;
 		this.entityManager = entityManager;
 		this.transaction = new TransactionTemplate(transactionManager);
 		this.transaction.setIsolationLevel(TransactionDefinition.ISOLATION_READ_COMMITTED);
@@ -82,7 +78,6 @@ public class ShopService {
 		List<UserItem> ownedItems = userItemRepository.findAllByUserId(userId);
 		Map<Long, UserItem> owned = ownedItems.stream()
 				.collect(Collectors.toMap(ui -> ui.getItem().getId(), Function.identity()));
-		// A pending Streak Freeze settlement frees room before the next purchase (streak_freeze.md §3.2).
 		Map<Long, Integer> freezeLeft = streakFreezeService.unitsLeft(user, ownedItems, StreakFreezeService.today());
 		return shopItemRepository.findCatalog(Economy.now(), typeFilter).stream()
 				.map(item -> toDto(item, owned.get(item.getId()), freezeLeft.get(item.getId()), user.getCoin()))
@@ -92,43 +87,30 @@ public class ShopService {
 	private ShopItemDTO toDto(ShopItem item, UserItem owned, Integer unitsLeft, long coin) {
 		int quantity = unitsLeft != null ? unitsLeft : owned == null ? 0 : owned.getQuantity();
 		BlockReason block = ShopPurchasePolicy.blockReason(item, quantity, coin);
-		return new ShopItemDTO(item.getId(), item.getCode(), item.getType(), item.getName(), item.getDescription(),
+		return new ShopItemDTO(item.getId(), item.getCode(), item.getType(), LocalizedText.pick(item.getName(), item.getNameEn()),
+				LocalizedText.pick(item.getDescription(), item.getDescriptionEn()),
 				mapper.iconUrl(item), item.getPrice(), item.getAvailableUntil(), mapper.config(item), quantity > 0,
 				quantity, owned != null && Boolean.TRUE.equals(owned.getEquipped()), block == null, block);
 	}
 
-	/**
-	 * Buys one unit (shop.md §7.2). Debit, ledger row and ownership commit together or not at all.
-	 * The ledger's {@code event_key} is the idempotency anchor; a replay returns current state with
-	 * {@code replayed = true} and never publishes the event again.
-	 */
 	public PurchaseResultDTO purchase(Long userId, Long itemId, Long expectedPrice, String idempotencyKey) {
 		String key = Economy.requireKey(idempotencyKey);
 		if (expectedPrice == null) {
 			throw new ShopException(ShopErrorCode.VALIDATION_ERROR, "expectedPrice is required");
 		}
 		String eventKey = "SHOP_PURCHASE:" + userId + ":" + key;
-		Purchase purchase;
 		try {
-			purchase = transaction.execute(status -> doPurchase(userId, itemId, expectedPrice, eventKey));
+			return transaction.execute(status -> doPurchase(userId, itemId, expectedPrice, eventKey));
 		} catch (DataIntegrityViolationException e) {
 			// Last line of defence (UNIQUE event_key): re-evaluate against committed state, where the
 			// winning request's ledger row turns this one into a replay. Drop the rolled-back entities first.
 			log.info("Purchase {} hit a constraint, re-evaluating: {}", eventKey, e.getMostSpecificCause().getMessage());
 			entityManager.clear();
-			purchase = transaction.execute(status -> doPurchase(userId, itemId, expectedPrice, eventKey));
+			return transaction.execute(status -> doPurchase(userId, itemId, expectedPrice, eventKey));
 		}
-		if (!purchase.result().replayed()) {
-			eventPublisher.publishEvent(new ShopEvents.ShopItemPurchased(userId, itemId, purchase.type(),
-					purchase.result().transactionId()));
-		}
-		return purchase.result();
 	}
 
-	private record Purchase(PurchaseResultDTO result, ShopItemType type) {
-	}
-
-	private Purchase doPurchase(Long userId, Long itemId, long expectedPrice, String eventKey) {
+	private PurchaseResultDTO doPurchase(Long userId, Long itemId, long expectedPrice, String eventKey) {
 		User user = Economy.lockUser(userRepository, userId);
 		CoinTransaction prior = ledger.findByEventKey(eventKey).orElse(null);
 		if (prior != null) {
@@ -145,7 +127,6 @@ public class ShopService {
 			throw new ShopException(ShopErrorCode.PRICE_CHANGED, "Price changed", Map.of("currentPrice", item.getPrice()));
 		}
 		if (item.getType() == ShopItemType.STREAK_FREEZE) {
-			// Settle before the units held change, so a unit bought today never covers an earlier day (§3.3).
 			streakFreezeService.settle(user, StreakFreezeService.today());
 		}
 		UserItem owned = userItemRepository.findByUserIdAndItemId(userId, itemId).orElse(null);
@@ -159,13 +140,12 @@ public class ShopService {
 						Map.of("balance", user.getCoin(), "required", item.getPrice()));
 			};
 		}
-		// Daily Mission (daily_mission.md §3.2): one actionInstant after validation; assign on the pre-purchase state.
 		Instant actionInstant = Economy.now();
 		LocalDate missionDate = MissionTracker.missionDate(actionInstant);
 		missionTracker.ensureAssigned(userId, missionDate, actionInstant);
 
 		CoinTransaction receipt = walletService.apply(user, -item.getPrice(), CoinSourceType.SHOP_PURCHASE,
-				item.getId().toString(), item.getName(), eventKey);
+				item.getId().toString(), item.getName(), item.getNameEn(), eventKey);
 		if (owned == null) {
 			owned = UserItem.builder().user(user).item(item).itemType(item.getType()).quantity(1).build();
 		} else {
@@ -175,18 +155,16 @@ public class ShopService {
 		missionTracker.apply(userId, missionDate, MissionTriggerEvent.SHOP_ITEM_PURCHASED,
 				"SHOP_PURCHASE:" + receipt.getId(), MissionFacts.NONE, actionInstant);
 		log.info("User {} bought item {} for {} coin (tx {})", userId, itemId, item.getPrice(), receipt.getId());
-		return new Purchase(new PurchaseResultDTO(receipt.getId(), itemId, owned.getQuantity(), true, user.getCoin(),
-				false), item.getType());
+		return new PurchaseResultDTO(receipt.getId(), itemId, owned.getQuantity(), true, user.getCoin(), false);
 	}
 
-	private Purchase replay(User user, CoinTransaction prior, Long itemId) {
+	private PurchaseResultDTO replay(User user, CoinTransaction prior, Long itemId) {
 		if (prior.getSourceType() != CoinSourceType.SHOP_PURCHASE || !itemId.toString().equals(prior.getReferenceId())) {
 			throw new ShopException(ShopErrorCode.IDEMPOTENCY_KEY_REUSED,
 					"Idempotency-Key was already used for another request");
 		}
 		int quantity = userItemRepository.findByUserIdAndItemId(user.getId(), itemId).map(UserItem::getQuantity).orElse(0);
-		return new Purchase(new PurchaseResultDTO(prior.getId(), itemId, quantity, quantity > 0, user.getCoin(), true),
-				null);
+		return new PurchaseResultDTO(prior.getId(), itemId, quantity, quantity > 0, user.getCoin(), true);
 	}
 
 	private static ShopItemType parseType(String type) {

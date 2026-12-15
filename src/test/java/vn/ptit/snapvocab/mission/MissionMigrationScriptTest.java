@@ -92,11 +92,23 @@ public class MissionMigrationScriptTest {
 		scratch().execute("ALTER TABLE user_daily_missions ADD INDEX idx_udm_date_status (mission_date, status)");
 	}
 
+	/**
+	 * The English columns migration_catalog_i18n_v1.sql adds to the two mission tables. That script is MariaDB-only
+	 * (ADD COLUMN IF NOT EXISTS) and also alters tables this scratch schema does not have, so the same columns here.
+	 */
+	private void addCatalogI18nColumns() {
+		for (String table : List.of("mission_templates", "user_daily_missions")) {
+			scratch().execute("ALTER TABLE " + table + " ADD COLUMN name_en VARCHAR(100) NULL, "
+					+ "ADD COLUMN description_en VARCHAR(255) NULL");
+		}
+	}
+
 	@Test
 	void scriptIsIdempotentAndMatchesTheEntitySchema() throws Exception {
 		run(read(SCRIPT));
 		run(read(SCRIPT));
 		addAdminStatsIndex();
+		addCatalogI18nColumns();
 
 		JdbcTemplate info = new JdbcTemplate(dataSource);
 		for (String table : TABLES) {
@@ -223,6 +235,7 @@ public class MissionMigrationScriptTest {
 	@Test
 	void hibernateValidateAcceptsTheMigratedSchemaAndDetectsDrift() throws Exception {
 		run(read(SCRIPT));
+		addCatalogI18nColumns();
 
 		hibernateValidate();
 
@@ -241,6 +254,7 @@ public class MissionMigrationScriptTest {
 
 		assertThat(mysql(client, read(SCRIPT))).as("first run").startsWith("exit=0");
 		assertThat(mysql(client, read(SCRIPT))).as("idempotent re-run").startsWith("exit=0");
+		addCatalogI18nColumns();
 		hibernateValidate();
 		JdbcTemplate db = scratch();
 		for (String code : List.of("C1", "C2", "C3", "C4")) {
@@ -285,6 +299,7 @@ public class MissionMigrationScriptTest {
 		Path client = mysqlClient();
 		assumeTrue(client != null, "mysql client required for full-schema migration rehearsal");
 		assertThat(mysql(client, read(SCRIPT))).startsWith("exit=0");
+		addCatalogI18nColumns();
 		// Databases created before JsonMapConverter still have a json column; it must keep validating.
 		scratch().execute("ALTER TABLE learning_events MODIFY metadata JSON");
 		hibernateValidate(false);

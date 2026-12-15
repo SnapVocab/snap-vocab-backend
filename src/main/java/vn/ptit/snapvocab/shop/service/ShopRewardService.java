@@ -30,15 +30,6 @@ public class ShopRewardService {
 	public record RewardGrant(int grantedQuantity, long fallbackCoin) {
 	}
 
-	/**
-	 * Grants a reward item by its immutable code (shop.md §7.5). Units that cannot be granted for a business
-	 * reason (cosmetic already owned, booster at maxQuantity, item not reward-eligible) become
-	 * {@code fallbackCoin} each, recorded on the ledger as {@code {eventKey}:FALLBACK}. Technical failures propagate
-	 * and roll the claim back; they never fall back to coin.
-	 * <p>
-	 * Must run inside the mission/chest claim transaction: that claim record is the idempotency anchor for the item
-	 * part (shop.md §3.5); the fallback ledger row is additionally protected by UNIQUE event_key.
-	 */
 	@Transactional(propagation = Propagation.MANDATORY)
 	public RewardGrant grantShopItemReward(Long userId, String itemCode, int quantity, long fallbackCoin,
 			CoinSourceType source, String eventKey) {
@@ -49,7 +40,6 @@ public class ShopRewardService {
 		ShopItem item = shopItemRepository.findByCode(itemCode)
 				.orElseThrow(() -> new ShopException(ShopErrorCode.SHOP_ITEM_NOT_FOUND, "Reward item " + itemCode + " not found"));
 		if (item.getType() == ShopItemType.STREAK_FREEZE) {
-			// Same rule as a purchase: settle before the units held change (streak_freeze.md §3.3).
 			streakFreezeService.settle(user, StreakFreezeService.today());
 		}
 		UserItem owned = userItemRepository.findByUserIdAndItemId(userId, item.getId()).orElse(null);
@@ -74,7 +64,8 @@ public class ShopRewardService {
 		}
 		long coin = (long) (quantity - grantable) * fallbackCoin;
 		if (coin > 0) {
-			walletService.apply(user, coin, source, item.getCode(), item.getName(), eventKey + ":FALLBACK");
+			walletService.apply(user, coin, source, item.getCode(), item.getName(), item.getNameEn(),
+					eventKey + ":FALLBACK");
 		}
 		return new RewardGrant(grantable, coin);
 	}

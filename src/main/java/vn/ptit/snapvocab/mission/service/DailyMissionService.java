@@ -11,6 +11,7 @@ import org.springframework.transaction.TransactionDefinition;
 import org.springframework.transaction.annotation.Isolation;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.transaction.support.TransactionTemplate;
+import vn.ptit.snapvocab.common.util.LocalizedText;
 import vn.ptit.snapvocab.mission.domain.UserDailyMission;
 import vn.ptit.snapvocab.mission.domain.UserDailyMissionClaim;
 import vn.ptit.snapvocab.mission.domain.dto.DailyMissionsDTO;
@@ -81,7 +82,8 @@ public class DailyMissionService {
 	}
 
 	private String itemName(String itemCode) {
-		return itemCode == null ? null : shopItemRepository.findByCode(itemCode).map(ShopItem::getName).orElse(null);
+		return itemCode == null ? null : shopItemRepository.findByCode(itemCode)
+				.map(item -> LocalizedText.pick(item.getName(), item.getNameEn())).orElse(null);
 	}
 
 	public MissionClaimResultDTO claim(Long userId, Long missionId, String idempotencyKey) {
@@ -122,7 +124,7 @@ public class DailyMissionService {
 		String eventKey = "MISSION_REWARD:" + mission.getId();
 		if (mission.getRewardCoin() > 0) {
 			walletService.apply(user, mission.getRewardCoin(), CoinSourceType.MISSION_REWARD, mission.getId().toString(),
-					mission.getName(), eventKey);
+					mission.getName(), mission.getNameEn(), eventKey);
 		}
 		if (mission.getRewardXp() > 0) {
 			xpService.award(userId, XpSourceType.MISSION_REWARD, mission.getRewardXp(), eventKey);

@@ -66,6 +66,10 @@ public class CoinTransaction {
 	@Column(length = 255)
 	private String description;
 
+	/** English copy, sent when the request asks for {@code Accept-Language: en}; null falls back to the Vietnamese. */
+	@Column(name = "description_en", length = 255)
+	private String descriptionEn;
+
 	@Column(name = "event_key", nullable = false, unique = true, length = 191)
 	private String eventKey;
 

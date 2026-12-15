@@ -15,6 +15,7 @@ import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
+import vn.ptit.snapvocab.common.util.LocalizedText;
 import vn.ptit.snapvocab.common.exception.BadRequestAlertException;
 import vn.ptit.snapvocab.common.exception.ResourceNotFoundException;
 import vn.ptit.snapvocab.notification.domain.Notification;
@@ -112,7 +113,7 @@ public class LevelUpService {
 		int coin = level.getRewardCoin() == null ? 0 : level.getRewardCoin();
 		if (coin > 0 && coinTransactionRepository.findByEventKey(eventKey).isEmpty()) {
 			walletService.apply(user, coin, CoinSourceType.LEVEL_REWARD, "LEVEL_" + level.getLevelNumber(),
-					"Lên cấp " + level.getLevelNumber(), eventKey);
+					"Lên cấp " + level.getLevelNumber(), "Level " + level.getLevelNumber() + " reward", eventKey);
 		}
 		String itemCode = level.getRewardItemCode();
 		int granted = 0;
@@ -131,6 +132,7 @@ public class LevelUpService {
 				.user(user)
 				.levelNumber(level.getLevelNumber())
 				.title(level.getTitle())
+				.titleEn(level.getTitleEn())
 				.rewardCoin(coin)
 				.rewardItemCode(itemCode)
 				.rewardItemGranted(granted)
@@ -148,7 +150,7 @@ public class LevelUpService {
 				? "Bạn đã lên cấp " + levelUp.getLevelNumber() + "!"
 				: "Bạn đã lên cấp " + levelUp.getLevelNumber() + " · " + levelUp.getTitle() + "!";
 		Notification notification = notificationRepository.saveAndFlush(Notification.builder()
-				.type(NotificationType.SYSTEM)
+				.type(NotificationType.LEVEL_UP)
 				.title(title)
 				.content("Phần thưởng lên cấp đã được thêm vào ví và kho đồ của bạn. Nhấn để xem lộ trình cấp độ.")
 				.route(ROUTE)
@@ -167,7 +169,8 @@ public class LevelUpService {
 		int current = levels.stream().filter(l -> l.getRequiredExp() <= exp)
 				.mapToInt(Level::getLevelNumber).max().orElse(0);
 		return new LevelRoadmapDTO(exp, current, levels.stream()
-				.map(l -> new LevelRoadmapDTO.Step(l.getLevelNumber(), l.getTitle(), l.getRequiredExp(),
+				.map(l -> new LevelRoadmapDTO.Step(l.getLevelNumber(), LocalizedText.pick(l.getTitle(), l.getTitleEn()),
+						l.getRequiredExp(),
 						l.getRewardCoin() == null ? 0 : l.getRewardCoin(), item(items, l.getRewardItemCode())))
 				.toList());
 	}
@@ -178,7 +181,8 @@ public class LevelUpService {
 		List<UserLevelUp> unseen = userLevelUpRepository.findByUserIdAndSeenAtIsNullOrderByLevelNumberAsc(userId);
 		Map<String, ShopItem> items = items(unseen.stream().map(UserLevelUp::getRewardItemCode).toList());
 		return unseen.stream()
-				.map(u -> new LevelUpDTO(u.getId(), u.getLevelNumber(), u.getTitle(), u.getRewardCoin(),
+				.map(u -> new LevelUpDTO(u.getId(), u.getLevelNumber(), LocalizedText.pick(u.getTitle(), u.getTitleEn()),
+						u.getRewardCoin(),
 						item(items, u.getRewardItemCode()), u.getRewardItemGranted(), u.getRewardFallbackCoin(),
 						u.getCreatedAt()))
 				.toList();
@@ -212,7 +216,7 @@ public class LevelUpService {
 			return null;
 		}
 		String frame = shopMapper.config(item).frameUrl();
-		return new LevelRewardItemDTO(item.getCode(), item.getName(), item.getType(),
+		return new LevelRewardItemDTO(item.getCode(), LocalizedText.pick(item.getName(), item.getNameEn()), item.getType(),
 				frame != null ? frame : shopMapper.iconUrl(item));
 	}
 }
