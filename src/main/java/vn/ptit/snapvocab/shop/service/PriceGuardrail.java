@@ -13,10 +13,6 @@ import vn.ptit.snapvocab.shop.domain.ShopItem;
 import vn.ptit.snapvocab.shop.domain.enumeration.ShopItemType;
 import vn.ptit.snapvocab.shop.repository.ShopItemRepository;
 
-/**
- * design.md §7, same rule as the admin's priceHint: ×1.5 band, at least 3 items on sale to compare. Never blocks a
- * save; past it the admin must give a reason (admin_audit_log_backend.md §4.5.1).
- */
 @Component
 @RequiredArgsConstructor
 class PriceGuardrail {
@@ -29,7 +25,6 @@ class PriceGuardrail {
 
 	private final ShopItemRepository repository;
 
-	/** Message when the price is far outside what {@code type} sells for right now; empty otherwise. */
 	Optional<String> check(Long selfId, ShopItemType type, Boolean purchasable, Long price) {
 		if (!Boolean.TRUE.equals(purchasable) || price == null) {
 			return Optional.empty();
@@ -54,7 +49,6 @@ class PriceGuardrail {
 		return Optional.empty();
 	}
 
-	/** 2400 → "2.400". */
 	static String vi(long n) {
 		return NumberFormat.getIntegerInstance(Locale.forLanguageTag("vi-VN")).format(n);
 	}
