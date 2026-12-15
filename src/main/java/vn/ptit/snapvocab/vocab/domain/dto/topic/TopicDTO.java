@@ -24,6 +24,7 @@ public class TopicDTO {
 	private String activeTemplateName;
 	private String activeTemplateCode;
 	private Boolean hasChildren;
+	private Long directWordCount;
 	private Instant createdAt;
 	private Instant updatedAt;
 }

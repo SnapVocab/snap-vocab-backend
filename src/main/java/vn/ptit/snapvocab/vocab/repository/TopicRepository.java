@@ -70,6 +70,7 @@ public interface TopicRepository extends JpaRepository<Topic, Long> {
 				at.name,
 				at.code,
 				CASE WHEN EXISTS (SELECT 1 FROM Topic c WHERE c.parent.id = t.id AND c.hiddenAt IS NULL) THEN TRUE ELSE FALSE END,
+				(SELECT COUNT(item) FROM TopicItem item WHERE item.topic.id = t.id),
 				t.createdAt,
 				t.updatedAt
 			)
@@ -93,6 +94,7 @@ public interface TopicRepository extends JpaRepository<Topic, Long> {
 				at.name,
 				at.code,
 				CASE WHEN EXISTS (SELECT 1 FROM Topic c WHERE c.parent.id = t.id AND c.hiddenAt IS NULL) THEN TRUE ELSE FALSE END,
+				(SELECT COUNT(item) FROM TopicItem item WHERE item.topic.id = t.id),
 				t.createdAt,
 				t.updatedAt
 			)

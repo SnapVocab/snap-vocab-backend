@@ -17,6 +17,7 @@ public class TopicSchemaDTO {
 
 	private Long topicSchemaId;
 	private Long schemaId;
+	private Long activeTemplateId;
 	private Long topicId;
 	private String schemaName;
 	private String schemaDescription;
