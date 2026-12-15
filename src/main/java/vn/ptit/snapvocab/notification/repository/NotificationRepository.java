@@ -31,9 +31,12 @@ public interface NotificationRepository extends JpaRepository<Notification, Long
 	Page<Notification> searchAdmin(@Param("type") NotificationType type, @Param("isRevoked") Boolean isRevoked,
 			@Param("q") String q, Pageable pageable);
 
-	long countByRevokedAtIsNull();
+	long countByTypeAndRevokedAtIsNull(NotificationType type);
 
-	long countByRevokedAtIsNotNull();
+	long countByTypeAndRevokedAtIsNotNull(NotificationType type);
+
+	@Query("SELECT COALESCE(SUM(n.recipientCount), 0) FROM Notification n WHERE n.type = :type AND n.revokedAt IS NULL")
+	long sumActiveRecipients(@Param("type") NotificationType type);
 
 	long countByType(NotificationType type);
 

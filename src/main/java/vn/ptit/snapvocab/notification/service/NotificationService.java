@@ -207,12 +207,13 @@ public class NotificationService {
 			);
 		}).toList();
 
-		// Calculate summary stats
-		long totalSent = notificationRepository.count();
-		long activeCount = notificationRepository.countByRevokedAtIsNull();
-		long revokedCount = notificationRepository.countByRevokedAtIsNotNull();
-		long totalRecipients = items.stream().filter(i -> "SENT".equals(i.status())).mapToLong(AdminNotificationItemDTO::recipientCount).sum();
-		long totalRead = items.stream().filter(i -> "SENT".equals(i.status())).mapToLong(AdminNotificationItemDTO::readCount).sum();
+		// Admin messages only, over all of them: reminders are one row per learner per day and would swamp the counts,
+		// and a page's rows are not the whole picture.
+		long activeCount = notificationRepository.countByTypeAndRevokedAtIsNull(NotificationType.SYSTEM);
+		long revokedCount = notificationRepository.countByTypeAndRevokedAtIsNotNull(NotificationType.SYSTEM);
+		long totalSent = activeCount + revokedCount;
+		long totalRecipients = notificationRepository.sumActiveRecipients(NotificationType.SYSTEM);
+		long totalRead = userNotificationRepository.countReadOfActive(NotificationType.SYSTEM);
 		double readRate = totalRecipients > 0 ? Math.round(((double) totalRead / totalRecipients) * 1000.0) / 10.0 : 0.0;
 
 		AdminNotificationSummaryDTO summary = new AdminNotificationSummaryDTO(

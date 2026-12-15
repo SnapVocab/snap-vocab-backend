@@ -71,6 +71,10 @@ public interface UserNotificationRepository extends JpaRepository<UserNotificati
 
 	long countByNotificationIdAndIsReadTrue(Long notificationId);
 
+	@Query("SELECT COUNT(un) FROM UserNotification un "
+			+ "WHERE un.isRead = true AND un.notification.type = :type AND un.notification.revokedAt IS NULL")
+	long countReadOfActive(@Param("type") NotificationType type);
+
 	long countByNotificationId(Long notificationId);
 
 	@Query("SELECT un.notification.id AS notificationId, COUNT(un.id) AS readCount "

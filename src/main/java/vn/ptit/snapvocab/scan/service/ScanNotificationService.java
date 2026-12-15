@@ -64,7 +64,7 @@ public class ScanNotificationService {
 		try {
 			saved = transaction.execute(status -> {
 				Notification notification = notificationRepository.saveAndFlush(Notification.builder()
-						.type(NotificationType.SYSTEM)
+						.type(NotificationType.SCAN_RESULT)
 						.title(title)
 						.content(content)
 						.route(route)
@@ -94,7 +94,7 @@ public class ScanNotificationService {
 		Map<String, Object> data = Map.of(
 				"userNotificationId", saved.getId(),
 				"userId", userId,
-				"type", NotificationType.SYSTEM.name(),
+				"type", NotificationType.SCAN_RESULT.name(),
 				"route", route,
 				"requestId", job.getId());
 		List<PushSender.PushMessage> messages = tokens.stream()
