@@ -485,6 +485,31 @@ public class QuizService {
 				.orElseThrow(() -> new AccessDeniedException("Authentication required"));
 	}
 
+	static QuizPlayDTO.FillBlankHint fillBlankHint(QuizMode mode, QuizQuestion question) {
+		if (mode != QuizMode.FILL_BLANK) {
+			return null;
+		}
+		String word = question.getCorrectAnswer().strip();
+		String meaning = question.getMeaning();
+		if (meaning != null && !meaning.isBlank() && !QuizGenerator.occurrence(word).matcher(meaning).find()) {
+			return new QuizPlayDTO.FillBlankHint(meaning, null);
+		}
+		// Older sessions and templates without a usable translation still get a clue.
+		int[] letters = word.codePoints().toArray();
+		StringBuilder pattern = new StringBuilder();
+		for (int i = 0; i < letters.length; i++) {
+			if (i > 0) {
+				pattern.append(' ');
+			}
+			if (i == 0 && letters.length > 1) {
+				pattern.appendCodePoint(letters[i]);
+			} else {
+				pattern.append(Character.isWhitespace(letters[i]) ? " / " : "_");
+			}
+		}
+		return new QuizPlayDTO.FillBlankHint(null, pattern.toString());
+	}
+
 	private QuizPlayDTO toPlay(Quiz quiz) {
 		List<QuizPlayDTO.Question> questions = quiz.getMode() == QuizMode.MATCHING ? List.of()
 				: quiz.getQuestions().stream()
@@ -493,7 +518,7 @@ public class QuizService {
 										.map(o -> new QuizPlayDTO.Option(o.getOptionKey(), o.getLabel(),
 												o.getDisplayOrder()))
 										.toList(),
-								q.getOutcome(), q.isResolved()))
+								q.getOutcome(), q.isResolved(), fillBlankHint(quiz.getMode(), q)))
 						.toList();
 
 		List<QuizPlayDTO.MatchingRound> rounds = quiz.getMode() != QuizMode.MATCHING ? List.of()
@@ -514,7 +539,8 @@ public class QuizService {
 		return new QuizPlayDTO.MatchingRound(roundNo, lefts.size(), matched, matched == lefts.size(),
 				lefts.stream()
 						.map(q -> new QuizPlayDTO.LeftTile(q.getLeftKey(), q.getPrompt(), q.getLeftDisplayOrder(),
-								q.getId(), q.getOutcome(), q.isResolved(), q.getAttemptCount()))
+								q.getId(), q.getOutcome(), q.isResolved(), q.getAttemptCount(),
+								q.isResolved() ? q.getCorrectRightKey() : null))
 						.toList(),
 				quiz.getTiles().stream()
 						.filter(t -> t.getRoundNo() == roundNo)

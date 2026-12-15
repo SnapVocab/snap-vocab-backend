@@ -91,8 +91,16 @@ public class QuizContentResolver {
 	}
 
 	private Map<Long, SemanticRole> roleByAttribute(Template template, QuizMode mode) {
-		Map<SemanticRole, Set<Long>> attributesByRole = bindings(
-				templateFieldRepository.findByTemplateId(template.getId()), requiredRoles(mode));
+		List<TemplateField> fields = templateFieldRepository.findByTemplateId(template.getId());
+		Map<SemanticRole, Set<Long>> attributesByRole = bindings(fields, requiredRoles(mode));
+		if (mode == QuizMode.FILL_BLANK) {
+			List<Long> translations = fields.stream()
+					.filter(field -> field.getSemanticRole() == SemanticRole.NATIVE_TRANSLATION)
+					.map(field -> field.getSchemaAttribute().getId()).distinct().toList();
+			if (translations.size() == 1 && attributesByRole.values().stream().noneMatch(ids -> ids.contains(translations.get(0)))) {
+				attributesByRole.put(SemanticRole.NATIVE_TRANSLATION, Set.of(translations.get(0)));
+			}
+		}
 		Map<Long, SemanticRole> roleByAttribute = new HashMap<>();
 		attributesByRole.forEach((role, ids) -> ids.forEach(id -> roleByAttribute.put(id, role)));
 		return roleByAttribute;

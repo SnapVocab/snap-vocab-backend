@@ -252,6 +252,7 @@ public class QuizGenerator {
 					.topicItemId(item.topicItemId())
 					.prompt(pattern.matcher(sentence).replaceAll(Matcher.quoteReplacement(BLANK)))
 					.correctAnswer(item.targetWord())
+					.meaning(item.nativeTranslation())
 					.build());
 		}
 		requirePool(position - 1, count);

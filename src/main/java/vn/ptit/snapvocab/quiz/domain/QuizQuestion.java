@@ -63,7 +63,7 @@ public class QuizQuestion {
 	@Column(name = "correct_answer", nullable = false, columnDefinition = "TEXT")
 	private String correctAnswer;
 
-	/** LISTENING: the word's meaning, shown only once the question is answered (it would give the answer away). */
+	/** Native translation snapshot: a fill-blank hint, or post-grade feedback for listening. */
 	@Column(columnDefinition = "TEXT")
 	private String meaning;
 
