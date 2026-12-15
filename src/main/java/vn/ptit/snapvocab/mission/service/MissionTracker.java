@@ -31,8 +31,6 @@ import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
-import org.springframework.web.context.request.RequestContextHolder;
-import org.springframework.web.context.request.ServletRequestAttributes;
 import vn.ptit.snapvocab.mission.domain.MissionTemplate;
 import vn.ptit.snapvocab.mission.domain.UserDailyMission;
 import vn.ptit.snapvocab.mission.domain.UserDailyMissionProgressLog;
@@ -77,9 +75,6 @@ public class MissionTracker {
 			EnumSet.of(MissionCategory.RETENTION, MissionCategory.SHOP));
 
 	public static final String POOL_INSUFFICIENT_METRIC = "mission.pool.insufficient";
-
-	/** Danh sách trigger mà phiên bản app đang gọi có thể hiển thị, phân tách bằng dấu phẩy. */
-	public static final String TRIGGERS_HEADER = "X-Mission-Triggers";
 
 	public enum Assignment {
 		EXISTING, ASSIGNED, POOL_INSUFFICIENT
@@ -161,9 +156,7 @@ public class MissionTracker {
 			return Assignment.EXISTING;
 		}
 		Eligibility eligibility = new Eligibility(userId, now);
-		Set<MissionTriggerEvent> renderable = clientTriggers();
 		List<MissionTemplate> eligible = templateRepository.findByActiveTrueOrderById().stream()
-				.filter(t -> renderable.contains(t.getTriggerEvent()))
 				.filter(eligibility)
 				.toList();
 		List<MissionTemplate> chosen = choose(eligible, new HashSet<>(missionRepository.findCodes(userId, date.minusDays(1))));
@@ -285,32 +278,11 @@ public class MissionTracker {
 	}
 
 	/**
-	 * Đọc X-Mission-Triggers để lọc trigger app có thể hiển thị. App cũ thiếu header dùng danh sách LEGACY.
-	 * Bỏ qua tên lạ. Tác vụ ngoài HTTP dùng toàn bộ trigger.
-	 */
-	public static Set<MissionTriggerEvent> clientTriggers() {
-		if (!(RequestContextHolder.getRequestAttributes() instanceof ServletRequestAttributes request)) {
-			return EnumSet.allOf(MissionTriggerEvent.class);
-		}
-		String header = request.getRequest().getHeader(TRIGGERS_HEADER);
-		if (header == null || header.isBlank()) {
-			return MissionTriggerEvent.LEGACY;
-		}
-		Set<MissionTriggerEvent> triggers = EnumSet.noneOf(MissionTriggerEvent.class);
-		for (String name : header.split(",")) {
-			Arrays.stream(MissionTriggerEvent.values()).filter(t -> t.name().equals(name.trim())).forEach(triggers::add);
-		}
-		return triggers;
-	}
-
-	/**
-	 * Danh mục phải đủ năm nhiệm vụ cho cả người học chỉ có điều kiện NONE và app chỉ hiển thị trigger LEGACY.
-	 * App mới có thể dùng thêm trigger. Migration DB kiểm tra cùng quy tắc.
+	 * Danh mục phải đủ năm nhiệm vụ cho người học chỉ có điều kiện NONE. Migration DB kiểm tra cùng quy tắc.
 	 */
 	public static boolean satisfiesInvariant(List<MissionTemplate> activeTemplates) {
 		Map<Boolean, Long> byCore = activeTemplates.stream()
 				.filter(t -> t.getEligibilityRule() == MissionEligibilityRule.NONE)
-				.filter(t -> MissionTriggerEvent.LEGACY.contains(t.getTriggerEvent()))
 				.collect(Collectors.partitioningBy(t -> t.getCategory().isCore(), Collectors.counting()));
 		long core = byCore.get(true);
 		return core >= 4 && (byCore.get(false) >= 1 || core >= 5);

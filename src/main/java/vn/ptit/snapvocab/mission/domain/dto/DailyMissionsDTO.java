@@ -3,6 +3,7 @@ package vn.ptit.snapvocab.mission.domain.dto;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.util.List;
+import vn.ptit.snapvocab.common.util.LocalizedText;
 import vn.ptit.snapvocab.mission.domain.UserDailyMission;
 import vn.ptit.snapvocab.mission.domain.enumeration.DailyMissionStatus;
 import vn.ptit.snapvocab.mission.domain.enumeration.MissionCategory;
@@ -17,7 +18,8 @@ public record DailyMissionsDTO(LocalDate missionDate, String timezone, Instant s
 			Reward reward, Instant completedAt, Instant claimedAt) {
 
 		public static Mission of(UserDailyMission m, String itemName) {
-			return new Mission(m.getId(), m.getCode(), m.getName(), m.getDescription(), m.getCategory(),
+			return new Mission(m.getId(), m.getCode(), LocalizedText.pick(m.getName(), m.getNameEn()),
+					LocalizedText.pick(m.getDescription(), m.getDescriptionEn()), m.getCategory(),
 					m.getTriggerEvent(), m.getSlot(), m.getTargetValue(), m.getCurrentProgress(), m.getStatus(),
 					new Reward(m.getRewardCoin(), m.getRewardXp(), m.getRewardItemCode(), itemName,
 							m.getRewardItemFallbackCoin()),

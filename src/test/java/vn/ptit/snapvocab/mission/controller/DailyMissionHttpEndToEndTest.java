@@ -137,28 +137,13 @@ class DailyMissionHttpEndToEndTest {
 	}
 
 	@Test
-	void onlyTriggersTheAppListsAreHandedOut() throws Exception { // PD-DM-13
+	void slotsOneAndThreeTakeTheirOwnTemplates() throws Exception { // PD-DM-07
 		templateRepository.saveAll(vn.ptit.snapvocab.mission.service.MissionCatalogSeederAccess.mvpCatalog());
 
-		// No header: a build before PD-DM-13, which renders only the legacy triggers.
-		assertThat(codes(exchange(HttpMethod.GET, "/api/me/daily-missions", null)))
-				.doesNotContain("SCAN_SAVE_3_WORDS", "SCAN_SAVE_5_WORDS", "STUDY_5_CARDS", "STUDY_10_CARDS");
-
-		token = bearer(userRepository.save(User.builder().email("dm-http-" + UUID.randomUUID() + "@snapvocab.local")
-				.password("a".repeat(60)).firstName("Learner").activated(true).build()));
-		HttpHeaders headers = new HttpHeaders();
-		headers.setBearerAuth(token);
-		headers.set("X-Mission-Triggers", "QUIZ_COMPLETED,LEARNING_ACTIVITY_RECORDED,TOPIC_ITEM_CREATED,"
-				+ "SHOP_ITEM_PURCHASED,BOOSTER_USED, SRS_REVIEW_COMPLETED,SCAN_WORD_SAVED,SOME_FUTURE_TRIGGER");
-		List<String> codes = codes(rest.exchange("/api/me/daily-missions", HttpMethod.GET, new HttpEntity<>(headers),
-				String.class));
-		// A learner with no cards is not offered STUDY_10_CARDS (HAS_STUDY_CARDS_FOR_TARGET).
+		List<String> codes = codes(exchange(HttpMethod.GET, "/api/me/daily-missions", null));
 		assertThat(codes.get(0)).isIn("SCAN_SAVE_3_WORDS", "SCAN_SAVE_5_WORDS");
-		assertThat(codes.get(2)).isEqualTo("STUDY_5_CARDS");
-
-		// Same learner, same day, an older app on another device: it is not sent what it would crash on.
-		JsonNode older = json.readTree(exchange(HttpMethod.GET, "/api/me/daily-missions", null).getBody());
-		assertThat(older.path("data").path("missions")).hasSize(3);
+		// A learner with no cards is not offered STUDY_10_CARDS (HAS_STUDY_CARDS_FOR_TARGET).
+		assertThat(codes.get(2)).isIn("STUDY_5_CARDS", "PRONUNCIATION_5_WORDS", "PRONUNCIATION_GOOD_3");
 	}
 
 	private List<String> codes(ResponseEntity<String> response) throws Exception {

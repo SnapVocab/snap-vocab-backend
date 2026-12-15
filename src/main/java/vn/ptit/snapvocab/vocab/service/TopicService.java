@@ -21,6 +21,7 @@ import java.util.function.Supplier;
 import java.util.stream.Collectors;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import vn.ptit.snapvocab.common.constant.CacheConstants;
 import org.springframework.cache.annotation.CacheEvict;
 import org.springframework.cache.annotation.Cacheable;
 import org.springframework.cache.annotation.Caching;
@@ -313,7 +314,7 @@ public class TopicService {
 	/**
 	 * Tải định nghĩa nhóm và trường của schema theo topic trực tiếp từ DB.
 	 */
-	@Cacheable(cacheNames = "topic-schema", key = "#topicId")
+	@Cacheable(cacheNames = CacheConstants.TOPIC_SCHEMA, key = "#topicId")
 	public TopicSchemaDTO getTopicSchema(Long topicId) {
 		readableTopic(topicId); // Thẻ của topic đã ẩn vẫn cần schema khi user ôn theo lịch đã có.
 		log.info("Fetching topic schema for topic ID: {}", topicId);
@@ -339,6 +340,12 @@ public class TopicService {
 	/** Lấy một trang topic theo bộ từ và topic cha, đồng thời kiểm tra quyền đọc. */
 	@Cacheable(cacheNames = "topic-tree", key = "#collectionId + ':parent:' + (#parentId != null ? #parentId : 'root') + ':page:' + #pageable.pageNumber + ':size:' + #pageable.pageSize")
 	public PaginationObject<List<TopicDTO>> getTopicsByCollection(Long collectionId, Long parentId,
+			Pageable pageable) {
+		return getTopicsWithCurrentWordCounts(collectionId, parentId, pageable);
+	}
+
+	/** Quiz uses the count to enable topics, so read it directly after word additions or deletions. */
+	public PaginationObject<List<TopicDTO>> getTopicsWithCurrentWordCounts(Long collectionId, Long parentId,
 			Pageable pageable) {
 		Collection collection = this.collectionRepository.findById(collectionId)
 				.orElseThrow(
@@ -581,7 +588,7 @@ public class TopicService {
 
 	/** Tạo schema mới cho topic sau khi kiểm tra quyền và dữ liệu cấu hình. */
 	@Transactional
-	@CacheEvict(cacheNames = "topic-schema", key = "#topicId")
+	@CacheEvict(cacheNames = CacheConstants.TOPIC_SCHEMA, key = "#topicId")
 	public TopicSchemaDTO createTopicSchema(Long topicId,
 			CreateTopicSchemaDTO createTopicSchemaDTO) {
 		log.info("Creating schema for topicId: {}", topicId);
@@ -624,7 +631,7 @@ public class TopicService {
 
 	/** Chọn schema khác cho topic và cập nhật template tương ứng nếu đủ điều kiện. */
 	@Transactional
-	@CacheEvict(cacheNames = "topic-schema", key = "#topicId")
+	@CacheEvict(cacheNames = CacheConstants.TOPIC_SCHEMA, key = "#topicId")
 	public TopicSchemaDTO assignSchemaToTopic(Long topicId, Long schemaId) {
 		log.info("Assigning schemaId {} to topicId {}", schemaId, topicId);
 
@@ -648,7 +655,7 @@ public class TopicService {
 
 	/** Tạo bản sao schema để tùy biến và chuyển dữ liệu thẻ sang các attribute tương ứng. */
 	@Transactional
-	@CacheEvict(cacheNames = "topic-schema", key = "#topicId")
+	@CacheEvict(cacheNames = CacheConstants.TOPIC_SCHEMA, key = "#topicId")
 	public TopicSchemaDTO forkTopicSchema(Long topicId) {
 		log.info("Forking schema for topicId: {}", topicId);
 
@@ -814,7 +821,8 @@ public class TopicService {
 
 	/** Kiểm tra template thuộc schema của topic rồi đổi template đang dùng. */
 	@Transactional
-	@Caching(evict = {@CacheEvict(cacheNames = "topic-tree", allEntries = true)})
+	@Caching(evict = {@CacheEvict(cacheNames = "topic-tree", allEntries = true),
+			@CacheEvict(cacheNames = CacheConstants.TOPIC_SCHEMA, key = "#topicId")})
 	public TopicDTO setActiveTemplate(Long topicId, Long templateId) {
 		log.info("Setting active template {} for topicId {}", templateId, topicId);
 
@@ -1194,7 +1202,7 @@ public class TopicService {
 	 */
 	@Transactional
 	@Caching(evict = {@CacheEvict(cacheNames = "topic-tree", allEntries = true),
-			@CacheEvict(cacheNames = "topic-schema", key = "#topicId")})
+			@CacheEvict(cacheNames = CacheConstants.TOPIC_SCHEMA, key = "#topicId")})
 	public TopicDTO updateSystemTopic(Long topicId, UpdateTopicDTO dto) {
 		Topic topic = systemTopic(topicId);
 		Map<String, Object> before = topicFields(topic);
@@ -1215,7 +1223,7 @@ public class TopicService {
 	@Transactional(isolation = Isolation.READ_COMMITTED)
 	@Caching(evict = {@CacheEvict(cacheNames = "topic-tree", allEntries = true),
 			@CacheEvict(cacheNames = "topic-items", allEntries = true),
-			@CacheEvict(cacheNames = "topic-schema", key = "#topicId")})
+			@CacheEvict(cacheNames = CacheConstants.TOPIC_SCHEMA, key = "#topicId")})
 	public void deleteSystemTopic(Long topicId, String rawReason) {
 		String reason = AuditReason.check(rawReason, true, AuditReason.DELETE, null);
 		Topic topic = systemTopic(topicId);
@@ -1249,7 +1257,7 @@ public class TopicService {
 	@Transactional
 	@Caching(evict = {@CacheEvict(cacheNames = "topic-tree", allEntries = true),
 			@CacheEvict(cacheNames = "topic-items", allEntries = true),
-			@CacheEvict(cacheNames = "topic-schema", allEntries = true)})
+			@CacheEvict(cacheNames = CacheConstants.TOPIC_SCHEMA, allEntries = true)})
 	public HiddenTopicDTO hideSystemTopic(Long topicId, String rawReason) {
 		String reason = AuditReason.check(rawReason, true, AuditReason.DELETE, null);
 		Topic topic = systemTopic(topicId);
@@ -1272,7 +1280,7 @@ public class TopicService {
 	@Transactional
 	@Caching(evict = {@CacheEvict(cacheNames = "topic-tree", allEntries = true),
 			@CacheEvict(cacheNames = "topic-items", allEntries = true),
-			@CacheEvict(cacheNames = "topic-schema", allEntries = true)})
+			@CacheEvict(cacheNames = CacheConstants.TOPIC_SCHEMA, allEntries = true)})
 	public TopicDTO restoreSystemTopic(Long topicId, String rawReason) {
 		String reason = AuditReason.check(rawReason, false, AuditReason.DELETE, null);
 		Topic topic = systemTopic(topicId);

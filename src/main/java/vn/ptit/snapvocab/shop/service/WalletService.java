@@ -7,6 +7,7 @@ import org.springframework.data.domain.PageRequest;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
+import vn.ptit.snapvocab.common.util.LocalizedText;
 import vn.ptit.snapvocab.user.domain.User;
 import vn.ptit.snapvocab.user.repository.UserRepository;
 import vn.ptit.snapvocab.shop.domain.CoinTransaction;
@@ -41,7 +42,8 @@ public class WalletService {
 		return new WalletDTO(user.getCoin(),
 				page.stream()
 						.map(t -> new WalletDTO.Transaction(t.getId(), t.getAmount(), t.getBalanceAfter(),
-								t.getSourceType(), t.getReferenceId(), t.getDescription(), t.getCreatedAt()))
+								t.getSourceType(), t.getReferenceId(),
+								LocalizedText.pick(t.getDescription(), t.getDescriptionEn()), t.getCreatedAt()))
 						.toList(),
 				nextCursor);
 	}
@@ -51,7 +53,7 @@ public class WalletService {
 	 */
 	@Transactional(propagation = Propagation.MANDATORY)
 	public CoinTransaction apply(User lockedUser, long delta, CoinSourceType source, String referenceId,
-			String description, String eventKey) {
+			String description, String descriptionEn, String eventKey) {
 		long balance = lockedUser.getCoin() + delta;
 		if (balance < 0) {
 			throw new ShopException(ShopErrorCode.INSUFFICIENT_COINS, "Not enough coins",
@@ -65,6 +67,7 @@ public class WalletService {
 				.sourceType(source)
 				.referenceId(referenceId)
 				.description(description)
+				.descriptionEn(descriptionEn)
 				.eventKey(eventKey)
 				.build());
 	}

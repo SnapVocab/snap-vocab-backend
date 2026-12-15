@@ -61,11 +61,11 @@ public class AdminBadgeService {
 	static final long IMAGE_MAX_BYTES = 500 * 1024;
 	/** Giữ nguyên điều kiện của huy hiệu đã tạo. Muốn ngưỡng khác thì tạo huy hiệu mới. */
 	static final List<String> LOCKED = List.of("code", "metric", "threshold");
-	static final Set<String> EDITABLE = Set.of("name", "description", "imageKey", "sortOrder", "isActive",
-			"rewardCoin", "rewardXp", "rewardItemCode");
+	static final Set<String> EDITABLE = Set.of("name", "description", "nameEn", "descriptionEn", "imageKey",
+			"sortOrder", "isActive", "rewardCoin", "rewardXp", "rewardItemCode");
 	/** Đưa chênh lệch vào audit theo thứ tự trường của form. */
-	static final List<String> AUDIT_FIELDS = List.of("name", "description", "imageKey", "sortOrder", "rewardCoin",
-			"rewardXp", "rewardItemCode", "isActive");
+	static final List<String> AUDIT_FIELDS = List.of("name", "description", "nameEn", "descriptionEn", "imageKey",
+			"sortOrder", "rewardCoin", "rewardXp", "rewardItemCode", "isActive");
 	static final int REWARD_MAX = 1000;
 	/** Phần thưởng item chỉ nhận khung không bán, nên lượt trao huy hiệu không cần quy đổi thành coin. */
 	static final Set<ShopItemType> REWARD_ITEM_TYPES = Set.of(ShopItemType.AVATAR_FRAME, ShopItemType.CARD_FRAME);
@@ -79,7 +79,8 @@ public class AdminBadgeService {
 	private final StorageService storageService;
 
 	/** Các trường được sửa dùng cùng tên JSON với AdminBadgeDTO. */
-	record Form(String name, String description, String imageKey, Integer sortOrder, Integer rewardCoin,
+	record Form(String name, String description, String nameEn, String descriptionEn, String imageKey,
+			Integer sortOrder, Integer rewardCoin,
 			Integer rewardXp, String rewardItemCode, @JsonProperty("isActive") Boolean isActive) {
 	}
 
@@ -174,6 +175,8 @@ public class AdminBadgeService {
 		Form next = new Form(
 				text(request, "name", before.name(), NAME_MAX, errors),
 				text(request, "description", before.description(), DESCRIPTION_MAX, errors),
+				optionalText(request, "nameEn", before.nameEn(), NAME_MAX, errors),
+				optionalText(request, "descriptionEn", before.descriptionEn(), DESCRIPTION_MAX, errors),
 				imageKey(request, before.imageKey(), errors),
 				sortOrder(request, before.sortOrder(), errors),
 				reward(request, "rewardCoin", before.rewardCoin(), errors),
@@ -189,6 +192,8 @@ public class AdminBadgeService {
 		}
 		badge.setName(next.name());
 		badge.setDescription(next.description());
+		badge.setNameEn(next.nameEn());
+		badge.setDescriptionEn(next.descriptionEn());
 		badge.setImageKey(next.imageKey());
 		badge.setSortOrder(next.sortOrder());
 		badge.setRewardCoin(next.rewardCoin());
@@ -222,6 +227,24 @@ public class AdminBadgeService {
 			return current;
 		}
 		return s;
+	}
+
+	/** Bản tiếng Anh: để trống hoặc null sẽ xóa, khi đó app hiển thị bản tiếng Việt. */
+	private static String optionalText(ObjectNode body, String field, String current, int max, List<Violation> errors) {
+		if (!body.has(field)) {
+			return current;
+		}
+		JsonNode v = body.get(field);
+		if (!v.isNull() && !v.isTextual()) {
+			errors.add(violation(field, "text or null"));
+			return current;
+		}
+		String s = v.isNull() ? "" : v.asText().strip();
+		if (s.length() > max) {
+			errors.add(violation(field, "at most " + max + " characters"));
+			return current;
+		}
+		return s.isEmpty() ? null : s;
 	}
 
 	/** Chỉ thay ảnh bằng key đã upload. Key giữ nguyên được dùng lại. */
@@ -314,7 +337,8 @@ public class AdminBadgeService {
 	// Kiểm tra cấu hình và dựng kết quả quản trị.
 
 	static Form formOf(Badge b) {
-		return new Form(b.getName(), b.getDescription(), b.getImageKey(), b.getSortOrder(), b.getRewardCoin(),
+		return new Form(b.getName(), b.getDescription(), b.getNameEn(), b.getDescriptionEn(), b.getImageKey(),
+				b.getSortOrder(), b.getRewardCoin(),
 				b.getRewardXp(), b.getRewardItemCode(), b.getActive());
 	}
 

@@ -14,6 +14,13 @@ public final class AdminWordDTOs {
 	private AdminWordDTOs() {
 	}
 
+	public record CreateWordRequest(
+			@NotBlank @Size(max = 191) String word,
+			@NotNull @Size(max = 20) List<@Valid @NotNull PronunciationInput> pronunciations,
+			@NotNull @Size(max = 50) List<@NotBlank @Size(max = 1024) String> translations,
+			@NotNull @Size(max = 100) List<@Valid @NotNull MeaningInput> meanings) {
+	}
+
 	/**
 	 * Nội dung được phép sửa gồm IPA, bản dịch tiếng Việt và các nghĩa. Bản dịch ngôn ngữ khác được giữ.
 	 * Nghĩa có ID được cập nhật, thiếu ID thì tạo mới, nghĩa bị bỏ khỏi body sẽ gỡ khỏi mục từ.

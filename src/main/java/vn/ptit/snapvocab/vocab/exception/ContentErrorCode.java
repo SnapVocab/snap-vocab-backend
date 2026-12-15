@@ -8,6 +8,7 @@ public enum ContentErrorCode {
 	VERSION_CONFLICT(HttpStatus.CONFLICT),
 	/** Khôi phục mục từ đã xóa mềm trước khi chỉnh sửa. */
 	WORD_DELETED(HttpStatus.CONFLICT),
+	WORD_ALREADY_EXISTS(HttpStatus.CONFLICT),
 	WORD_NOT_DELETED(HttpStatus.CONFLICT),
 	/** Topic đang có lịch ôn, hoạt động ngày, quiz hoặc truyện nên yêu cầu xóa bị chặn. */
 	TOPIC_HAS_LEARNING_DATA(HttpStatus.CONFLICT),

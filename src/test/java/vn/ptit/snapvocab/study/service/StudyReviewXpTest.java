@@ -7,9 +7,7 @@ import static org.mockito.Mockito.when;
 import io.github.openspacedrepetition.Rating;
 import io.minio.MinioClient;
 import jakarta.persistence.EntityManager;
-import java.util.Arrays;
 import java.util.UUID;
-import java.util.stream.Collectors;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.redisson.api.RedissonClient;
@@ -18,16 +16,11 @@ import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.cache.CacheManager;
 import org.springframework.cache.concurrent.ConcurrentMapCache;
 import org.springframework.jdbc.core.JdbcTemplate;
-import org.springframework.mock.web.MockHttpServletRequest;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.context.ContextConfiguration;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.transaction.annotation.Transactional;
-import org.springframework.web.context.request.RequestContextHolder;
-import org.springframework.web.context.request.ServletRequestAttributes;
-import vn.ptit.snapvocab.mission.domain.enumeration.MissionTriggerEvent;
 import vn.ptit.snapvocab.mission.service.DailyMissionService;
-import vn.ptit.snapvocab.mission.service.MissionTracker;
 import vn.ptit.snapvocab.support.LocalDatabaseGuard;
 import vn.ptit.snapvocab.user.domain.User;
 import vn.ptit.snapvocab.user.repository.UserRepository;
@@ -81,10 +74,6 @@ class StudyReviewXpTest {
 	void noCaching() {
 		// StudyService.getToday reads @Cacheable settings (HAS_STUDY_CARDS_FOR_TARGET); same stub as StudyTodayTest.
 		when(cacheManager.getCache(anyString())).thenAnswer(call -> new ConcurrentMapCache(call.getArgument(0)));
-		// The test's mock request stands for the app: a current build announces every trigger (PD-DM-13).
-		((MockHttpServletRequest) ((ServletRequestAttributes) RequestContextHolder.currentRequestAttributes())
-				.getRequest()).addHeader(MissionTracker.TRIGGERS_HEADER, Arrays.stream(MissionTriggerEvent.values())
-						.map(Enum::name).collect(Collectors.joining(",")));
 		// Keep slot 3 focused on SRS review templates for these SRS-review tests.
 		jdbc.update("UPDATE mission_templates SET is_active = 0 WHERE category = 'PRONUNCIATION'");
 	}

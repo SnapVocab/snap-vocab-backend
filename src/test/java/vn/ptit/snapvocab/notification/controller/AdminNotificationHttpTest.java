@@ -216,6 +216,42 @@ class AdminNotificationHttpTest {
 	}
 
 	@Test
+	void summaryCountsEveryAdminMessageAndNoReminder() throws Exception {
+		JsonNode before = adminList("?page=0&size=1&type=SYSTEM").path("summary");
+		long stamp = System.currentTimeMillis();
+		Notification active = notificationRepository.save(Notification.builder().type(NotificationType.SYSTEM)
+				.title("Tin đang chạy").content("x").dedupeKey("sum-active-" + stamp).recipientCount(2).build());
+		Notification revoked = notificationRepository.save(Notification.builder().type(NotificationType.SYSTEM)
+				.title("Tin đã thu hồi").content("x").dedupeKey("sum-revoked-" + stamp).recipientCount(2).build());
+		revoked.revoke("admin@test.com", "nhầm", Instant.now());
+		notificationRepository.save(revoked);
+		Notification reminder = notificationRepository.save(Notification.builder().type(NotificationType.SRS_REMINDER)
+				.title("Nhắc ôn").content("x").dedupeKey("sum-srs-" + stamp).build());
+		createdNotificationIds.addAll(List.of(active.getId(), revoked.getId(), reminder.getId()));
+		User reader = userRepository.findById(createdUserIds.get(0)).orElseThrow();
+		userNotificationRepository.save(UserNotification.builder().user(reader).notification(active).isRead(true).build());
+		userNotificationRepository.save(UserNotification.builder().user(reader).notification(reminder).isRead(true).build());
+
+		// size=1: the summary must not depend on which rows the page holds
+		JsonNode data = adminList("?page=0&size=1&type=SYSTEM");
+		JsonNode after = data.path("summary");
+		assertThat(after.path("totalSent").asLong() - before.path("totalSent").asLong()).isEqualTo(2);
+		assertThat(after.path("activeCount").asLong() - before.path("activeCount").asLong()).isEqualTo(1);
+		assertThat(after.path("revokedCount").asLong() - before.path("revokedCount").asLong()).isEqualTo(1);
+		assertThat(after.path("totalRecipients").asLong() - before.path("totalRecipients").asLong()).isEqualTo(2);
+		assertThat(after.path("totalRead").asLong() - before.path("totalRead").asLong()).isEqualTo(1);
+		assertThat(data.path("items")).extracting(n -> n.path("type").asText()).containsOnly("SYSTEM");
+	}
+
+	private JsonNode adminList(String query) throws Exception {
+		HttpResponse<String> resp = http.send(HttpRequest.newBuilder()
+				.uri(URI.create("http://localhost:" + port + BASE + query))
+				.header("Authorization", "Bearer " + adminToken()).GET().build(), HttpResponse.BodyHandlers.ofString());
+		assertThat(resp.statusCode()).isEqualTo(200);
+		return json.readTree(resp.body()).path("data");
+	}
+
+	@Test
 	void revokeNotificationPurgesUserInboxesAndUpdatesAudit() throws Exception {
 		// 1. Create a notification and fan out
 		Notification n = notificationRepository.save(Notification.builder()

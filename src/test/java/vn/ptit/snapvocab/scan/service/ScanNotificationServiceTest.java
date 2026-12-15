@@ -86,7 +86,7 @@ class ScanNotificationServiceTest {
 		ArgumentCaptor<Notification> notifCaptor = ArgumentCaptor.forClass(Notification.class);
 		verify(notificationRepository).saveAndFlush(notifCaptor.capture());
 		Notification savedNotif = notifCaptor.getValue();
-		assertThat(savedNotif.getType()).isEqualTo(NotificationType.SYSTEM);
+		assertThat(savedNotif.getType()).isEqualTo(NotificationType.SCAN_RESULT);
 		assertThat(savedNotif.getDedupeKey()).isEqualTo("SCAN_RESULT:req-1");
 		assertThat(savedNotif.getRoute()).isEqualTo("/scan-result?requestId=req-1");
 		assertThat(savedNotif.getContent()).contains("4");
@@ -102,7 +102,7 @@ class ScanNotificationServiceTest {
 		assertThat(msg.data())
 				.containsEntry("userNotificationId", 55L)
 				.containsEntry("userId", 7L)
-				.containsEntry("type", NotificationType.SYSTEM.name())
+				.containsEntry("type", NotificationType.SCAN_RESULT.name())
 				.containsEntry("route", "/scan-result?requestId=req-1")
 				.containsEntry("requestId", "req-1");
 	}

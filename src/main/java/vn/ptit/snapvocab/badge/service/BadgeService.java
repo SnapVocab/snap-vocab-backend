@@ -14,6 +14,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Isolation;
 import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
+import vn.ptit.snapvocab.common.util.LocalizedText;
 import vn.ptit.snapvocab.badge.domain.Badge;
 import vn.ptit.snapvocab.badge.domain.UserBadge;
 import vn.ptit.snapvocab.badge.domain.UserBadgeWordCredit;
@@ -101,7 +102,7 @@ public class BadgeService {
 		String eventKey = "BADGE_REWARD:" + user.getId() + ":" + badge.getId();
 		if (badge.getRewardCoin() > 0 && coinTransactionRepository.findByEventKey(eventKey).isEmpty()) {
 			walletService.apply(user, badge.getRewardCoin(), CoinSourceType.BADGE_REWARD, badge.getCode(),
-					badge.getName(), eventKey);
+					badge.getName(), badge.getNameEn(), eventKey);
 		}
 		if (badge.getRewardXp() > 0) {
 			xpService.award(user.getId(), XpSourceType.BADGE_REWARD, badge.getRewardXp(), eventKey);
@@ -180,7 +181,8 @@ public class BadgeService {
 	}
 
 	private BadgesDTO.Item item(Badge b, long currentValue, UserBadge earned, Map<String, ShopItem> rewardItems) {
-		return new BadgesDTO.Item(b.getId(), b.getCode(), b.getName(), b.getDescription(), b.getMetric(),
+		return new BadgesDTO.Item(b.getId(), b.getCode(), LocalizedText.pick(b.getName(), b.getNameEn()),
+				LocalizedText.pick(b.getDescription(), b.getDescriptionEn()), b.getMetric(),
 				b.getThreshold(), currentValue, shopMapper.url(b.getImageKey()), b.getSortOrder(), earned != null,
 				earned == null ? null : earned.getCreatedAt(), earned == null ? null : earned.getSeenAt() != null,
 				earned == null ? reward(b.getRewardCoin(), b.getRewardXp(), b.getRewardItemCode(), null, rewardItems)
@@ -196,7 +198,7 @@ public class BadgeService {
 			return null;
 		}
 		return new BadgesDTO.Reward(coin, xp, item == null ? null
-				: new BadgesDTO.RewardItem(item.getCode(), item.getName(), item.getType(),
+				: new BadgesDTO.RewardItem(item.getCode(), LocalizedText.pick(item.getName(), item.getNameEn()), item.getType(),
 						shopMapper.config(item).frameUrl(), granted));
 	}
 }

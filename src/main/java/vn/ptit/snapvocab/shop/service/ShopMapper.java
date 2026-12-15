@@ -2,6 +2,7 @@ package vn.ptit.snapvocab.shop.service;
 
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Component;
+import vn.ptit.snapvocab.common.util.LocalizedText;
 import vn.ptit.snapvocab.storage.service.StorageService;
 import vn.ptit.snapvocab.shop.domain.BoosterActivation;
 import vn.ptit.snapvocab.shop.domain.ShopItem;
@@ -36,7 +37,8 @@ public class ShopMapper {
 	/** quantity là số lượng user có thể dùng hiện tại, sau khi tính lượt giữ streak chưa quyết toán nếu có. */
 	public InventoryDTO.Item toInventoryItem(UserItem owned, int quantity) {
 		ShopItem item = owned.getItem();
-		return new InventoryDTO.Item(item.getId(), item.getCode(), item.getType(), item.getStatus(), item.getName(),
+		return new InventoryDTO.Item(item.getId(), item.getCode(), item.getType(), item.getStatus(),
+				LocalizedText.pick(item.getName(), item.getNameEn()),
 				iconUrl(item), quantity, Boolean.TRUE.equals(owned.getEquipped()), config(item));
 	}
 

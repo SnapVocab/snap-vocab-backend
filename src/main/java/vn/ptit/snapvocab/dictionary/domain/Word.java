@@ -11,6 +11,7 @@ import jakarta.persistence.Index;
 import jakarta.persistence.OneToMany;
 import jakarta.persistence.OrderBy;
 import jakarta.persistence.Table;
+import jakarta.persistence.UniqueConstraint;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Size;
 import java.time.Instant;
@@ -24,7 +25,8 @@ import org.hibernate.annotations.ColumnDefault;
 import vn.ptit.snapvocab.common.domain.BaseCreatedAtEntity;
 
 @Entity
-@Table(name = "words", indexes = {
+@Table(name = "words", uniqueConstraints = @UniqueConstraint(name = "uq_admin_headword",
+		columnNames = {"word", "lang_code", "admin_created"}), indexes = {
 		@Index(name = "idx_words_en", columnList = "word, lang_code"),
 		@Index(name = "idx_words_lang_del_word", columnList = "lang_code, deleted_at, word")
 })
@@ -47,6 +49,10 @@ public class Word extends BaseCreatedAtEntity {
 	@Size(min = 2, max = 20)
 	@Column(name = "lang_code", length = 20, nullable = false)
 	private String langCode;
+
+	/** NULL for imported entries, whose original spellings may collide under the database collation. */
+	@Column(name = "admin_created")
+	private Boolean adminCreated;
 
 	/** Xóa mềm ẩn mục từ khỏi gợi ý, tra từ theo chữ và scan. Mục đã lưu có thể đọc theo ID. */
 	@Column(name = "deleted_at")

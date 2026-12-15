@@ -8,14 +8,16 @@ import vn.ptit.snapvocab.mission.domain.enumeration.MissionEligibilityRule;
 import vn.ptit.snapvocab.mission.domain.enumeration.MissionTriggerEvent;
 
 /** Cấu hình một mẫu nhiệm vụ dùng trong trang quản trị. */
-public record MissionTemplateDTO(Long id, String code, String name, String description, MissionCategory category,
+public record MissionTemplateDTO(Long id, String code, String name, String description, String nameEn,
+		String descriptionEn, MissionCategory category,
 		MissionTriggerEvent triggerEvent, Integer minQuizAccuracyPercent, Integer quizRequestedCount,
 		Integer targetValue, Integer rewardCoin, Integer rewardXp, String rewardItemCode,
 		Integer rewardItemFallbackCoin, Integer weight, MissionEligibilityRule eligibilityRule,
 		@JsonProperty("isActive") Boolean isActive, Long version, Instant createdAt, Instant updatedAt) {
 
 	public static MissionTemplateDTO of(MissionTemplate t) {
-		return new MissionTemplateDTO(t.getId(), t.getCode(), t.getName(), t.getDescription(), t.getCategory(),
+		return new MissionTemplateDTO(t.getId(), t.getCode(), t.getName(), t.getDescription(), t.getNameEn(),
+				t.getDescriptionEn(), t.getCategory(),
 				t.getTriggerEvent(), t.getMinQuizAccuracyPercent(), t.getQuizRequestedCount(), t.getTargetValue(),
 				t.getRewardCoin(), t.getRewardXp(), t.getRewardItemCode(), t.getRewardItemFallbackCoin(),
 				t.getWeight(), t.getEligibilityRule(), t.getActive(), t.getVersion(), t.getCreatedAt(),

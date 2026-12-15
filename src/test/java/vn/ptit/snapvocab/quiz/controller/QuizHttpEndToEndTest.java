@@ -49,6 +49,12 @@ import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import vn.ptit.snapvocab.quiz.domain.Quiz;
 import vn.ptit.snapvocab.quiz.domain.QuizQuestion;
 import vn.ptit.snapvocab.vocab.domain.Schema;
+import vn.ptit.snapvocab.vocab.domain.Template;
+import vn.ptit.snapvocab.vocab.domain.TemplateElement;
+import vn.ptit.snapvocab.vocab.domain.TemplateField;
+import vn.ptit.snapvocab.vocab.domain.enumeration.SemanticRole;
+import vn.ptit.snapvocab.vocab.domain.enumeration.CardSide;
+import vn.ptit.snapvocab.vocab.domain.enumeration.TemplateElementType;
 import vn.ptit.snapvocab.vocab.domain.SchemaAttribute;
 import vn.ptit.snapvocab.vocab.domain.SchemaAttributeGroup;
 import vn.ptit.snapvocab.vocab.domain.Topic;
@@ -254,8 +260,8 @@ public class QuizHttpEndToEndTest {
 		return schemaRepository.findByCode("DEFAULT_ENGLISH").orElseThrow();
 	}
 
-	private Map<String, SchemaAttribute> defaultAttributes() {
-		return groupRepository.findBySchemaIdWithAttributes(defaultSchema().getId()).stream()
+	private Map<String, SchemaAttribute> attributes(Long schemaId) {
+		return groupRepository.findBySchemaIdWithAttributes(schemaId).stream()
 				.flatMap(g -> g.getAttributes().stream())
 				.collect(Collectors.toMap(a -> a.getGroup().getName() + "." + a.getName(), a -> a));
 	}
@@ -277,7 +283,7 @@ public class QuizHttpEndToEndTest {
 	}
 
 	private void addVocabularyItem(Topic topic, String word, String translation, String example) {
-		Map<String, SchemaAttribute> attrs = defaultAttributes();
+		Map<String, SchemaAttribute> attrs = attributes(topic.getSchema().getId());
 		Map<String, SchemaAttributeGroup> groups = attrs.values().stream()
 				.map(SchemaAttribute::getGroup)
 				.collect(Collectors.toMap(SchemaAttributeGroup::getName, g -> g, (a, b) -> a));
@@ -307,6 +313,79 @@ public class QuizHttpEndToEndTest {
 			item.getGroupInstances().add(ex);
 		}
 		topicItemRepository.save(item);
+	}
+
+	private JsonNode exchangeData(String path, HttpMethod method, Object body) {
+		var response = restTemplate.exchange(path, method, new HttpEntity<>(body, authHeaders(learnerToken, null)), String.class);
+		assertThat(response.getStatusCode().is2xxSuccessful()).as("%s %s: %s", method, path, response.getBody()).isTrue();
+		return extractData(response, JsonNode.class);
+	}
+
+	@Test
+	void savedNonDefaultLayoutIsUsedForStudyAndFillBlank() {
+		var caches = new org.springframework.cache.concurrent.ConcurrentMapCacheManager();
+		org.mockito.Mockito.when(cacheManager.getCache(org.mockito.ArgumentMatchers.anyString()))
+				.thenAnswer(call -> caches.getCache(call.getArgument(0)));
+
+		Schema base = defaultSchema();
+		var attrs = attributes(base.getId());
+		var source = Template.builder().code("TB_" + System.nanoTime()).name("System layout").schema(base).build();
+		for (var entry : Map.of("main.translation", SemanticRole.NATIVE_TRANSLATION, "examples.content", SemanticRole.EXAMPLE_SENTENCE).entrySet()) {
+			var element = TemplateElement.builder().side(CardSide.BACK).type(TemplateElementType.FIELD)
+					.position(source.getElements().size()).build();
+			element.setField(TemplateField.builder().element(element).semanticRole(entry.getValue())
+					.schemaAttribute(attrs.get(entry.getKey())).hidden(true).build());
+			source.addElement(element);
+		}
+		templateRepository.saveAndFlush(source);
+		var word = Map.of("type", "FIELD", "side", "FRONT", "field", Map.of("schemaAttributeId",
+				attrs.get("main.word").getId(), "semanticRole", "TARGET_WORD", "fieldLabel", "Front A"));
+		var a = exchangeData("/api/schemas/" + base.getId() + "/templates", HttpMethod.POST,
+				Map.of("name", "Layout A", "sourceTemplateId", source.getId(), "elements", List.of(word)));
+		assertThat(a.path("elements").size()).isOne();
+		long schemaId = a.path("schemaId").asLong();
+		var templatePath = "/api/schemas/" + schemaId + "/templates";
+		var b = exchangeData(templatePath, HttpMethod.POST, Map.of("name", "Layout B",
+				"sourceTemplateId", a.path("id").asLong(), "elements", a.path("elements")));
+		long bId = b.path("id").asLong();
+		var visible = b.path("elements");
+		((com.fasterxml.jackson.databind.node.ObjectNode) visible.get(0).path("field")).put("fieldLabel", "Front B");
+		var updated = exchangeData(templatePath + "/" + bId, HttpMethod.PUT, Map.of("name", "Layout B", "elements", visible));
+		assertThat(updated.path("elements").size()).isOne();
+
+		var collection = collectionRepository.save(vn.ptit.snapvocab.vocab.domain.Collection.builder()
+				.name("Builder flow").type(CollectionType.USER).owner(learnerUser).build());
+		var topicDto = exchangeData("/api/collections/" + collection.getId() + "/topics", HttpMethod.POST,
+				Map.of("name", "My cards", "schemaId", schemaId, "activeTemplateId", bId));
+		long topicId = topicDto.path("id").asLong();
+		var topic = topicRepository.findById(topicId).orElseThrow();
+		for (int i = 1; i <= 5; i++) {
+			addVocabularyItem(topic, "word" + i, "nghĩa " + i, "I use word" + i + " today.");
+		}
+		var topicPath = "/api/topics/" + topicId;
+		var queue = exchangeData(topicPath + "/study/queue", HttpMethod.GET, null);
+		assertThat(queue.path("cards").size()).isEqualTo(5);
+		assertThat(queue.path("cards").get(0).path("topicId").asLong()).isEqualTo(topicId);
+		assertThat(exchangeData(topicPath + "/schema", HttpMethod.GET, null).path("activeTemplateId").asLong()).isEqualTo(bId);
+		var layouts = exchangeData("/api/schemas/" + schemaId, HttpMethod.GET, null).path("templates");
+		assertThat((Iterable<JsonNode>) layouts).anySatisfy(t -> {
+			assertThat(t.path("id").asLong()).isEqualTo(bId);
+			assertThat(t.path("isDefault").asBoolean()).isFalse();
+			assertThat(t.path("elements").get(0).path("field").path("fieldLabel").asText()).isEqualTo("Front B");
+		});
+		var quiz = postForData("/api/me/quizzes", new CreateQuizRequest(topicId, QuizMode.FILL_BLANK, null, 5),
+				learnerToken, "template-to-quiz", QuizPlayDTO.class);
+		assertThat(quiz.questions()).hasSize(5);
+		for (var question : quiz.questions()) {
+			assertThat(question.prompt()).contains("_____");
+			assertThat(question.hint().meaning()).startsWith("nghĩa ");
+			String answer = question.hint().meaning().replace("nghĩa ", "word");
+			var check = postForData("/api/questions/" + question.questionId() + "/check",
+					new CheckQuestionRequest(null, answer), learnerToken, "check-" + question.questionId(), QuestionCheckDTO.class);
+			assertThat(check.correct()).isTrue();
+		}
+		var result = postForData("/api/me/quizzes/" + quiz.quizId() + "/complete", null, learnerToken, null, QuizResultDTO.class);
+		assertThat(result.summary().correctCount()).isEqualTo(5);
 	}
 
 	private Topic seedTopicWithVocab(String templateCode, int count) {
@@ -362,6 +441,10 @@ public class QuizHttpEndToEndTest {
 		String fillBody = fillResp.getBody();
 		assertThat(fillBody).doesNotContain("correctAnswer");
 		assertThat(fillBody).doesNotContain("correct_answer");
+		for (JsonNode q : objectMapper.readTree(fillBody).path("data").path("questions")) {
+			assertThat(q.path("hint").path("meaning").asText()).startsWith("nghĩa ");
+			assertThat(q.path("prompt").asText()).contains("_____");
+		}
 
 		// 3. MATCHING create response
 		CreateQuizRequest matchReq = new CreateQuizRequest(topic.getId(), QuizMode.MATCHING, QuizDirection.EN_VI, 5);
@@ -383,6 +466,24 @@ public class QuizHttpEndToEndTest {
 			assertThat(right.has("correctLeftKey")).isFalse();
 			assertThat(right.has("leftKey")).isFalse();
 		}
+	}
+
+	@Test
+	void quizTopicPickerReceivesTheDirectWordCount() throws Exception {
+		Topic topic = seedTopicWithVocab("STANDARD", 3);
+		String url = "/api/collections/" + topic.getCollection().getId() + "/topics?currentWordCounts=true";
+		HttpEntity<Void> request = new HttpEntity<>(authHeaders(learnerToken, null));
+		ResponseEntity<String> response = restTemplate.exchange(
+				url, HttpMethod.GET, request, String.class);
+		assertThat(response.getStatusCode()).isEqualTo(HttpStatus.OK);
+		JsonNode topics = objectMapper.readTree(response.getBody()).path("data").path("data");
+		assertThat(topics.size()).isEqualTo(1);
+		assertThat(topics.get(0).path("id").asLong()).isEqualTo(topic.getId());
+		assertThat(topics.get(0).path("directWordCount").asInt(-1)).isEqualTo(3);
+		addVocabularyItem(topic, "chair", "cái ghế", "The chair is red.");
+		response = restTemplate.exchange(url, HttpMethod.GET, request, String.class);
+		assertThat(objectMapper.readTree(response.getBody()).at("/data/data/0/directWordCount").asInt(-1))
+				.isEqualTo(4);
 	}
 
 	// ============================================================================================

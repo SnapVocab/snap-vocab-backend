@@ -14,6 +14,7 @@ public interface TopicSchemaMapper {
 
 	@Mapping(source = "schema.id", target = "schemaId")
 	@Mapping(source = "topic.id", target = "topicId")
+	@Mapping(source = "topic.activeTemplate.id", target = "activeTemplateId")
 	@Mapping(source = "schema.name", target = "schemaName")
 	@Mapping(source = "schema.description", target = "schemaDescription")
 	@Mapping(source = "groups", target = "groups")

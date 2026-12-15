@@ -13,7 +13,8 @@ import vn.ptit.snapvocab.shop.domain.enumeration.ShopItemType;
  * rewardItem mô tả vật phẩm thưởng để màn hình có thể hiển thị ngay.
  */
 @JsonInclude(JsonInclude.Include.ALWAYS)
-public record AdminBadgeDTO(Long id, String code, String name, String description, BadgeMetric metric,
+public record AdminBadgeDTO(Long id, String code, String name, String description, String nameEn,
+		String descriptionEn, BadgeMetric metric,
 		Integer threshold, String imageKey, String imageUrl, Integer sortOrder,
 		@JsonProperty("isActive") Boolean isActive, Integer rewardCoin, Integer rewardXp, String rewardItemCode,
 		RewardItem rewardItem, Long version, Long earnerCount, Instant createdAt, Instant updatedAt) {
@@ -24,6 +25,7 @@ public record AdminBadgeDTO(Long id, String code, String name, String descriptio
 
 	public static AdminBadgeDTO of(Badge badge, String imageUrl, long earnerCount, RewardItem rewardItem) {
 		return new AdminBadgeDTO(badge.getId(), badge.getCode(), badge.getName(), badge.getDescription(),
+				badge.getNameEn(), badge.getDescriptionEn(),
 				badge.getMetric(), badge.getThreshold(), badge.getImageKey(), imageUrl, badge.getSortOrder(),
 				badge.getActive(),
 				badge.getRewardCoin(), badge.getRewardXp(), badge.getRewardItemCode(), rewardItem,

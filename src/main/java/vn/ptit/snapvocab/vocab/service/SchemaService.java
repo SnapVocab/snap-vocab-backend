@@ -29,6 +29,7 @@ import vn.ptit.snapvocab.vocab.domain.dto.topic.CreateSchemaDTO;
 import vn.ptit.snapvocab.vocab.domain.dto.topic.SchemaDTO;
 import vn.ptit.snapvocab.vocab.domain.enumeration.CardSide;
 import vn.ptit.snapvocab.vocab.domain.enumeration.DataType;
+import vn.ptit.snapvocab.vocab.domain.enumeration.SemanticRole;
 import vn.ptit.snapvocab.vocab.domain.enumeration.TemplateElementType;
 import vn.ptit.snapvocab.vocab.domain.mapper.SchemaMapper;
 import vn.ptit.snapvocab.vocab.domain.mapper.TemplateMapper;
@@ -264,6 +265,12 @@ public class SchemaService {
 			}
 		}
 
+		Template source = dto.getSourceTemplateId() == null
+				? templateRepository.findBySchemaIdAndIsDefaultTrue(schemaId).orElse(null)
+				: templateRepository.findById(dto.getSourceTemplateId())
+						.filter(t -> schemaId.equals(t.getSchema().getId()))
+						.orElseThrow(() -> new BadRequestAlertException("Source template does not belong to this schema"));
+		List<HiddenBinding> bindings = hiddenBindings(source);
 		List<Template> schemaTemplates = this.templateRepository.findBySchemaId(targetSchema.getId());
 		boolean makeDefault = Boolean.TRUE.equals(dto.getIsDefault()) || schemaTemplates.isEmpty();
 		if (makeDefault) {
@@ -287,6 +294,7 @@ public class SchemaService {
 			this.schemaRepository.saveAndFlush(targetSchema);
 		}
 
+		appendHiddenBindings(template, bindings, targetGroups);
 		Template saved = this.templateRepository.save(template);
 		log.info("Created template {} on schema {} for userId {}", saved.getId(), targetSchema.getId(), userId);
 		return this.templateMapper.toDto(saved);
@@ -301,17 +309,19 @@ public class SchemaService {
 		Template template = ownedTemplate(schemaId, templateId, userId);
 		Schema schema = template.getSchema();
 
+		List<SchemaAttributeGroup> groups = new ArrayList<>(
+				this.schemaAttributeGroupRepository.findBySchemaIdWithAttributes(schema.getId()));
+		List<HiddenBinding> bindings = hiddenBindings(template);
 		template.setName(dto.getName().trim());
 		template.getElements().clear();
 		// Xóa phần tử cũ trước khi tạo lại vì danh sách mới dùng lại các vị trí cũ.
 		this.templateRepository.saveAndFlush(template);
 
-		List<SchemaAttributeGroup> groups = new ArrayList<>(
-				this.schemaAttributeGroupRepository.findBySchemaIdWithAttributes(schema.getId()));
 		if (applyElements(template, dto.getElements(), schema, groups, new HashMap<>())) {
 			this.schemaRepository.saveAndFlush(schema);
 		}
 
+		appendHiddenBindings(template, bindings, groups);
 		Template saved = this.templateRepository.saveAndFlush(template);
 		// Cập nhật thời điểm sửa để mẫu xuất hiện đầu danh sách kể cả khi chỉ đổi field.
 		this.templateRepository.touch(saved.getId(), Instant.now());
@@ -359,7 +369,7 @@ public class SchemaService {
 	private static List<String> fieldLabels(Template template, CardSide side) {
 		return template.getElements().stream()
 				.filter(element -> element.getType() == TemplateElementType.FIELD && element.getField() != null
-						&& element.getSide() == side)
+						&& !element.getField().isHidden() && element.getSide() == side)
 				.map(element -> {
 					TemplateField field = element.getField();
 					if (field.getFieldLabel() != null && !field.getFieldLabel().isBlank()) {
@@ -450,6 +460,67 @@ public class SchemaService {
 						oldAttrToNewAttr.put(attr.getId(), copy);
 					}
 				}
+			}
+		}
+	}
+
+	private record HiddenBinding(String attributeKey, SemanticRole role, CardSide side) {}
+
+	private static List<HiddenBinding> readHiddenBindings(Template source) {
+		return source.getElements().stream()
+				.filter(e -> e.getField() != null && e.getField().isHidden())
+				.map(e -> {
+					TemplateField field = e.getField();
+					SchemaAttribute attr = field.getSchemaAttribute();
+					return new HiddenBinding(attributeKey(attr.getGroup(), attr), field.getSemanticRole(), e.getSide());
+				}).toList();
+	}
+
+	private List<HiddenBinding> hiddenBindings(Template source) {
+		if (source == null) {
+			return List.of();
+		}
+		List<HiddenBinding> bindings = readHiddenBindings(source);
+		Schema schema = source.getSchema();
+		// Older Builder versions discarded all hidden fields. Only restore from the identifiable
+		// personal copy of DEFAULT_ENGLISH; unrelated custom schemas have no reliable ancestor.
+		if (!bindings.isEmpty() || schema.getUser() == null || source.getCode() == null
+				|| !source.getCode().startsWith("TPL_")) {
+			return bindings;
+		}
+		return schemaRepository.findByCode("DEFAULT_ENGLISH")
+				.filter(base -> personalCopyCode(schema.getUser().getId(), base.getId()).equals(schema.getCode()))
+				.flatMap(base -> templateRepository.findBySchemaIdAndIsDefaultTrue(base.getId()))
+				.map(SchemaService::readHiddenBindings).orElse(bindings);
+	}
+
+	private static void appendHiddenBindings(Template template, List<HiddenBinding> bindings,
+			List<SchemaAttributeGroup> groups) {
+		Map<String, SchemaAttribute> attributes = new HashMap<>();
+		for (SchemaAttributeGroup group : groups) {
+			for (SchemaAttribute attr : group.getAttributes()) {
+				attributes.put(attributeKey(group, attr), attr);
+			}
+		}
+		int position = template.getElements().stream().mapToInt(TemplateElement::getPosition).max().orElse(-1) + 1;
+		for (HiddenBinding binding : bindings) {
+			SchemaAttribute attr = attributes.get(binding.attributeKey());
+			if (attr == null) {
+				continue;
+			}
+			// Keep the binding even when the same attribute is visible today: removing that
+			// visible field on a later edit must not break Quiz. An explicit singleton on
+			// another attribute takes precedence over the inherited binding.
+			boolean skipBinding = template.getElements().stream().map(TemplateElement::getField)
+					.filter(java.util.Objects::nonNull).filter(f -> f.getSemanticRole() == binding.role())
+					.anyMatch(f -> f.getSchemaAttribute() == attr ? f.isHidden()
+							: binding.role() != SemanticRole.EXAMPLE_SENTENCE);
+			if (!skipBinding) {
+				TemplateElement element = TemplateElement.builder().position(position++).side(binding.side())
+						.type(TemplateElementType.FIELD).build();
+				element.setField(TemplateField.builder().element(element).schemaAttribute(attr)
+						.semanticRole(binding.role()).fieldLabel(attr.getLabel()).hidden(true).hideIfEmpty(true).build());
+				template.addElement(element);
 			}
 		}
 	}

@@ -71,7 +71,8 @@ public class ShopRewardService {
 		}
 		long coin = (long) (quantity - grantable) * fallbackCoin;
 		if (coin > 0) {
-			walletService.apply(user, coin, source, item.getCode(), item.getName(), eventKey + ":FALLBACK");
+			walletService.apply(user, coin, source, item.getCode(), item.getName(), item.getNameEn(),
+					eventKey + ":FALLBACK");
 		}
 		return new RewardGrant(grantable, coin);
 	}

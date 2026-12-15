@@ -3,7 +3,6 @@ package vn.ptit.snapvocab.mission.service;
 import jakarta.persistence.EntityManager;
 import java.time.Instant;
 import java.time.LocalDate;
-import java.util.Set;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.stereotype.Service;
@@ -12,13 +11,13 @@ import org.springframework.transaction.TransactionDefinition;
 import org.springframework.transaction.annotation.Isolation;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.transaction.support.TransactionTemplate;
+import vn.ptit.snapvocab.common.util.LocalizedText;
 import vn.ptit.snapvocab.mission.domain.UserDailyMission;
 import vn.ptit.snapvocab.mission.domain.UserDailyMissionClaim;
 import vn.ptit.snapvocab.mission.domain.dto.DailyMissionsDTO;
 import vn.ptit.snapvocab.mission.domain.dto.MissionClaimResultDTO;
 import vn.ptit.snapvocab.mission.domain.enumeration.DailyMissionStatus;
 import vn.ptit.snapvocab.mission.domain.enumeration.MissionErrorCode;
-import vn.ptit.snapvocab.mission.domain.enumeration.MissionTriggerEvent;
 import vn.ptit.snapvocab.mission.exception.MissionException;
 import vn.ptit.snapvocab.mission.repository.UserDailyMissionClaimRepository;
 import vn.ptit.snapvocab.mission.repository.UserDailyMissionRepository;
@@ -67,11 +66,7 @@ public class DailyMissionService {
 		this.transaction.setIsolationLevel(TransactionDefinition.ISOLATION_READ_COMMITTED);
 	}
 
-	/**
-	 * Lấy năm nhiệm vụ hôm nay, gán bộ nếu đây là lần đầu trong ngày. Bước đọc này không tăng tiến độ.
-	 * Ẩn nhiệm vụ có trigger mà phiên bản app đang gọi chưa hỗ trợ, chẳng hạn bộ đã được gán từ máy khác dùng app mới hơn
-	 *
-	 */
+	/** Lấy năm nhiệm vụ hôm nay, gán bộ nếu đây là lần đầu trong ngày. Bước đọc này không tăng tiến độ. */
 	@Transactional(isolation = Isolation.READ_COMMITTED)
 	public DailyMissionsDTO getToday(Long userId) {
 		Economy.lockUser(userRepository, userId);
@@ -80,18 +75,17 @@ public class DailyMissionService {
 		if (tracker.ensureAssigned(userId, today, now) == MissionTracker.Assignment.POOL_INSUFFICIENT) {
 			throw new MissionException(MissionErrorCode.MISSION_POOL_INSUFFICIENT, "Daily missions are unavailable");
 		}
-		Set<MissionTriggerEvent> renderable = MissionTracker.clientTriggers();
 		return new DailyMissionsDTO(today, MissionTracker.ZONE.getId(), now,
 				today.plusDays(1).atStartOfDay(MissionTracker.ZONE).toInstant(),
 				missionRepository.findByUserIdAndMissionDateOrderBySlot(userId, today).stream()
-						.filter(m -> renderable.contains(m.getTriggerEvent()))
 						.map(m -> DailyMissionsDTO.Mission.of(m, itemName(m.getRewardItemCode())))
 						.toList());
 	}
 
 	/** Đọc phần item thưởng để app hiển thị. Nhiệm vụ không có item trả null. */
 	private String itemName(String itemCode) {
-		return itemCode == null ? null : shopItemRepository.findByCode(itemCode).map(ShopItem::getName).orElse(null);
+		return itemCode == null ? null : shopItemRepository.findByCode(itemCode)
+				.map(item -> LocalizedText.pick(item.getName(), item.getNameEn())).orElse(null);
 	}
 
 	/**
@@ -142,7 +136,7 @@ public class DailyMissionService {
 		String eventKey = "MISSION_REWARD:" + mission.getId();
 		if (mission.getRewardCoin() > 0) {
 			walletService.apply(user, mission.getRewardCoin(), CoinSourceType.MISSION_REWARD, mission.getId().toString(),
-					mission.getName(), eventKey);
+					mission.getName(), mission.getNameEn(), eventKey);
 		}
 		if (mission.getRewardXp() > 0) {
 			// XP thưởng của nhiệm vụ không áp dụng hệ số booster.

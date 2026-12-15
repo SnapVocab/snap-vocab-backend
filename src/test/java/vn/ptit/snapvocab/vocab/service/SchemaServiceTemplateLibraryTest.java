@@ -219,6 +219,9 @@ class SchemaServiceTemplateLibraryTest {
 		back.setField(TemplateField.builder().fieldLabel("Nghĩa").build());
 		template.addElement(front);
 		template.addElement(back);
+		TemplateElement hidden = TemplateElement.builder().type(TemplateElementType.FIELD).side(CardSide.BACK).position(2).build();
+		hidden.setField(TemplateField.builder().hidden(true).fieldLabel("Internal binding").build());
+		template.addElement(hidden);
 		when(templateRepository.findLibraryTemplates(USER_ID)).thenReturn(List.of(template));
 		when(topicRepository.countByActiveTemplateIds(List.of(30L))).thenReturn(List.<Object[]>of(new Object[] {30L, 3L}));
 

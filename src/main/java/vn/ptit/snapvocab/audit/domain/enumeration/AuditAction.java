@@ -36,6 +36,7 @@ public enum AuditAction {
 	SYSTEM_NOTIFICATION_SENT(AuditArea.NOTIFICATIONS, AuditTargetType.NOTIFICATION, false),
 	SYSTEM_NOTIFICATION_REVOKED(AuditArea.NOTIFICATIONS, AuditTargetType.NOTIFICATION, true),
 	// Các thao tác đã có sẵn trong enum và ràng buộc DB.
+	WORD_CREATED(AuditArea.DICTIONARY, AuditTargetType.WORD, true),
 	WORD_UPDATED(AuditArea.DICTIONARY, AuditTargetType.WORD, false),
 	WORD_DELETED(AuditArea.DICTIONARY, AuditTargetType.WORD, true),
 	WORD_RESTORED(AuditArea.DICTIONARY, AuditTargetType.WORD, true),

@@ -105,9 +105,11 @@ public class CollectionController {
 	/** Phân trang topic trong bộ từ theo cha được chọn. */
 	@GetMapping("/{collectionId:[0-9]+}/topics")
 	public ResponseEntity<PaginationObject<List<TopicDTO>>> getTopicsFromCollection(@PathVariable Long collectionId,
-			@RequestParam(required = false) Long parentId, Pageable pageable) {
-		return ResponseEntity.ok(
-				this.topicService.getTopicsByCollection(collectionId, parentId, pageable));
+			@RequestParam(required = false) Long parentId,
+			@RequestParam(defaultValue = "false") boolean currentWordCounts, Pageable pageable) {
+		return ResponseEntity.ok(currentWordCounts
+				? topicService.getTopicsWithCurrentWordCounts(collectionId, parentId, pageable)
+				: topicService.getTopicsByCollection(collectionId, parentId, pageable));
 	}
 
 	/** Thêm topic vào bộ từ đang mở. */

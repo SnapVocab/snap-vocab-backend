@@ -87,13 +87,13 @@ public class MissionCatalogSeeder implements ApplicationRunner {
 				template("BUY_SHOP_ITEM", "Ghé Thăm Cửa Hàng", "Mua 1 vật phẩm trong Shop", MissionCategory.SHOP,
 						MissionTriggerEvent.SHOP_ITEM_PURCHASED, null, null, 1, 5, 10,
 						MissionEligibilityRule.HAS_PURCHASABLE_ITEM),
-				// Các mẫu có hành động mới chỉ được giao cho app khai báo hỗ trợ trong X-Mission-Triggers.
 				template("STUDY_5_CARDS", "Lật Thẻ Mỗi Ngày", "Học hoặc ôn 5 thẻ", MissionCategory.SRS,
 						MissionTriggerEvent.SRS_REVIEW_COMPLETED, null, null, 5, 15, 30, MissionEligibilityRule.NONE),
 				template("SCAN_SAVE_3_WORDS", "Săn Từ Qua Ảnh", "Lưu 3 từ từ ảnh bạn đã quét", MissionCategory.SCAN,
 						MissionTriggerEvent.SCAN_WORD_SAVED, null, null, 3, 10, 20, MissionEligibilityRule.NONE),
-				// Thêm mẫu thay thế để tránh lặp nhiệm vụ hôm qua, giữ trần 75 coin mỗi ngày.
-				// Giữ ADD_3_WORDS ở trạng thái tắt để app cũ không thường nhận cùng lúc với ADD_5_WORDS khi dùng nhóm mẫu dự phòng.
+				// Variants (PD-DM-12): a second template per slot so "not yesterday's" has something to pick. Coin
+				// never above the slot's other template, so the daily ceiling stays 75 Coin (PD-DM-02, PO 2026-10-22).
+				// ADD_3_WORDS ships off; Admin turns it on.
 				inactive(template("ADD_3_WORDS", "Thêm Vài Từ Mới", "Thêm 3 từ mới có nghĩa", MissionCategory.VOCABULARY,
 						MissionTriggerEvent.TOPIC_ITEM_CREATED, null, null, 3, 10, 15, MissionEligibilityRule.NONE)),
 				template("SCAN_SAVE_5_WORDS", "Thợ Săn Ảnh", "Lưu 5 từ từ ảnh bạn đã quét", MissionCategory.SCAN,
