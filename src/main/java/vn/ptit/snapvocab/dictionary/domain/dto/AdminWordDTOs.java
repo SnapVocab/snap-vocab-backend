@@ -14,6 +14,13 @@ public final class AdminWordDTOs {
 	private AdminWordDTOs() {
 	}
 
+	public record CreateWordRequest(
+			@NotBlank @Size(max = 191) String word,
+			@NotNull @Size(max = 20) List<@Valid @NotNull PronunciationInput> pronunciations,
+			@NotNull @Size(max = 50) List<@NotBlank @Size(max = 1024) String> translations,
+			@NotNull @Size(max = 100) List<@Valid @NotNull MeaningInput> meanings) {
+	}
+
 	/**
 	 * The whole editable part of a word: every IPA, the Vietnamese translations and every meaning. Translations in
 	 * other languages are kept. A meaning with {@code id} (word_definitions.id from the lookup) is kept and updated;

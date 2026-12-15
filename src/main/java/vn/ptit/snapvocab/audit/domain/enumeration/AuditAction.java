@@ -37,6 +37,7 @@ public enum AuditAction {
 	SYSTEM_NOTIFICATION_SENT(AuditArea.NOTIFICATIONS, AuditTargetType.NOTIFICATION, false),
 	SYSTEM_NOTIFICATION_REVOKED(AuditArea.NOTIFICATIONS, AuditTargetType.NOTIFICATION, true),
 	// M3: in the enum and the CHECK from the start, so those APIs need no table change.
+	WORD_CREATED(AuditArea.DICTIONARY, AuditTargetType.WORD, true),
 	WORD_UPDATED(AuditArea.DICTIONARY, AuditTargetType.WORD, false),
 	WORD_DELETED(AuditArea.DICTIONARY, AuditTargetType.WORD, true),
 	WORD_RESTORED(AuditArea.DICTIONARY, AuditTargetType.WORD, true),

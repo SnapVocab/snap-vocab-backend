@@ -16,6 +16,7 @@ import java.util.Set;
 import java.util.function.Function;
 import java.util.stream.Collectors;
 import lombok.RequiredArgsConstructor;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.stereotype.Service;
@@ -37,6 +38,7 @@ import vn.ptit.snapvocab.dictionary.domain.Translation;
 import vn.ptit.snapvocab.dictionary.domain.Word;
 import vn.ptit.snapvocab.dictionary.domain.WordDefinition;
 import vn.ptit.snapvocab.dictionary.domain.dto.AdminWordDTOs.DeletedWordDTO;
+import vn.ptit.snapvocab.dictionary.domain.dto.AdminWordDTOs.CreateWordRequest;
 import vn.ptit.snapvocab.dictionary.domain.dto.AdminWordDTOs.MeaningInput;
 import vn.ptit.snapvocab.dictionary.domain.dto.AdminWordDTOs.PronunciationInput;
 import vn.ptit.snapvocab.dictionary.domain.dto.AdminWordDTOs.UpdateWordRequest;
@@ -68,6 +70,39 @@ public class AdminWordService {
 	private EntityManager em;
 
 	@Transactional
+	public LookupResultDTO create(CreateWordRequest request) {
+		String text = request.word().strip();
+		check(request.pronunciations(), request.meanings());
+		var existing = wordRepository.findFirstByWordAndLangCodeOrderByDeletedAtAscIdAsc(text, "en");
+		if (existing.isPresent()) {
+			Word found = existing.get();
+			throw new ContentException(ContentErrorCode.WORD_ALREADY_EXISTS, "Word already exists",
+					Map.of("wordId", found.getId(), "deleted", found.getDeletedAt() != null));
+		}
+
+		Word word = new Word();
+		word.setWord(text);
+		word.setLangCode("en");
+		word.setAdminCreated(true);
+		try {
+			wordRepository.saveAndFlush(word);
+		} catch (DataIntegrityViolationException e) {
+			if (e.getMostSpecificCause() instanceof java.sql.SQLException sql && sql.getErrorCode() == 1062) {
+				throw new ContentException(ContentErrorCode.WORD_ALREADY_EXISTS, "Word already exists");
+			}
+			throw e;
+		}
+		replacePronunciations(word, request.pronunciations());
+		replaceTranslations(word, request.translations());
+		replaceMeanings(word, request.meanings(), Map.of());
+		em.flush();
+		audit.record(AuditAction.WORD_CREATED, target(word),
+				List.of(AuditDiff.change(objectMapper, "word", null, text)), null, null, word.getVersion());
+		em.clear();
+		return wordService.getWordById(word.getId());
+	}
+
+	@Transactional
 	public LookupResultDTO update(Long id, UpdateWordRequest request) {
 		Word word = lock(id);
 		if (word.getDeletedAt() != null) {
@@ -76,7 +111,7 @@ public class AdminWordService {
 		if (request.version() != word.getVersion()) {
 			throw ContentException.versionConflict("Word " + id, word.getVersion());
 		}
-		List<String> pronunciations = check(request);
+		List<String> pronunciations = check(request.pronunciations(), request.meanings());
 		LookupResultDTO before = wordService.getWordById(id);
 
 		List<AuditChange> changes = new ArrayList<>();
@@ -154,10 +189,10 @@ public class AdminWordService {
 	}
 
 	/** Rules Bean Validation cannot say; returns the IPA labels in body order. */
-	private static List<String> check(UpdateWordRequest request) {
+	private static List<String> check(List<PronunciationInput> input, List<MeaningInput> meanings) {
 		List<String> pronunciations = new ArrayList<>();
-		for (int i = 0; i < request.pronunciations().size(); i++) {
-			PronunciationInput p = request.pronunciations().get(i);
+		for (int i = 0; i < input.size(); i++) {
+			PronunciationInput p = input.get(i);
 			String label = label(p.ipa().strip(), blankToNull(p.region()));
 			if (pronunciations.contains(label)) {
 				// pronunciations has a unique key on (word, ipa, region)
@@ -166,8 +201,8 @@ public class AdminWordService {
 			pronunciations.add(label);
 		}
 		Set<Long> ids = new HashSet<>();
-		for (int i = 0; i < request.meanings().size(); i++) {
-			MeaningInput m = request.meanings().get(i);
+		for (int i = 0; i < meanings.size(); i++) {
+			MeaningInput m = meanings.get(i);
 			String pos = blankToNull(m.pos());
 			if (pos != null && !POS_CODES.contains(pos)) {
 				throw ContentException.invalid("meanings[" + i + "].pos", "Unknown part of speech code " + pos);

@@ -19,6 +19,7 @@ import org.springframework.web.bind.annotation.RestController;
 import vn.ptit.snapvocab.audit.domain.dto.AuditReasonRequest;
 import vn.ptit.snapvocab.common.dto.PaginationObject;
 import vn.ptit.snapvocab.dictionary.domain.dto.AdminWordDTOs.DeletedWordDTO;
+import vn.ptit.snapvocab.dictionary.domain.dto.AdminWordDTOs.CreateWordRequest;
 import vn.ptit.snapvocab.dictionary.domain.dto.AdminWordDTOs.UpdateWordRequest;
 import vn.ptit.snapvocab.dictionary.domain.dto.LookupResultDTO;
 import vn.ptit.snapvocab.dictionary.service.AdminWordService;
@@ -31,6 +32,12 @@ import vn.ptit.snapvocab.dictionary.service.AdminWordService;
 public class AdminWordController {
 
 	private final AdminWordService service;
+
+	@PostMapping
+	@Operation(summary = "Create an English dictionary entry")
+	public ResponseEntity<LookupResultDTO> create(@Valid @RequestBody CreateWordRequest body) {
+		return ResponseEntity.status(201).body(service.create(body));
+	}
 
 	@GetMapping("/deleted")
 	@Operation(summary = "Soft-deleted words, newest first, optionally by prefix")

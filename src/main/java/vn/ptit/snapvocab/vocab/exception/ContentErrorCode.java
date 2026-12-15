@@ -8,6 +8,7 @@ public enum ContentErrorCode {
 	VERSION_CONFLICT(HttpStatus.CONFLICT),
 	/** A soft-deleted word is restored before it is edited again. */
 	WORD_DELETED(HttpStatus.CONFLICT),
+	WORD_ALREADY_EXISTS(HttpStatus.CONFLICT),
 	WORD_NOT_DELETED(HttpStatus.CONFLICT),
 	/** Learners studied it (SRS card, daily card, quiz or story); {@code details.learners}. Nothing was deleted. */
 	TOPIC_HAS_LEARNING_DATA(HttpStatus.CONFLICT),
