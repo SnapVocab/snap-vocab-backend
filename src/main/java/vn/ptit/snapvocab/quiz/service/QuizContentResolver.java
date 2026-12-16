@@ -22,6 +22,7 @@ import vn.ptit.snapvocab.vocab.repository.TemplateFieldRepository;
 import vn.ptit.snapvocab.vocab.repository.TopicItemAttributeValueRepository;
 import vn.ptit.snapvocab.quiz.exception.QuizException;
 
+/** Đọc nội dung từ vựng theo vai trò của các thuộc tính trong template để chuyển cho bộ sinh câu hỏi. */
 @Component
 public class QuizContentResolver {
 
@@ -41,6 +42,7 @@ public class QuizContentResolver {
 		this.valueRepository = valueRepository;
 	}
 
+	/** Xác định quiz cần đọc những loại nội dung nào từ template cho chế độ đã chọn. */
 	public static Set<SemanticRole> requiredRoles(QuizMode mode) {
 		return switch (mode) {
 			// Câu nghe yêu cầu chọn cách viết, rồi mới hiện nghĩa để người học đối chiếu.
@@ -49,16 +51,23 @@ public class QuizContentResolver {
 		};
 	}
 
+	/**
+	 * Dùng template đang hoạt động của topic được chọn để đọc nội dung của cả nhánh topic.
+	 * Ví dụ với trắc nghiệm, thuộc tính 11 chứa từ cần học và thuộc tính 12 chứa nghĩa tiếng Việt.
+	 * Hai dòng giá trị của cùng một mục từ được ghép thành một {@link ItemContent}.
+	 */
 	public List<ItemContent> resolve(Topic topic, QuizMode mode) {
 		Template template = topic.getActiveTemplate();
 		if (template == null) {
 			throw new QuizException(QuizErrorCode.TOPIC_TEMPLATE_NOT_CONFIGURED,
 					"Topic " + topic.getId() + " has no active template");
 		}
-		Map<Long, SemanticRole> roleByAttribute = roleByAttribute(template, mode);
+		Map<Long, SemanticRole> roleByAttributeId = loadRolesByAttributeId(template, mode);
 		List<Long> topicIds = new ArrayList<>();
 		collectTopicIds(topic, topicIds);
-		return contents(valueRepository.findItemValues(topicIds, roleByAttribute.keySet()), roleByAttribute);
+		// Chỉ đọc những thuộc tính mà chế độ quiz cần. Mỗi dòng trả về mang ID mục từ và ID thuộc tính.
+		List<TopicItemValueRow> rows = valueRepository.findItemValues(topicIds, roleByAttributeId.keySet());
+		return groupItemContents(rows, roleByAttributeId);
 	}
 
 	/** Topic cha có thể chỉ chứa các topic con. Lấy từ ở cả nhánh để tạo quiz cho topic đã chọn. */
@@ -76,37 +85,49 @@ public class QuizContentResolver {
 		if (template == null) {
 			return Optional.empty();
 		}
-		Map<Long, SemanticRole> roleByAttribute;
+		Map<Long, SemanticRole> roleByAttributeId;
 		try {
-			roleByAttribute = roleByAttribute(template, QuizMode.MCQ);
+			roleByAttributeId = loadRolesByAttributeId(template, QuizMode.MCQ);
 		} catch (QuizException unboundOrAmbiguous) {
 			// Chỉ kiểm tra liên kết trường trực tiếp rồi báo lỗi. Giao dịch của bên gọi vẫn đang mở.
 			return Optional.empty();
 		}
-		return contents(valueRepository.findValuesOfItem(topicItemId, roleByAttribute.keySet()), roleByAttribute)
+		List<TopicItemValueRow> rows = valueRepository.findValuesOfItem(topicItemId, roleByAttributeId.keySet());
+		return groupItemContents(rows, roleByAttributeId)
 				.stream()
 				.filter(c -> c.targetWord() != null && c.nativeTranslation() != null)
 				.findFirst();
 	}
 
-	private Map<Long, SemanticRole> roleByAttribute(Template template, QuizMode mode) {
-		Map<SemanticRole, Set<Long>> attributesByRole = bindings(
-				templateFieldRepository.findByTemplateId(template.getId()), requiredRoles(mode));
-		Map<Long, SemanticRole> roleByAttribute = new HashMap<>();
-		attributesByRole.forEach((role, ids) -> ids.forEach(id -> roleByAttribute.put(id, role)));
-		return roleByAttribute;
+	/** Đổi chiều map đã kiểm tra để tra vai trò từ ID thuộc tính có trên mỗi dòng dữ liệu. */
+	private Map<Long, SemanticRole> loadRolesByAttributeId(Template template, QuizMode mode) {
+		List<TemplateField> fields = templateFieldRepository.findByTemplateId(template.getId());
+		Map<SemanticRole, Set<Long>> attributeIdsByRole = bindings(fields, requiredRoles(mode));
+
+		// Ví dụ TARGET_WORD → [11] được đổi thành 11 → TARGET_WORD để đọc dòng có attributeId = 11.
+		Map<Long, SemanticRole> roleByAttributeId = new HashMap<>();
+		for (var binding : attributeIdsByRole.entrySet()) {
+			for (Long attributeId : binding.getValue()) {
+				roleByAttributeId.put(attributeId, binding.getKey());
+			}
+		}
+		return roleByAttributeId;
 	}
 
-	private static List<ItemContent> contents(List<TopicItemValueRow> rows, Map<Long, SemanticRole> roleByAttribute) {
+	/** Gom các dòng giá trị theo mục từ, rồi đặt từng giá trị vào đúng vai trò trong mục từ đó. */
+	private static List<ItemContent> groupItemContents(List<TopicItemValueRow> rows,
+			Map<Long, SemanticRole> roleByAttributeId) {
 		Map<Long, Map<SemanticRole, Set<String>>> valuesByItem = new LinkedHashMap<>();
 		for (TopicItemValueRow row : rows) {
 			String value = row.value() == null ? "" : row.value().trim();
 			if (value.isEmpty()) {
 				continue;
 			}
-			valuesByItem.computeIfAbsent(row.topicItemId(), k -> new EnumMap<>(SemanticRole.class))
-					.computeIfAbsent(roleByAttribute.get(row.attributeId()), k -> new LinkedHashSet<>())
-					.add(value);
+			SemanticRole role = roleByAttributeId.get(row.attributeId());
+			Map<SemanticRole, Set<String>> valuesByRole = valuesByItem.computeIfAbsent(
+					row.topicItemId(), itemId -> new EnumMap<>(SemanticRole.class));
+			// Một mục từ có thể có nhiều câu ví dụ. Dùng tập hợp để bỏ giá trị trùng và giữ thứ tự đọc.
+			valuesByRole.computeIfAbsent(role, key -> new LinkedHashSet<>()).add(value);
 		}
 
 		List<ItemContent> items = new ArrayList<>(valuesByItem.size());
@@ -118,30 +139,38 @@ public class QuizContentResolver {
 		return items;
 	}
 
-	/** Trình sửa template và Quiz dùng cùng quy tắc kiểm tra binding. */
-	public static Map<SemanticRole, Set<Long>> bindings(List<TemplateField> fields, Set<SemanticRole> required) {
-		Map<SemanticRole, Set<Long>> result = new EnumMap<>(SemanticRole.class);
+	/**
+	 * Gom ID thuộc tính theo vai trò mà chế độ quiz yêu cầu, rồi kiểm tra cách gán vai trò trong template.
+	 * Ví dụ TARGET_WORD phải có đúng một ID thuộc tính, còn EXAMPLE_SENTENCE có thể có nhiều ID.
+	 * Trình sửa template dùng chung hàm này để báo lỗi cấu hình trước khi tạo quiz.
+	 */
+	public static Map<SemanticRole, Set<Long>> bindings(List<TemplateField> fields, Set<SemanticRole> requiredRoles) {
+		Map<SemanticRole, Set<Long>> attributeIdsByRole = new EnumMap<>(SemanticRole.class);
 		for (TemplateField field : fields) {
-			if (field.getSemanticRole() != null && required.contains(field.getSemanticRole())) {
-				result.computeIfAbsent(field.getSemanticRole(), k -> new LinkedHashSet<>())
-						.add(field.getSchemaAttribute().getId());
+			SemanticRole role = field.getSemanticRole();
+			if (role != null && requiredRoles.contains(role)) {
+				Long attributeId = field.getSchemaAttribute().getId();
+				attributeIdsByRole.computeIfAbsent(role, key -> new LinkedHashSet<>()).add(attributeId);
 			}
 		}
-		for (SemanticRole role : required) {
-			Set<Long> ids = result.get(role);
-			if (ids == null || ids.isEmpty()) {
+
+		// Duyệt các vai trò bắt buộc để phát hiện cả những vai trò template chưa gán thuộc tính nào.
+		for (SemanticRole role : requiredRoles) {
+			Set<Long> attributeIds = attributeIdsByRole.get(role);
+			if (attributeIds == null || attributeIds.isEmpty()) {
 				throw new QuizException(QuizErrorCode.SEMANTIC_ROLE_NOT_BOUND,
 						"Active template binds no field to " + role, Map.of("semanticRole", role));
 			}
-			if (SINGLETON_ROLES.contains(role) && ids.size() > 1) {
+			if (SINGLETON_ROLES.contains(role) && attributeIds.size() > 1) {
 				throw new QuizException(QuizErrorCode.SEMANTIC_ROLE_AMBIGUOUS,
-						"Active template binds " + role + " to " + ids.size() + " attributes",
+						"Active template binds " + role + " to " + attributeIds.size() + " attributes",
 						Map.of("semanticRole", role));
 			}
 		}
-		return result;
+		return attributeIdsByRole;
 	}
 
+	/** Chỉ lấy nội dung khi vai trò có đúng một giá trị phân biệt sau khi bỏ chuỗi rỗng và trùng. */
 	private static String single(Set<String> values) {
 		return values != null && values.size() == 1 ? values.iterator().next() : null;
 	}
