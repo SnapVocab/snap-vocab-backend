@@ -18,6 +18,8 @@ import vn.ptit.snapvocab.dictionary.domain.dto.WordSuggestDTO;
 @Repository
 public interface WordRepository extends JpaRepository<Word, Long> {
 
+	Optional<Word> findFirstByWordAndLangCodeOrderByDeletedAtAscIdAsc(String word, String langCode);
+
 	/** [wordId, translation] in {@code lang}, oldest first, for "Từ của tôi". */
 	@Query("SELECT t.word.id, t.translation FROM Translation t WHERE t.word.id IN :wordIds AND t.langCode = :lang ORDER BY t.id")
 	List<Object[]> findTranslations(@Param("wordIds") Collection<Long> wordIds, @Param("lang") String lang);

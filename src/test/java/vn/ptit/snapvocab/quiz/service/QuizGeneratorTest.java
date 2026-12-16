@@ -16,6 +16,7 @@ import vn.ptit.snapvocab.quiz.domain.QuizOption;
 import vn.ptit.snapvocab.quiz.domain.QuizQuestion;
 import vn.ptit.snapvocab.quiz.domain.enumeration.QuizDirection;
 import vn.ptit.snapvocab.quiz.domain.enumeration.QuizErrorCode;
+import vn.ptit.snapvocab.quiz.domain.enumeration.QuizMode;
 import vn.ptit.snapvocab.quiz.service.QuizContentResolver.ItemContent;
 import vn.ptit.snapvocab.quiz.exception.QuizException;
 
@@ -199,6 +200,31 @@ class QuizGeneratorTest {
 				.findFirst().orElseThrow();
 		assertThat(run.getPrompt()).isEqualTo("_____ fast, _____ far; the runner runs.");
 		assertThat(quiz.getQuestions()).hasSize(5).allSatisfy(q -> assertThat(q.getOptions()).isEmpty());
+	}
+
+	@Test
+	void fillHintUsesTheSnapshotOnlyForFillBlank() {
+		Quiz quiz = new Quiz();
+		generator.populateFillBlank(quiz, vocabulary(20), 20);
+		assertThat(quiz.getQuestions()).hasSize(20).allSatisfy(question -> {
+			var hint = QuizService.fillBlankHint(QuizMode.FILL_BLANK, question);
+			assertThat(hint.meaning()).isEqualTo("nghĩa " + question.getTopicItemId());
+			assertThat(hint.pattern()).isNull();
+			assertThat(QuizService.fillBlankHint(QuizMode.LISTENING, question)).isNull();
+			assertThat(QuizService.fillBlankHint(QuizMode.MCQ, question)).isNull();
+		});
+	}
+
+	@Test
+	void fillHintMasksLegacyWordsAndTranslationsContainingTheAnswer() {
+		for (String gloss : new String[] { null, "  ", "a CHAIR" }) {
+			var question = QuizQuestion.builder().correctAnswer("chair").meaning(gloss).build();
+			var hint = QuizService.fillBlankHint(QuizMode.FILL_BLANK, question);
+			assertThat(hint.meaning()).isNull();
+			assertThat(hint.pattern()).isEqualTo("c _ _ _ _");
+		}
+		var single = QuizQuestion.builder().correctAnswer("I").build();
+		assertThat(QuizService.fillBlankHint(QuizMode.FILL_BLANK, single).pattern()).isEqualTo("_");
 	}
 
 	@Test

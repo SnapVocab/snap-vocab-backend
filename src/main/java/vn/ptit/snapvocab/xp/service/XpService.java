@@ -5,6 +5,7 @@ import java.util.UUID;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import vn.ptit.snapvocab.common.util.LocalizedText;
 import vn.ptit.snapvocab.user.domain.User;
 import vn.ptit.snapvocab.user.domain.Level;
 import vn.ptit.snapvocab.user.repository.LevelRepository;
@@ -49,11 +50,12 @@ public class XpService {
 	/** Tính tỷ lệ XP đã đạt giữa ngưỡng cấp hiện tại và cấp kế tiếp. Cấp cuối trả tiến độ bằng 1. */
 	static XpOverviewDTO.LevelInfo levelInfo(Level current, Level next, long exp) {
 		long min = current.getRequiredExp();
+		String title = LocalizedText.pick(current.getTitle(), current.getTitleEn());
 		if (next == null) {
-			return new XpOverviewDTO.LevelInfo(current.getLevelNumber(), current.getTitle(), min, null, 1);
+			return new XpOverviewDTO.LevelInfo(current.getLevelNumber(), title, min, null, 1);
 		}
 		double progress = (double) (exp - min) / (next.getRequiredExp() - min);
-		return new XpOverviewDTO.LevelInfo(current.getLevelNumber(), current.getTitle(), min, next.getRequiredExp(),
+		return new XpOverviewDTO.LevelInfo(current.getLevelNumber(), title, min, next.getRequiredExp(),
 				progress);
 	}
 

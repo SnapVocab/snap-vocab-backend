@@ -18,7 +18,10 @@ public record QuizPlayDTO(
 		List<MatchingRound> matchingRounds) {
 
 	public record Question(Long questionId, int position, String prompt, List<Option> options,
-			QuizOutcome outcome, boolean resolved) {
+			QuizOutcome outcome, boolean resolved, FillBlankHint hint) {
+	}
+
+	public record FillBlankHint(String meaning, String pattern) {
 	}
 
 	public record Option(String key, String label, int displayOrder) {
@@ -29,7 +32,7 @@ public record QuizPlayDTO(
 	}
 
 	public record LeftTile(String key, String label, int displayOrder, Long questionId, QuizOutcome outcome,
-			boolean resolved, int attemptCount) {
+			boolean resolved, int attemptCount, String matchedRightKey) {
 	}
 
 	public record RightTile(String key, String label, int displayOrder, boolean matched) {

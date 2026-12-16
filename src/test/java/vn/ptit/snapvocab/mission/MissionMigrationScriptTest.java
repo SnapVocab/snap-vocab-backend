@@ -50,6 +50,7 @@ public class MissionMigrationScriptTest {
 	private static final Path SCRIPT = Path.of("migration/migration_daily_mission_v1.sql");
 	private static final Path CATALOG_TEMPLATE = Path.of("migration/migration_daily_mission_catalog_template.sql");
 	private static final Path TRIGGERS_SCRIPT = Path.of("migration/migration_daily_mission_triggers_v2.sql");
+	private static final Path INVARIANT_V3 = Path.of("migration/migration_daily_mission_invariant_v3.sql");
 
 	@Autowired
 	DataSource dataSource;
@@ -91,11 +92,23 @@ public class MissionMigrationScriptTest {
 		scratch().execute("ALTER TABLE user_daily_missions ADD INDEX idx_udm_date_status (mission_date, status)");
 	}
 
+	/**
+	 * The English columns migration_catalog_i18n_v1.sql adds to the two mission tables. That script is MariaDB-only
+	 * (ADD COLUMN IF NOT EXISTS) and also alters tables this scratch schema does not have, so the same columns here.
+	 */
+	private void addCatalogI18nColumns() {
+		for (String table : List.of("mission_templates", "user_daily_missions")) {
+			scratch().execute("ALTER TABLE " + table + " ADD COLUMN name_en VARCHAR(100) NULL, "
+					+ "ADD COLUMN description_en VARCHAR(255) NULL");
+		}
+	}
+
 	@Test
 	void scriptIsIdempotentAndMatchesTheEntitySchema() throws Exception {
 		run(read(SCRIPT));
 		run(read(SCRIPT));
 		addAdminStatsIndex();
+		addCatalogI18nColumns();
 
 		JdbcTemplate info = new JdbcTemplate(dataSource);
 		for (String table : TABLES) {
@@ -143,6 +156,25 @@ public class MissionMigrationScriptTest {
 		db.update(template("SRS", "'SRS'", "'SRS_REVIEW_COMPLETED'", "NULL", "NULL", 1, 1, "NULL", "NULL"));
 		db.update(template("SCAN", "'SCAN'", "'SCAN_WORD_SAVED'", "NULL", "NULL", 1, 1, "NULL", "NULL"));
 		db.update("UPDATE mission_templates SET eligibility_rule = 'HAS_STUDY_CARDS_FOR_TARGET' WHERE code = 'SRS'");
+	}
+
+	@Test
+	void invariantV3CountsEveryTriggerAndEveryCoreCategory() throws Exception {
+		run(read(SCRIPT));
+		run(read(TRIGGERS_SCRIPT));
+		JdbcTemplate db = scratch();
+		db.update(template("SCAN", "'SCAN'", "'SCAN_WORD_SAVED'", "NULL", "NULL", 1, 1, "NULL", "NULL"));
+		db.update(template("SRS", "'SRS'", "'SRS_REVIEW_COMPLETED'", "NULL", "NULL", 1, 1, "NULL", "NULL"));
+		db.update(template("PRON", "'PRONUNCIATION'", "'PRONUNCIATION_PRACTICED'", "NULL", "NULL", 1, 1, "NULL", "NULL"));
+		db.update(template("ADD", "'VOCABULARY'", "'TOPIC_ITEM_CREATED'", "NULL", "NULL", 1, 1, "NULL", "NULL"));
+		db.update(template("KEEP", "'RETENTION'", "'LEARNING_ACTIVITY_RECORDED'", "NULL", "NULL", 1, 1, "NULL", "NULL"));
+		assertThatThrownBy(() -> db.execute("CALL dm_assert_catalog_invariant()")).hasMessageContaining("MISSION_POOL_INSUFFICIENT");
+
+		run(read(INVARIANT_V3));
+		run(read(INVARIANT_V3));
+		db.execute("CALL dm_assert_catalog_invariant()");
+		db.update("UPDATE mission_templates SET is_active = 0 WHERE code = 'PRON'");
+		assertThatThrownBy(() -> db.execute("CALL dm_assert_catalog_invariant()")).hasMessageContaining("MISSION_POOL_INSUFFICIENT");
 	}
 
 	@Test
@@ -203,6 +235,7 @@ public class MissionMigrationScriptTest {
 	@Test
 	void hibernateValidateAcceptsTheMigratedSchemaAndDetectsDrift() throws Exception {
 		run(read(SCRIPT));
+		addCatalogI18nColumns();
 
 		hibernateValidate();
 
@@ -221,6 +254,7 @@ public class MissionMigrationScriptTest {
 
 		assertThat(mysql(client, read(SCRIPT))).as("first run").startsWith("exit=0");
 		assertThat(mysql(client, read(SCRIPT))).as("idempotent re-run").startsWith("exit=0");
+		addCatalogI18nColumns();
 		hibernateValidate();
 		JdbcTemplate db = scratch();
 		for (String code : List.of("C1", "C2", "C3", "C4")) {
@@ -265,6 +299,7 @@ public class MissionMigrationScriptTest {
 		Path client = mysqlClient();
 		assumeTrue(client != null, "mysql client required for full-schema migration rehearsal");
 		assertThat(mysql(client, read(SCRIPT))).startsWith("exit=0");
+		addCatalogI18nColumns();
 		// Databases created before JsonMapConverter still have a json column; it must keep validating.
 		scratch().execute("ALTER TABLE learning_events MODIFY metadata JSON");
 		hibernateValidate(false);

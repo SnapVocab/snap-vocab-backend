@@ -60,6 +60,13 @@ public class ShopItem extends BaseTimeEntity {
 	@Column(length = 500)
 	private String description;
 
+	/** English copy, sent when the request asks for {@code Accept-Language: en}; null falls back to the Vietnamese. */
+	@Column(name = "name_en", length = 100)
+	private String nameEn;
+
+	@Column(name = "description_en", length = 500)
+	private String descriptionEn;
+
 	@Column(name = "icon_key", length = 255)
 	private String iconKey;
 

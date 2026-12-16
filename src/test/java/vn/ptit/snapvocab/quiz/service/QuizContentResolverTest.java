@@ -89,6 +89,7 @@ class QuizContentResolverTest {
 		when(templateFieldRepository.findByTemplateId(10L)).thenReturn(defaultEnglishFields());
 		when(valueRepository.findItemValues(eq(List.of(7L)), anyCollection())).thenReturn(List.of(
 				new TopicItemValueRow(100L, WORD, "abandon"),
+				new TopicItemValueRow(100L, MAIN_TRANSLATION, "từ bỏ"),
 				new TopicItemValueRow(100L, EXAMPLE_CONTENT, "They abandon ship."),
 				new TopicItemValueRow(100L, EXAMPLE_CONTENT, "   "),
 				new TopicItemValueRow(100L, MEANING_EXAMPLE, "Never abandon hope.")));
@@ -96,7 +97,7 @@ class QuizContentResolverTest {
 		ItemContent item = resolver.resolve(topic, QuizMode.FILL_BLANK).get(0);
 
 		assertThat(item.exampleSentences()).containsExactly("They abandon ship.", "Never abandon hope.");
-		assertThat(item.nativeTranslation()).isNull();
+		assertThat(item.nativeTranslation()).isEqualTo("từ bỏ");
 	}
 
 	@Test

@@ -52,6 +52,10 @@ public class UserLevelUp extends BaseCreatedAtEntity {
 	@Column(length = 100)
 	private String title;
 
+	/** English copy, sent when the request asks for {@code Accept-Language: en}; null falls back to the Vietnamese. */
+	@Column(name = "title_en", length = 100)
+	private String titleEn;
+
 	@Column(name = "reward_coin", nullable = false)
 	private Integer rewardCoin;
 

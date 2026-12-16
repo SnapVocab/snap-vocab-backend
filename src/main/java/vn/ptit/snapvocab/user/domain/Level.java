@@ -35,6 +35,10 @@ public class Level {
 	@Column(length = 100)
 	private String title;
 
+	/** English copy, sent when the request asks for {@code Accept-Language: en}; null falls back to the Vietnamese. */
+	@Column(name = "title_en", length = 100)
+	private String titleEn;
+
 	/** Coin thưởng khi vừa đạt cấp này. */
 	@ColumnDefault("0")
 	@Column(name = "reward_coin", nullable = false)

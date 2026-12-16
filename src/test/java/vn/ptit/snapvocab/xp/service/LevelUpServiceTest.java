@@ -28,6 +28,7 @@ import org.mockito.quality.Strictness;
 import vn.ptit.snapvocab.common.exception.BadRequestAlertException;
 import vn.ptit.snapvocab.notification.domain.Notification;
 import vn.ptit.snapvocab.notification.domain.UserNotification;
+import vn.ptit.snapvocab.notification.domain.enumeration.NotificationType;
 import vn.ptit.snapvocab.notification.repository.NotificationRepository;
 import vn.ptit.snapvocab.notification.repository.UserNotificationRepository;
 import vn.ptit.snapvocab.shop.domain.CoinTransaction;
@@ -86,7 +87,7 @@ class LevelUpServiceTest {
 
 		verify(levelRepository, never())
 				.findByRequiredExpGreaterThanAndRequiredExpLessThanEqualOrderByLevelNumberAsc(anyLong(), anyLong());
-		verify(walletService, never()).apply(any(), anyLong(), any(), any(), any(), any());
+		verify(walletService, never()).apply(any(), anyLong(), any(), any(), any(), any(), any());
 		verify(userLevelUpRepository, never()).save(any());
 	}
 
@@ -94,7 +95,7 @@ class LevelUpServiceTest {
 	void reachingLevelTwoPaysItsCoinOnceAndNotifies() {
 		service.onExpGained(user, 40, 52);
 
-		verify(walletService).apply(user, 30, CoinSourceType.LEVEL_REWARD, "LEVEL_2", "Lên cấp 2",
+		verify(walletService).apply(user, 30, CoinSourceType.LEVEL_REWARD, "LEVEL_2", "Lên cấp 2", "Level 2 reward",
 				"LEVEL_REWARD:7:2");
 		ArgumentCaptor<UserLevelUp> saved = ArgumentCaptor.forClass(UserLevelUp.class);
 		verify(userLevelUpRepository).save(saved.capture());
@@ -106,6 +107,7 @@ class LevelUpServiceTest {
 		verify(notificationRepository).saveAndFlush(notification.capture());
 		assertThat(notification.getValue().getRoute()).isEqualTo("/level-progress");
 		assertThat(notification.getValue().getDedupeKey()).isEqualTo("LEVEL_UP:7:2");
+		assertThat(notification.getValue().getType()).isEqualTo(NotificationType.LEVEL_UP);
 		verify(userNotificationRepository).save(any(UserNotification.class));
 	}
 
@@ -113,8 +115,8 @@ class LevelUpServiceTest {
 	void aBigAwardPaysEveryLevelItCrossedButNotifiesOnlyTheHighest() {
 		service.onExpGained(user, 0, 200); // levels 2 (50) and 3 (130)
 
-		verify(walletService).apply(any(), eq(30L), any(), any(), any(), eq("LEVEL_REWARD:7:2"));
-		verify(walletService).apply(any(), eq(35L), any(), any(), any(), eq("LEVEL_REWARD:7:3"));
+		verify(walletService).apply(any(), eq(30L), any(), any(), any(), any(), eq("LEVEL_REWARD:7:2"));
+		verify(walletService).apply(any(), eq(35L), any(), any(), any(), any(), eq("LEVEL_REWARD:7:3"));
 		verify(userLevelUpRepository, times(2)).save(any());
 		ArgumentCaptor<Notification> notification = ArgumentCaptor.forClass(Notification.class);
 		verify(notificationRepository).saveAndFlush(notification.capture());
@@ -127,7 +129,7 @@ class LevelUpServiceTest {
 
 		service.onExpGained(user, 40, 60);
 
-		verify(walletService, never()).apply(any(), anyLong(), any(), any(), any(), any());
+		verify(walletService, never()).apply(any(), anyLong(), any(), any(), any(), any(), any());
 		verify(userLevelUpRepository, never()).save(any());
 		verify(notificationRepository, never()).saveAndFlush(any());
 	}
@@ -139,7 +141,7 @@ class LevelUpServiceTest {
 
 		service.onExpGained(user, 40, 60);
 
-		verify(walletService, never()).apply(any(), anyLong(), any(), any(), any(), any());
+		verify(walletService, never()).apply(any(), anyLong(), any(), any(), any(), any(), any());
 		verify(userLevelUpRepository).save(any());
 	}
 
@@ -157,7 +159,7 @@ class LevelUpServiceTest {
 		assertThat(saved.getValue().getRewardItemCode()).isEqualTo("FRAME_BRONZE_LEARNER");
 		assertThat(saved.getValue().getRewardItemGranted()).isZero();
 		assertThat(saved.getValue().getRewardFallbackCoin()).isEqualTo(175);
-		verify(walletService).apply(user, 70, CoinSourceType.LEVEL_REWARD, "LEVEL_10", "Lên cấp 10",
+		verify(walletService).apply(user, 70, CoinSourceType.LEVEL_REWARD, "LEVEL_10", "Lên cấp 10", "Level 10 reward",
 				"LEVEL_REWARD:7:10");
 	}
 

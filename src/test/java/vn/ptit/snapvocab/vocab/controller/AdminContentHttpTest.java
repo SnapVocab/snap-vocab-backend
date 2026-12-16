@@ -165,6 +165,35 @@ class AdminContentHttpTest {
 	// ---- Dictionary -------------------------------------------------------------------------------------------
 
 	@Test
+	void createsSearchableWordAndReservesItsSpellingAfterSoftDelete() throws Exception {
+		String text = tag + "-pear";
+		String path = "/api/admin/words";
+		Map<String, Object> body = new LinkedHashMap<>();
+		body.put("word", " " + text + " ");
+		body.put("pronunciations", List.of(Map.of("ipa", "/peə/")));
+		body.put("translations", List.of("quả lê"));
+		body.put("meanings", List.of(meaning(null, "N", "en", tag + "-fruit", "A pear.")));
+		call(learnerToken, "POST", path, body, 403);
+		JsonNode saved = call(admin, "POST", path, body, 201).path("data");
+		long id = saved.path("wordId").asLong();
+		assertThat(id).isPositive();
+		assertThat(saved.path("word").asText()).isEqualTo(text);
+		JsonNode lookup = call(learnerToken, "GET", "/api/words/lookup?q=" + text, null, 200).path("data");
+		assertThat(lookup.path("wordId").asLong()).isEqualTo(id);
+		assertThat(lookup.path("translations").get(0).path("translation").asText()).isEqualTo("quả lê");
+		assertThat(lookup.path("pronunciations").get(0).path("ipa").asText()).isEqualTo("/peə/");
+		assertThat(lookup.path("meanings").get(0).path("example").asText()).isEqualTo("A pear.");
+		assertThat(call(admin, "GET", "/api/words/suggest?q=" + text, null, 200).at("/data/data/0/id").asLong()).isEqualTo(id);
+		body.put("word", text.toUpperCase(java.util.Locale.ROOT));
+		assertThat(call(admin, "POST", path, body, 409).path("error").asText()).isEqualTo("WORD_ALREADY_EXISTS");
+		assertThat(auditActions(String.valueOf(id), "WORD")).containsExactly("WORD_CREATED");
+		call(admin, "DELETE", path + "/" + id, null, 200);
+		assertThat(call(admin, "POST", path, body, 409).path("error").asText()).isEqualTo("WORD_ALREADY_EXISTS");
+		body.put("word", "  ");
+		call(admin, "POST", path, body, 400);
+	}
+
+	@Test
 	void editingAWordCopiesSharedDefinitionsAndKeepsOtherLanguages() throws Exception {
 		long word = insertWord(tag + "-apple");
 		long other = insertWord(tag + "-pome");

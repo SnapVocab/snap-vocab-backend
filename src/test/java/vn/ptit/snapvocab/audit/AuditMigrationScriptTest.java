@@ -73,6 +73,25 @@ class AuditMigrationScriptTest {
 	}
 
 	@Test
+	void dictionaryCreateMigrationKeepsImportedWordsAndWidensExistingActionCheck() throws Exception {
+		Path client = mysqlClient();
+		assumeTrue(client != null, "mysql client not found");
+		JdbcTemplate db = new JdbcTemplate(scratchDb);
+		db.execute("CREATE TABLE words (word VARCHAR(191), lang_code VARCHAR(20))");
+		db.execute("INSERT INTO words VALUES ('pear','en'), ('pear','en')");
+		db.execute("CREATE TABLE admin_audit_logs (action VARCHAR(40), CONSTRAINT chk_aal_action "
+				+ "CHECK (action IN ('WORD_UPDATED', 'SYSTEM_NOTIFICATION_REVOKED')))");
+		String sql = Files.readString(Path.of("migration/migration_admin_dictionary_create_v1.sql"));
+		assertThat(mysql(client, sql)).as("apply").startsWith("exit=0");
+		assertThat(mysql(client, sql)).as("reapply").startsWith("exit=0");
+		db.update("INSERT INTO admin_audit_logs VALUES ('WORD_CREATED'), ('SYSTEM_NOTIFICATION_REVOKED')");
+		assertThatThrownBy(() -> db.update("INSERT INTO admin_audit_logs VALUES ('X')")).hasMessageContaining("chk_aal_action");
+		db.update("INSERT INTO words VALUES ('apple','en',TRUE)");
+		assertThatThrownBy(() -> db.update("INSERT INTO words VALUES ('apple','en',TRUE)")).hasMessageContaining("uq_admin_headword");
+		assertThat(db.queryForObject("SELECT COUNT(*) FROM words WHERE admin_created IS NULL", Integer.class)).isEqualTo(2);
+	}
+
+	@Test
 	void scriptIsIdempotentValidatesAndChecksBite() throws Exception {
 		Path client = mysqlClient();
 		assumeTrue(client != null, "mysql client not found (SNAPVOCAB_MYSQL_CLIENT / PATH)");

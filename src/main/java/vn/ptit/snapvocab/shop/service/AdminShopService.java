@@ -92,7 +92,8 @@ public class AdminShopService {
 	static final Map<String, Set<ShopItemStatus>> EDITABLE_IN = Map.ofEntries(
 			entry("code", DRAFT_ONLY), entry("type", DRAFT_ONLY),
 			entry("frameAssetKey", DRAFT_ONLY), entry("boostDurationMinutes", DRAFT_ONLY),
-			entry("name", ALWAYS), entry("description", ALWAYS), entry("iconKey", ALWAYS), entry("sortOrder", ALWAYS),
+			entry("name", ALWAYS), entry("description", ALWAYS),
+			entry("nameEn", ALWAYS), entry("descriptionEn", ALWAYS), entry("iconKey", ALWAYS), entry("sortOrder", ALWAYS),
 			entry("price", UNTIL_ARCHIVED), entry("purchasable", UNTIL_ARCHIVED), entry("availableFrom", UNTIL_ARCHIVED),
 			entry("availableUntil", UNTIL_ARCHIVED), entry("maxQuantity", UNTIL_ARCHIVED));
 
@@ -103,11 +104,12 @@ public class AdminShopService {
 			ShopItemType.XP_BOOSTER, List.of("boostDurationMinutes", "maxQuantity"),
 			ShopItemType.STREAK_FREEZE, List.of("maxQuantity"));
 
-	private static final ShopItemForm NEW_ITEM = new ShopItemForm(null, null, null, null, null, false, null, null,
+	private static final ShopItemForm NEW_ITEM = new ShopItemForm(null, null, null, null, null, null, null, false, null, null,
 			null, 0, null, null, null);
 
 	/** Ghi chênh lệch vào audit theo thứ tự trường trên form. */
-	static final List<String> AUDIT_FIELDS = List.of("code", "type", "name", "description", "iconKey", "purchasable",
+	static final List<String> AUDIT_FIELDS = List.of("code", "type", "name", "description", "nameEn",
+			"descriptionEn", "iconKey", "purchasable",
 			"price", "availableFrom", "availableUntil", "sortOrder", "frameAssetKey", "boostDurationMinutes",
 			"maxQuantity");
 	static final List<String> DELETE_FIELDS = List.of("name", "type", "price", "status");
@@ -158,6 +160,9 @@ public class AdminShopService {
 						.options(Arrays.stream(ShopItemType.values()).map(Enum::name).toList()).build(),
 				spec("name", InputType.TEXT).required(true).requiredToPublish(true).min(1L).max((long) NAME_MAX).build(),
 				spec("description", InputType.TEXTAREA).max((long) DESCRIPTION_MAX).build(),
+				// English twins: optional, blank means the app shows the Vietnamese.
+				spec("nameEn", InputType.TEXT).max((long) NAME_MAX).build(),
+				spec("descriptionEn", InputType.TEXTAREA).max((long) DESCRIPTION_MAX).build(),
 				// Booster và lượt giữ streak cần icon khi đăng bán. Khung có thể dùng chính hình khung.
 				spec("iconKey", InputType.IMAGE).requiredToPublish(true).formats(ASSET_FORMATS).maxBytes(ICON_MAX_BYTES)
 						.dimensions("square, >= 256x256").build(),
@@ -370,6 +375,12 @@ public class AdminShopService {
 		if (f.description() != null && f.description().length() > DESCRIPTION_MAX) {
 			v.add(new Violation("description", ShopErrorCode.VALIDATION_ERROR, "at most " + DESCRIPTION_MAX + " characters"));
 		}
+		if (f.nameEn() != null && f.nameEn().strip().length() > NAME_MAX) {
+			v.add(new Violation("nameEn", ShopErrorCode.VALIDATION_ERROR, "at most " + NAME_MAX + " characters"));
+		}
+		if (f.descriptionEn() != null && f.descriptionEn().strip().length() > DESCRIPTION_MAX) {
+			v.add(new Violation("descriptionEn", ShopErrorCode.VALIDATION_ERROR, "at most " + DESCRIPTION_MAX + " characters"));
+		}
 		// Khung tự hiển thị hình trên avatar hoặc thẻ, nên icon là tùy chọn. Nếu có thì vẫn kiểm tra.
 		boolean iconRequired = publishing && (type == null || !type.isEquippable());
 		checkAsset(v, "iconKey", f.iconKey(), ICON_MAX_BYTES, iconRequired, publishing, ShopErrorCode.VALIDATION_ERROR);
@@ -503,7 +514,8 @@ public class AdminShopService {
 	}
 
 	private static ShopItemForm formOf(ShopItem i) {
-		return new ShopItemForm(i.getCode(), i.getType().name(), i.getName(), i.getDescription(), i.getIconKey(),
+		return new ShopItemForm(i.getCode(), i.getType().name(), i.getName(), i.getDescription(), i.getNameEn(),
+				i.getDescriptionEn(), i.getIconKey(),
 				i.getPurchasable(), i.getPrice(), i.getAvailableFrom(), i.getAvailableUntil(), i.getSortOrder(),
 				i.getFrameAssetKey(),
 				i.getBoostDurationMinutes(), i.getMaxQuantity());
@@ -515,6 +527,8 @@ public class AdminShopService {
 		item.setType(ShopItemType.valueOf(f.type()));
 		item.setName(f.name());
 		item.setDescription(f.description());
+		item.setNameEn(blankToNull(f.nameEn()));
+		item.setDescriptionEn(blankToNull(f.descriptionEn()));
 		item.setIconKey(f.iconKey());
 		item.setPurchasable(f.purchasable());
 		item.setPrice(f.price());
@@ -524,6 +538,10 @@ public class AdminShopService {
 		item.setFrameAssetKey(f.frameAssetKey());
 		item.setBoostDurationMinutes(f.boostDurationMinutes());
 		item.setMaxQuantity(f.maxQuantity());
+	}
+
+	private static String blankToNull(String value) {
+		return value == null || value.isBlank() ? null : value.strip();
 	}
 
 	/** JPA {@code @Version} phát hiện bản ghi đã bị admin khác thay đổi sau thời điểm đọc. */
@@ -574,7 +592,8 @@ public class AdminShopService {
 
 	private AdminShopItemDTO toDto(ShopItem i) {
 		return new AdminShopItemDTO(i.getId(), i.getVersion(), i.getCode(), i.getType(), i.getType().getBehavior(),
-				i.getName(), i.getDescription(), i.getIconKey(), mapper.url(i.getIconKey()), i.getStatus(),
+				i.getName(), i.getDescription(), i.getNameEn(), i.getDescriptionEn(), i.getIconKey(),
+				mapper.url(i.getIconKey()), i.getStatus(),
 				Boolean.TRUE.equals(i.getPurchasable()), i.getPrice(), i.getAvailableFrom(), i.getAvailableUntil(),
 				i.getSortOrder(), i.getFrameAssetKey(), mapper.url(i.getFrameAssetKey()),
 				i.getBoostDurationMinutes(), i.getMaxQuantity(),

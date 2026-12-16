@@ -937,7 +937,9 @@ class DailyMissionIntegrationTest {
 		assertThat(templateRepository.count()).isEqualTo(14);
 		assertThat(templateRepository.findByCode("KEEP_DAILY_STREAK").orElseThrow().getWeight()).isEqualTo(9);
 
-		deactivate("ADD_5_WORDS", "ADD_3_WORDS");
+		// Only the 3 quizzes stay as core NONE templates.
+		deactivate("ADD_5_WORDS", "STUDY_5_CARDS", "SCAN_SAVE_3_WORDS", "SCAN_SAVE_5_WORDS", "PRONUNCIATION_5_WORDS",
+				"PRONUNCIATION_GOOD_3");
 		assertThatThrownBy(() -> seeder.seed(MissionCatalogSeeder.mvpCatalog()))
 				.isInstanceOf(IllegalStateException.class).hasMessageContaining("invariant");
 	}

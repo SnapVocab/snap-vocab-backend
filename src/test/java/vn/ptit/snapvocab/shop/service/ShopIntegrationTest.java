@@ -29,8 +29,6 @@ import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.context.bean.override.mockito.MockitoSpyBean;
-import org.springframework.test.context.event.ApplicationEvents;
-import org.springframework.test.context.event.RecordApplicationEvents;
 import org.springframework.transaction.IllegalTransactionStateException;
 import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.support.TransactionTemplate;
@@ -42,7 +40,6 @@ import vn.ptit.snapvocab.shop.domain.dto.ActivationResultDTO;
 import vn.ptit.snapvocab.shop.domain.dto.EquippedDTO;
 import vn.ptit.snapvocab.shop.domain.dto.InventoryDTO;
 import vn.ptit.snapvocab.shop.domain.dto.PurchaseResultDTO;
-import vn.ptit.snapvocab.shop.domain.dto.ShopEvents;
 import vn.ptit.snapvocab.shop.domain.dto.ShopItemDTO;
 import vn.ptit.snapvocab.shop.domain.dto.WalletDTO;
 import vn.ptit.snapvocab.shop.domain.enumeration.CoinSourceType;
@@ -62,7 +59,6 @@ import vn.ptit.snapvocab.progress.service.StreakFreezeService;
 
 /** Shop / Inventory / Booster / Wallet / XP against LOCAL MySQL (real locks, constraints and generated columns). */
 @LocalMySqlJpaTest
-@RecordApplicationEvents
 @Import({ ShopService.class, InventoryService.class, WalletService.class, ShopRewardService.class, ShopMapper.class,
 		StreakFreezeService.class, XpService.class, MissionTracker.class })
 class ShopIntegrationTest {
@@ -93,8 +89,6 @@ class ShopIntegrationTest {
 	DataSource dataSource;
 	@Autowired
 	PlatformTransactionManager transactionManager;
-	@Autowired
-	ApplicationEvents events;
 
 	@AfterEach
 	void cleanUp() {
@@ -127,8 +121,6 @@ class ShopIntegrationTest {
 		assertThat(tx.get("reference_id")).isEqualTo(frame.getId().toString());
 		assertThat(tx.get("event_key")).isEqualTo("SHOP_PURCHASE:" + user.getId() + ":k1");
 		assertThat(quantity(user, frame)).isEqualTo(1);
-		assertThat(events.stream(ShopEvents.ShopItemPurchased.class)).singleElement()
-				.satisfies(e -> assertThat(e.type()).isEqualTo(ShopItemType.AVATAR_FRAME));
 	}
 
 	@Test
@@ -251,7 +243,6 @@ class ShopIntegrationTest {
 		assertThat(again.quantity()).isEqualTo(1);
 		assertThat(coin(user)).isEqualTo(900);
 		assertThat(ledgerRows(user)).isEqualTo(1);
-		assertThat(events.stream(ShopEvents.ShopItemPurchased.class)).hasSize(1);
 	}
 
 	@Test
@@ -315,7 +306,6 @@ class ShopIntegrationTest {
 				.isInstanceOf(IllegalStateException.class);
 		assertThat(coin(user)).isEqualTo(1000);
 		assertThat(ledgerRows(user)).isZero();
-		assertThat(events.stream(ShopEvents.ShopItemPurchased.class)).isEmpty();
 	}
 
 	// --- Catalog --------------------------------------------------------------------------------
@@ -452,7 +442,6 @@ class ShopIntegrationTest {
 				.isEqualTo(Duration.ofMinutes(45));
 		assertThat(result.activation().startedAt()).isBetween(before.minusSeconds(1), Instant.now());
 		assertThat(quantity(user, booster)).isEqualTo(1);
-		assertThat(events.stream(ShopEvents.BoosterUsed.class)).hasSize(1);
 	}
 
 	@Test
@@ -469,7 +458,6 @@ class ShopIntegrationTest {
 		assertThat(again.replayed()).isTrue();
 		assertThat(again.activation().activationId()).isEqualTo(first.activation().activationId());
 		assertThat(quantity(user, booster)).isEqualTo(1);
-		assertThat(events.stream(ShopEvents.BoosterUsed.class)).hasSize(1);
 	}
 
 	@Test

@@ -7,7 +7,6 @@ import java.time.LocalDate;
 import java.util.List;
 import java.util.Map;
 import lombok.extern.slf4j.Slf4j;
-import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.PlatformTransactionManager;
@@ -27,7 +26,6 @@ import vn.ptit.snapvocab.shop.domain.dto.EquipmentDTO;
 import vn.ptit.snapvocab.shop.domain.dto.EquippedDTO;
 import vn.ptit.snapvocab.shop.domain.dto.InventoryDTO;
 import vn.ptit.snapvocab.shop.domain.dto.ItemConfig;
-import vn.ptit.snapvocab.shop.domain.dto.ShopEvents;
 import vn.ptit.snapvocab.shop.domain.enumeration.ShopErrorCode;
 import vn.ptit.snapvocab.shop.domain.enumeration.ShopItemType;
 import vn.ptit.snapvocab.shop.exception.ShopException;
@@ -43,15 +41,13 @@ public class InventoryService {
 	private final UserItemRepository userItemRepository;
 	private final BoosterActivationRepository activationRepository;
 	private final ShopMapper mapper;
-	private final ApplicationEventPublisher eventPublisher;
 	private final EntityManager entityManager;
 	private final TransactionTemplate transaction;
 	private final MissionTracker missionTracker;
 	private final StreakFreezeService streakFreezeService;
 
 	public InventoryService(UserRepository userRepository, UserItemRepository userItemRepository,
-			BoosterActivationRepository activationRepository, ShopMapper mapper,
-			ApplicationEventPublisher eventPublisher, EntityManager entityManager,
+			BoosterActivationRepository activationRepository, ShopMapper mapper, EntityManager entityManager,
 			PlatformTransactionManager transactionManager, MissionTracker missionTracker,
 			StreakFreezeService streakFreezeService) {
 		this.missionTracker = missionTracker;
@@ -60,7 +56,6 @@ public class InventoryService {
 		this.userItemRepository = userItemRepository;
 		this.activationRepository = activationRepository;
 		this.mapper = mapper;
-		this.eventPublisher = eventPublisher;
 		this.entityManager = entityManager;
 		this.transaction = new TransactionTemplate(transactionManager);
 		this.transaction.setIsolationLevel(TransactionDefinition.ISOLATION_READ_COMMITTED);
@@ -153,19 +148,14 @@ public class InventoryService {
 	 */
 	public ActivationResultDTO activate(Long userId, Long itemId, String idempotencyKey) {
 		String key = Economy.requireKey(idempotencyKey);
-		ActivationResultDTO result;
 		try {
-			result = transaction.execute(status -> doActivate(userId, itemId, key));
+			return transaction.execute(status -> doActivate(userId, itemId, key));
 		} catch (DataIntegrityViolationException e) {
 			log.info("Activation {}:{} hit a constraint, re-evaluating: {}", userId, key,
 					e.getMostSpecificCause().getMessage());
 			entityManager.clear();
-			result = transaction.execute(status -> doActivate(userId, itemId, key));
+			return transaction.execute(status -> doActivate(userId, itemId, key));
 		}
-		if (!result.replayed()) {
-			eventPublisher.publishEvent(new ShopEvents.BoosterUsed(userId, itemId, result.activation().activationId()));
-		}
-		return result;
 	}
 
 	private ActivationResultDTO doActivate(Long userId, Long itemId, String key) {

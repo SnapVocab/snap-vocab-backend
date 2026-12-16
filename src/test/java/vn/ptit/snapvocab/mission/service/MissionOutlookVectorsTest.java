@@ -6,9 +6,7 @@ import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import java.io.InputStream;
 import java.util.ArrayList;
-import java.util.EnumSet;
 import java.util.List;
-import java.util.Set;
 import java.util.TreeSet;
 import org.junit.jupiter.api.Test;
 import vn.ptit.snapvocab.mission.domain.MissionTemplate;
@@ -19,7 +17,7 @@ import vn.ptit.snapvocab.mission.domain.enumeration.MissionTriggerEvent;
 /**
  * TD-ADS-09: the Admin outlook (snapAdmin dailyOutlook) re-implements {@link MissionTracker#choose} in the browser.
  * Both sides check the same vectors (resources/mission/outlook-vectors.json, also read by snapAdmin's tests): every
- * learner, on every app, passing any mix of gates, can be handed exactly the sets {@link MissionTracker#outcomes} lists.
+ * learner, passing any mix of gates, can be handed exactly the sets {@link MissionTracker#outcomes} lists.
  */
 class MissionOutlookVectorsTest {
 
@@ -50,19 +48,14 @@ class MissionOutlookVectorsTest {
 						.build());
 			}
 			Outlook outlook = new Outlook();
-			for (JsonNode client : vector.path("clients")) {
-				Set<MissionTriggerEvent> renderable = client.asText().equals("legacy") ? MissionTriggerEvent.LEGACY
-						: EnumSet.allOf(MissionTriggerEvent.class);
-				for (int mask = 0; mask < 1 << GATES.size(); mask++) {
-					int passed = mask;
-					List<MissionTemplate> eligible = templates.stream()
-							.filter(MissionTemplate::getActive)
-							.filter(t -> renderable.contains(t.getTriggerEvent()))
-							.filter(t -> t.getEligibilityRule() == MissionEligibilityRule.NONE
-									|| (passed & 1 << GATES.indexOf(t.getEligibilityRule())) != 0)
-							.toList();
-					outlook.add(MissionTracker.outcomes(eligible));
-				}
+			for (int mask = 0; mask < 1 << GATES.size(); mask++) {
+				int passed = mask;
+				List<MissionTemplate> eligible = templates.stream()
+						.filter(MissionTemplate::getActive)
+						.filter(t -> t.getEligibilityRule() == MissionEligibilityRule.NONE
+								|| (passed & 1 << GATES.indexOf(t.getEligibilityRule())) != 0)
+						.toList();
+				outlook.add(MissionTracker.outcomes(eligible));
 			}
 			JsonNode expect = vector.path("expect");
 			String name = vector.path("name").asText();

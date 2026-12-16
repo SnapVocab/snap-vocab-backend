@@ -63,7 +63,7 @@ public class QuizQuestion {
 	@Column(name = "correct_answer", nullable = false, columnDefinition = "TEXT")
 	private String correctAnswer;
 
-	/** Chế độ nghe chỉ hiện nghĩa của từ sau khi trả lời vì nghĩa có thể gợi đáp án. */
+	/** Native translation snapshot: a fill-blank hint, or post-grade feedback for listening. */
 	@Column(columnDefinition = "TEXT")
 	private String meaning;
 

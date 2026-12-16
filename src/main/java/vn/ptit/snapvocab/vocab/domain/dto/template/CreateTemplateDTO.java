@@ -30,6 +30,9 @@ public class CreateTemplateDTO {
 
 	private Boolean isDefault;
 
+	/** Source on the requested schema, used to inherit its server-only semantic bindings. */
+	private Long sourceTemplateId;
+
 	@NotEmpty(message = "elements must not be empty")
 	@Valid
 	private List<CreateTemplateElementDTO> elements;

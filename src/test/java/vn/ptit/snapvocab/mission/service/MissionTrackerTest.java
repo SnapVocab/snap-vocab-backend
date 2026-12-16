@@ -81,22 +81,22 @@ class MissionTrackerTest {
 
 	@Test
 	void invariantNeedsFourCoreNonePlusASlotFiveOrAFifthCore() {
-		List<MissionTemplate> mvp = MissionCatalogSeeder.mvpCatalog();
+		assertThat(MissionTracker.satisfiesInvariant(MissionCatalogSeeder.mvpCatalog())).isTrue();
+		List<MissionTemplate> mvp = only(MissionCatalogSeeder.mvpCatalog(), "ADD_5_WORDS", "QUIZ_SCORE_80",
+				"FINISH_2_SHORT_QUIZZES", "PERFECT_MINI_QUIZ", "KEEP_DAILY_STREAK", "USE_XP_BOOSTER", "BUY_SHOP_ITEM");
 		assertThat(MissionTracker.satisfiesInvariant(mvp)).isTrue();
-		assertThat(MissionTracker.satisfiesInvariant(without(mvp, "KEEP_DAILY_STREAK", "ADD_3_WORDS")))
+		assertThat(MissionTracker.satisfiesInvariant(without(mvp, "KEEP_DAILY_STREAK")))
 				.as("booster/shop are not NONE").isFalse();
-		assertThat(MissionTracker.satisfiesInvariant(without(mvp, "QUIZ_SCORE_80", "ADD_3_WORDS"))).isFalse();
-		List<MissionTemplate> fiveCore = new ArrayList<>(without(mvp, "KEEP_DAILY_STREAK", "ADD_3_WORDS"));
-		// SCAN/SRS templates are active but use new triggers: an older app never sees them, so they do not count.
-		assertThat(fiveCore).extracting(MissionTemplate::getCode).contains("SCAN_SAVE_3_WORDS", "STUDY_5_CARDS");
+		assertThat(MissionTracker.satisfiesInvariant(without(mvp, "QUIZ_SCORE_80"))).isFalse();
+		List<MissionTemplate> fiveCore = new ArrayList<>(without(mvp, "KEEP_DAILY_STREAK"));
 		fiveCore.add(template("EXTRA", MissionCategory.SCAN, MissionEligibilityRule.NONE));
 		assertThat(MissionTracker.satisfiesInvariant(fiveCore)).isTrue();
 	}
 
 	@Test
 	void choiceFillsSlotsByCategoryWithCoreFallbackAndDistinctTemplates() {
-		List<MissionTemplate> mvp = legacy(without(MissionCatalogSeeder.mvpCatalog(), "USE_XP_BOOSTER", "BUY_SHOP_ITEM",
-				"ADD_3_WORDS"));
+		List<MissionTemplate> mvp = only(MissionCatalogSeeder.mvpCatalog(), "ADD_5_WORDS", "QUIZ_SCORE_80",
+				"FINISH_2_SHORT_QUIZZES", "PERFECT_MINI_QUIZ", "KEEP_DAILY_STREAK");
 		for (int i = 0; i < 50; i++) {
 			List<MissionTemplate> chosen = MissionTracker.choose(mvp, Set.of());
 			assertThat(chosen).hasSize(5).doesNotHaveDuplicates();
@@ -177,8 +177,8 @@ class MissionTrackerTest {
 				.triggerEvent(MissionTriggerEvent.TOPIC_ITEM_CREATED).active(true).build();
 	}
 
-	/** Only the templates an app without X-Mission-Triggers renders (PD-DM-13). */
-	private static List<MissionTemplate> legacy(List<MissionTemplate> catalog) {
-		return catalog.stream().filter(t -> MissionTriggerEvent.LEGACY.contains(t.getTriggerEvent())).toList();
+	private static List<MissionTemplate> only(List<MissionTemplate> catalog, String... codes) {
+		Set<String> keep = Set.of(codes);
+		return catalog.stream().filter(t -> keep.contains(t.getCode())).toList();
 	}
 }
