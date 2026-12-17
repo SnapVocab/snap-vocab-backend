@@ -580,7 +580,9 @@ public class PronunciationService {
 				result.words(),
 				result.phonemes(),
 				xpAwarded,
-				feedbackVi
+				feedbackVi,
+				result.prosodyScore(),
+				result.durationMs()
 		);
 	}
 

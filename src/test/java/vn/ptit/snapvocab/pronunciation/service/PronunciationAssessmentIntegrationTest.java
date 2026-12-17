@@ -56,7 +56,7 @@ class PronunciationAssessmentIntegrationTest {
 				.firstName("Speech").lastName("Tester").activated(true).build()).getId();
 		var audio = new MockMultipartFile("audio", "sample.wav", "audio/wav", new byte[]{1});
 		when(speech.assess(audio, "apple")).thenReturn(new AzureAssessmentResult("NoMatch", "", "apple",
-				0, 0, 0, 0, "None", null, List.of(), List.of()));
+				0, 0, 0, 0, "None", null, List.of(), List.of(), null, null));
 
 		var result = service.assess(userId, audio, " apple ", null, null);
 
