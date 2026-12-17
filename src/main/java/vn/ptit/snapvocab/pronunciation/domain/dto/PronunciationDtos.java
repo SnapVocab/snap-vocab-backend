@@ -124,18 +124,31 @@ public final class PronunciationDtos {
 			List<WordResultDto> words,
 			List<PhonemeScoreDto> phonemes,
 			int xpAwarded,
-			String feedbackVi
+			String feedbackVi,
+			Integer prosodyScore,
+			Long durationMs
 	) {}
 
 	public record WordResultDto(
 			String word,
 			int accuracyScore,
 			String errorType,
-			List<PhonemeScoreDto> phonemes
+			List<PhonemeScoreDto> phonemes,
+			List<SyllableDto> syllables
 	) {}
 
 	public record PhonemeScoreDto(
 			String phoneme,
+			int accuracyScore,
+			Long offsetMs,
+			Long durationMs,
+			List<SoundCandidateDto> candidates
+	) {}
+
+	public record SoundCandidateDto(String phoneme, int score) {}
+
+	public record SyllableDto(
+			String syllable,
 			int accuracyScore
 	) {}
 }

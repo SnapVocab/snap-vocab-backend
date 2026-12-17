@@ -28,6 +28,8 @@ import org.springframework.web.multipart.MultipartFile;
 import vn.ptit.snapvocab.common.exception.BadRequestAlertException;
 import vn.ptit.snapvocab.pronunciation.config.AzureSpeechProperties;
 import vn.ptit.snapvocab.pronunciation.domain.dto.PronunciationDtos.PhonemeScoreDto;
+import vn.ptit.snapvocab.pronunciation.domain.dto.PronunciationDtos.SoundCandidateDto;
+import vn.ptit.snapvocab.pronunciation.domain.dto.PronunciationDtos.SyllableDto;
 import vn.ptit.snapvocab.pronunciation.domain.dto.PronunciationDtos.WordResultDto;
 
 @Component
@@ -225,7 +227,7 @@ public class AzureSpeechClient {
 		}
 	}
 
-	private AzureAssessmentResult parseAzureResponse(String body, String referenceText) {
+	AzureAssessmentResult parseAzureResponse(String body, String referenceText) {
 		JsonNode root;
 		try {
 			root = objectMapper.readTree(body);
@@ -240,7 +242,7 @@ public class AzureSpeechClient {
 		JsonNode nbestArr = root.path("NBest");
 		if (!nbestArr.isArray() || nbestArr.isEmpty()) {
 			return new AzureAssessmentResult(status, displayText, referenceText, 0.0, 0.0, 0.0, 0.0,
-					"NoMatch".equalsIgnoreCase(status) ? "Omission" : "None", snr, List.of(), List.of());
+					"NoMatch".equalsIgnoreCase(status) ? "Omission" : "None", snr, List.of(), List.of(), null, millis(root, "Duration"));
 		}
 
 		JsonNode nbest0 = nbestArr.get(0);
@@ -272,14 +274,15 @@ public class AzureSpeechClient {
 					for (JsonNode p : phonemesNode) {
 						String ipaSymbol = p.path("Phoneme").asText("").trim();
 						int pAcc = (int) Math.round(readScore(p, "AccuracyScore"));
-						if (!ipaSymbol.isEmpty()) {
-							PhonemeScoreDto dto = new PhonemeScoreDto(ipaSymbol, clampPercent(pAcc));
+						if (!ipaSymbol.isEmpty() && assessmentField(p, "AccuracyScore").isNumber()) {
+							PhonemeScoreDto dto = new PhonemeScoreDto(ipaSymbol, clampPercent(pAcc),
+									millis(p, "Offset"), millis(p, "Duration"), candidates(p));
 							wordPhonemes.add(dto);
 							allPhonemes.add(dto);
 						}
 					}
 				}
-				words.add(new WordResultDto(wordText, clampPercent(wordAcc), errType, wordPhonemes));
+				words.add(new WordResultDto(wordText, clampPercent(wordAcc), errType, wordPhonemes, syllables(w)));
 			}
 		}
 
@@ -294,8 +297,43 @@ public class AzureSpeechClient {
 				dominantError,
 				snr,
 				words,
-				allPhonemes
+				allPhonemes,
+				assessmentField(nbest0, "ProsodyScore").isNumber()
+						? clampPercent((int) Math.round(readScore(nbest0, "ProsodyScore"))) : null,
+				millis(root, "Duration")
 		);
+	}
+
+	private static Long millis(JsonNode node, String key) {
+		JsonNode ticks = node.path(key);
+		return ticks.isNumber() && ticks.asLong() >= 0 ? Math.round(ticks.asDouble() / 10_000) : null;
+	}
+
+	private static List<SoundCandidateDto> candidates(JsonNode phone) {
+		List<SoundCandidateDto> values = new ArrayList<>();
+		for (JsonNode item : assessmentField(phone, "NBestPhonemes")) {
+			String symbol = item.path("Phoneme").asText("").trim();
+			if (!symbol.isEmpty() && item.path("Score").isNumber()) {
+				values.add(new SoundCandidateDto(symbol, clampPercent((int) Math.round(item.get("Score").asDouble()))));
+			}
+		}
+		return values;
+	}
+
+	private static List<SyllableDto> syllables(JsonNode word) {
+		List<SyllableDto> values = new ArrayList<>();
+		for (JsonNode item : word.path("Syllables")) {
+			String symbol = item.path("Syllable").asText("").trim();
+			if (!symbol.isEmpty() && assessmentField(item, "AccuracyScore").isNumber()) {
+				values.add(new SyllableDto(symbol, clampPercent((int) Math.round(readScore(item, "AccuracyScore")))));
+			}
+		}
+		return values;
+	}
+
+	private static JsonNode assessmentField(JsonNode node, String field) {
+		JsonNode nested = node.path("PronunciationAssessment");
+		return nested.hasNonNull(field) ? nested.get(field) : node.path(field);
 	}
 
 	private static double readScore(JsonNode node, String field) {
@@ -342,7 +380,9 @@ public class AzureSpeechClient {
 			String errorType,
 			Double snr,
 			List<WordResultDto> words,
-			List<PhonemeScoreDto> phonemes
+			List<PhonemeScoreDto> phonemes,
+			Integer prosodyScore,
+			Long durationMs
 	) {}
 }
 
