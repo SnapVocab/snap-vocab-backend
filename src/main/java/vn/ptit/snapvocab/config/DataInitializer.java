@@ -1,6 +1,7 @@
 package vn.ptit.snapvocab.config;
 
 import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.LinkedHashSet;
 import java.util.Set;
 import lombok.extern.slf4j.Slf4j;
@@ -128,9 +129,18 @@ public class DataInitializer implements CommandLineRunner {
 		SchemaAttribute exampleAttr = findOrCreateAttribute(meaningGroup, "example", "Ví dụ", DataType.TEXT, false, (short) 1);
 		SchemaAttribute imageAttr = findOrCreateAttribute(meaningGroup, "image", "Hình ảnh minh họa", DataType.IMAGE, false, (short) 2);
 
-		SchemaAttributeGroup examplesGroup = findOrCreateGroup(schema, "examples", "Ví dụ câu", (short) 2, true);
-		SchemaAttribute contentAttr = findOrCreateAttribute(examplesGroup, "content", "Nội dung ví dụ", DataType.TEXT, true, (short) 0);
-		SchemaAttribute exTranslationAttr = findOrCreateAttribute(examplesGroup, "translation", "Dịch câu ví dụ", DataType.TEXT, false, (short) 1);
+		// Keep existing group/attribute IDs so older example rows and their translations remain readable.
+		SchemaAttributeGroup examplesGroup = findOrCreateGroup(schema, "examples", "Nghĩa và ví dụ", (short) 2, true);
+		if ("Ví dụ câu".equals(examplesGroup.getLabel())) {
+			examplesGroup.setLabel("Nghĩa và ví dụ");
+		}
+		SchemaAttribute pos = findOrCreateAttribute(examplesGroup, "pos", "Từ loại", DataType.TEXT, false, (short) 0);
+		SchemaAttribute sense = findOrCreateAttribute(examplesGroup, "definition", "Định nghĩa", DataType.TEXT, false, (short) 1);
+		SchemaAttribute contentAttr = findOrCreateAttribute(examplesGroup, "content", "Nội dung ví dụ", DataType.TEXT, false, (short) 2);
+		SchemaAttribute exTranslationAttr = findOrCreateAttribute(examplesGroup, "translation", "Dịch câu ví dụ", DataType.TEXT, false, (short) 3);
+		contentAttr.setRequired(false);
+		contentAttr.setPosition((short) 2);
+		exTranslationAttr.setPosition((short) 3);
 
 		// =========================================================================
 		// Template 1: STANDARD (Thẻ Chuẩn: Chữ -> Nghĩa)
@@ -294,8 +304,60 @@ public class DataInitializer implements CommandLineRunner {
 			schema.getTemplates().add(reverseTemplate);
 		}
 
+		for (Template template : schema.getTemplates()) {
+			if (template.getCode() != null && Set.of("STANDARD", "LISTENING", "REVERSE").contains(template.getCode())) {
+				upgradeExampleSection(template, Set.of(definitionAttr, meaningAttr), pos, sense, contentAttr, exTranslationAttr);
+			}
+		}
 		schemaRepository.save(schema);
 		log.info("{} DEFAULT_ENGLISH system schema.", isNew ? "Created" : "Synchronized");
+	}
+
+	/** Only upgrade the original final repeating section. Leave redesigned layouts untouched. */
+	private void upgradeExampleSection(Template template, Set<SchemaAttribute> legacyDefinitions, SchemaAttribute pos,
+			SchemaAttribute sense, SchemaAttribute example, SchemaAttribute translation) {
+		var elements = template.getElements().stream()
+				.sorted(Comparator.comparing(TemplateElement::getPosition)).toList();
+		int n = elements.size();
+		if (n < 3 || elements.stream().anyMatch(e -> e.getField() != null
+				&& e.getField().getSchemaAttribute() == sense)) {
+			return;
+		}
+		TemplateElement section = elements.get(n - 3);
+		TemplateElement sentence = elements.get(n - 2);
+		TemplateElement translated = elements.get(n - 1);
+		if (section.getType() != TemplateElementType.SECTION_BREAK || !Boolean.TRUE.equals(section.getRepeatable())
+				|| sentence.getField() == null || sentence.getField().getSchemaAttribute() != example
+				|| translated.getField() == null || translated.getField().getSchemaAttribute() != translation
+				|| translated.getPosition() != sentence.getPosition() + 1) {
+			return;
+		}
+		// Keep the old single definition visible for previously saved cards, but fill only the repeated field.
+		for (TemplateElement element : elements) {
+			TemplateField field = element.getField();
+			if (field != null && legacyDefinitions.contains(field.getSchemaAttribute())
+					&& field.getSemanticRole() == SemanticRole.DEFINITION) {
+				// Early installations required meaning.meaning instead of using main.definition.
+				field.getSchemaAttribute().setRequired(false);
+				field.setHideIfEmpty(true);
+				field.setSemanticRole(null);
+			}
+		}
+		section.setSectionLabel("Nghĩa và ví dụ");
+		sentence.getField().setHideIfEmpty(true);
+		int start = sentence.getPosition();
+		sentence.setPosition(start + 2);
+		translated.setPosition(start + 3);
+		if (template.getId() != null) {
+			// Free the unique (template_id, position) slots before Hibernate inserts the new fields.
+			template.setVersion(template.getVersion() + 1);
+			schemaRepository.flush();
+		}
+		template.addElement(createFieldElement(start, section.getSide(), pos, SemanticRole.PART_OF_SPEECH,
+				"Từ loại", true, false, 14, Alignment.LEFT, "#64748B"));
+		template.addElement(createFieldElement(start + 1, section.getSide(), sense, SemanticRole.DEFINITION,
+				"Định nghĩa", true, false, 16, Alignment.LEFT, "#334155"));
+		template.getElements().sort(Comparator.comparing(TemplateElement::getPosition));
 	}
 
 	private boolean hasTemplate(Schema schema, String code) {

@@ -121,8 +121,7 @@ class SemanticBindingMigrationIntegrationTest extends QuizIntegrationTestBase {
 	}
 
 	@Test
-	void visibleFieldCountMatchesTheOriginalSeed() {
-		// Seed: STANDARD shows 9 fields, LISTENING 8, REVERSE 8 (incl. "Dịch định nghĩa") — unchanged by the migration.
+	void visibleFieldCountIncludesRepeatedDefinitionAndPartOfSpeech() {
 		Map<String, Long> visibleFields = tx().execute(s -> {
 			Map<String, Long> counts = new java.util.TreeMap<>();
 			for (Template t : templateRepository.findBySchemaId(defaultSchema().getId())) {
@@ -131,7 +130,7 @@ class SemanticBindingMigrationIntegrationTest extends QuizIntegrationTestBase {
 			}
 			return counts;
 		});
-		assertThat(visibleFields).containsExactlyInAnyOrderEntriesOf(Map.of("STANDARD", 9L, "LISTENING", 8L, "REVERSE", 8L));
+		assertThat(visibleFields).containsExactlyInAnyOrderEntriesOf(Map.of("STANDARD", 11L, "LISTENING", 10L, "REVERSE", 10L));
 	}
 
 	@Test
@@ -207,6 +206,10 @@ class SemanticBindingMigrationIntegrationTest extends QuizIntegrationTestBase {
 						.label(g.getLabel()).multiple(g.isMultiple()).position(g.getPosition())
 						.attributes(new ArrayList<>()).build();
 				for (SchemaAttribute a : g.getAttributes()) {
+					// Simulate a personal copy made before repeatable definitions were introduced.
+					if ("examples".equals(g.getName()) && List.of("pos", "definition").contains(a.getName())) {
+						continue;
+					}
 					SchemaAttribute attr = SchemaAttribute.builder().group(copy).name(a.getName()).label(a.getLabel())
 							.dataType(a.getDataType()).required(a.isRequired()).position(a.getPosition()).build();
 					copy.getAttributes().add(attr);

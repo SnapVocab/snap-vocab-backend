@@ -251,6 +251,11 @@ public class SemanticBindingMigration {
 				List<SchemaAttribute> sameAttr = same.get(0).getAttributes().stream()
 						.filter(a -> da.getName().equals(a.getName()))
 						.toList();
+				// Older personal copies predate these optional fields. Their quiz bindings are still valid.
+				if (sameAttr.isEmpty() && "examples".equals(dg.getName())
+						&& Set.of("pos", "definition").contains(da.getName())) {
+					continue;
+				}
 				if (sameAttr.size() != 1 || sameAttr.get(0).getDataType() != da.getDataType()) {
 					return "attribute " + dg.getName() + "." + da.getName() + " missing, duplicated or different";
 				}
