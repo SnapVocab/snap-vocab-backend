@@ -25,7 +25,7 @@ class QuizGeneratorTest {
 	private final QuizGenerator generator = new QuizGenerator(new Random(42));
 
 	private static ItemContent item(long id, String word, String translation, String... examples) {
-		return new ItemContent(id, word, translation, List.of(examples));
+		return new ItemContent(id, word, translation == null ? List.of() : List.of(translation), List.of(examples));
 	}
 
 	private static List<ItemContent> vocabulary(int size) {
@@ -307,5 +307,62 @@ class QuizGeneratorTest {
 		assertThat(QuizGenerator.normalize("  Look   AFTER ")).isEqualTo("look after");
 		assertThat(QuizGenerator.normalize(null)).isEmpty();
 	}
-}
 
+	private static List<ItemContent> ambiguousWords() {
+		return List.of(
+				new ItemContent(1L, "bank", List.of("ngân hàng", "bờ sông", " BỜ SÔNG "), List.of("The river bank.")),
+				new ItemContent(2L, "shore", List.of("bờ sông", "bờ biển"), List.of()),
+				item(3, "book", "sách"), item(4, "desk", "bàn"), item(5, "tree", "cây"));
+	}
+
+	@Test
+	void allValidTranslationsAreExcludedFromDistractorsInBothDirections() {
+		var words = ambiguousWords();
+		for (QuizDirection direction : List.of(QuizDirection.EN_VI, QuizDirection.VI_EN)) {
+			for (int seed = 0; seed < 24; seed++) {
+				Quiz quiz = new Quiz();
+				new QuizGenerator(new Random(seed)).populateMcq(quiz, words, direction, 5);
+				assertThat(quiz.getQuestions()).extracting(QuizQuestion::getTopicItemId).doesNotHaveDuplicates();
+				for (QuizQuestion question : quiz.getQuestions()) {
+					assertThat(question.getOptions()).filteredOn(option -> words.stream().anyMatch(word ->
+							direction == QuizDirection.EN_VI
+									? word.targetWord().equals(question.getPrompt()) && word.nativeTranslations().contains(option.getLabel())
+									: word.nativeTranslations().contains(question.getPrompt()) && word.targetWord().equals(option.getLabel())))
+							.extracting(QuizOption::getLabel).containsExactly(question.getCorrectAnswer());
+				}
+			}
+		}
+	}
+
+	@Test
+	void matchingCanReassignASharedMeaningAndRejectsCrossMatches() {
+		for (QuizDirection direction : List.of(QuizDirection.EN_VI, QuizDirection.VI_EN)) {
+			Quiz quiz = new Quiz();
+			generator.populateMatching(quiz, ambiguousWords(), direction, 5);
+			assertThat(quiz.getQuestions()).hasSize(5).allSatisfy(q -> {
+				assertThat(q.getPrompt()).isNotEqualTo("bờ sông");
+				assertThat(q.getCorrectAnswer()).isNotEqualTo("bờ sông");
+			});
+		}
+	}
+
+	@Test
+	void fillBlankDoesNotGuessTheMeaningOfAnAmbiguousExample() {
+		Quiz quiz = new Quiz();
+		generator.populateFillBlank(quiz, ambiguousWords(), 1);
+		var question = quiz.getQuestions().get(0);
+		assertThat(question.getMeaning()).isNull();
+		assertThat(QuizService.fillBlankHint(QuizMode.FILL_BLANK, question).pattern()).isEqualTo("b _ _ _");
+	}
+
+	@Test
+	void aSecondCardWithTheSameWordDoesNotSupplyAWrongHintOrDistractor() {
+		List<ItemContent> cards = new ArrayList<>(vocabulary(7));
+		cards.add(item(81, "WORD1", "nghĩa khác", "A word1."));
+		Quiz quiz = new Quiz();
+		generator.populateMcq(quiz, cards, QuizDirection.EN_VI, 7);
+		assertThat(quiz.getQuestions()).filteredOn(q -> q.getPrompt().equalsIgnoreCase("word1"))
+				.singleElement().satisfies(q -> assertThat(q.getOptions()).filteredOn(o -> !o.getLabel().equals(q.getCorrectAnswer()))
+						.extracting(QuizOption::getLabel).doesNotContain("nghĩa 1", "nghĩa khác"));
+	}
+}

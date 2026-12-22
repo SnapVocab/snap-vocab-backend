@@ -143,7 +143,7 @@ public class TopicService {
 	 * @param pageable trang, kích thước và thứ tự sắp xếp.
 	 * @return danh sách thẻ và thông tin phân trang.
 	 */
-	@Cacheable(cacheNames = "topic-items", key = "#topicId + ':page:' + #pageable.pageNumber + ':size:' + #pageable.pageSize")
+	@Cacheable(cacheNames = CacheConstants.TOPIC_ITEMS, key = "#topicId + ':page:' + #pageable.pageNumber + ':size:' + #pageable.pageSize")
 	public PaginationObject<List<TopicItemData>> getTopicItems(Long topicId, Pageable pageable) {
 		this.validateTopicAccess(topicId);
 		log.info("Fetching topic items for topic ID: {}", topicId);
@@ -864,7 +864,7 @@ public class TopicService {
 	 * Topic đã được đọc trước khóa nên REPEATABLE READ có thể dùng snapshot cũ.
 	 */
 	@Transactional(isolation = Isolation.READ_COMMITTED)
-	@CacheEvict(cacheNames = "topic-items", allEntries = true)
+	@CacheEvict(cacheNames = CacheConstants.TOPIC_ITEMS, allEntries = true)
 	public TopicItemData addTopicItem(Long topicId, CreateTopicItemDTO createTopicItemDTO) {
 		return addTopicItem(topicId, createTopicItemDTO, null);
 	}
@@ -879,7 +879,7 @@ public class TopicService {
 	 * @return dữ liệu thẻ và ID tạo trong DB.
 	 */
 	@Transactional(isolation = Isolation.READ_COMMITTED)
-	@CacheEvict(cacheNames = "topic-items", allEntries = true)
+	@CacheEvict(cacheNames = CacheConstants.TOPIC_ITEMS, allEntries = true)
 	public TopicItemData addTopicItem(Long topicId, CreateTopicItemDTO createTopicItemDTO, String scanRequestId) {
 		// Schema quy định trường được lưu. Template đang dùng xác định trường nào là từ chính để kiểm tra trùng.
 		Topic topic = this.topicRepository.findById(topicId)
@@ -917,7 +917,7 @@ public class TopicService {
 		// Định nghĩa của schema quyết định nhóm nào là object và nhóm nào có nhiều bản ghi.
 		for (var groupDef : schemaGroups) {
 			String groupName = groupDef.getName();
-			Object rawGroupData = inputGroups.get(groupName);
+			Object rawGroupData = groupInput(groupDef, inputGroups);
 
 			if (!groupDef.isMultiple()) {
 				// group đơn
@@ -1128,7 +1128,7 @@ public class TopicService {
 
 	/** Kiểm tra quyền và schema rồi thay dữ liệu nhóm của một thẻ trong topic. */
 	@Transactional
-	@CacheEvict(cacheNames = "topic-items", allEntries = true)
+	@CacheEvict(cacheNames = CacheConstants.TOPIC_ITEMS, allEntries = true)
 	public TopicItemData updateTopicItem(Long topicId, Long itemId,
 			CreateTopicItemDTO updateTopicItemDTO) {
 		Topic topic = topicRepository.findById(topicId)
@@ -1170,7 +1170,7 @@ public class TopicService {
 	// Đọc theo READ_COMMITTED sau khi khóa item để thấy dữ liệu mà transaction trước vừa commit.
 	/** Xóa một thẻ và dữ liệu liên quan sau khi kiểm tra quyền và lịch sử học cần bảo vệ. */
 	@Transactional(isolation = Isolation.READ_COMMITTED)
-	@CacheEvict(cacheNames = "topic-items", allEntries = true)
+	@CacheEvict(cacheNames = CacheConstants.TOPIC_ITEMS, allEntries = true)
 	public void deleteTopicItem(Long topicId, Long itemId) {
 		Topic topic = topicRepository.findById(topicId)
 				.orElseThrow(() -> new ResourceNotFoundException("Topic not found with id: " + topicId));
@@ -1222,7 +1222,7 @@ public class TopicService {
 	 */
 	@Transactional(isolation = Isolation.READ_COMMITTED)
 	@Caching(evict = {@CacheEvict(cacheNames = "topic-tree", allEntries = true),
-			@CacheEvict(cacheNames = "topic-items", allEntries = true),
+			@CacheEvict(cacheNames = CacheConstants.TOPIC_ITEMS, allEntries = true),
 			@CacheEvict(cacheNames = CacheConstants.TOPIC_SCHEMA, key = "#topicId")})
 	public void deleteSystemTopic(Long topicId, String rawReason) {
 		String reason = AuditReason.check(rawReason, true, AuditReason.DELETE, null);
@@ -1256,7 +1256,7 @@ public class TopicService {
 	 */
 	@Transactional
 	@Caching(evict = {@CacheEvict(cacheNames = "topic-tree", allEntries = true),
-			@CacheEvict(cacheNames = "topic-items", allEntries = true),
+			@CacheEvict(cacheNames = CacheConstants.TOPIC_ITEMS, allEntries = true),
 			@CacheEvict(cacheNames = CacheConstants.TOPIC_SCHEMA, allEntries = true)})
 	public HiddenTopicDTO hideSystemTopic(Long topicId, String rawReason) {
 		String reason = AuditReason.check(rawReason, true, AuditReason.DELETE, null);
@@ -1279,7 +1279,7 @@ public class TopicService {
 	/** Khôi phục topic và các topic con bị ẩn cùng nó. Khôi phục cha trước nếu cha vẫn đang ẩn. */
 	@Transactional
 	@Caching(evict = {@CacheEvict(cacheNames = "topic-tree", allEntries = true),
-			@CacheEvict(cacheNames = "topic-items", allEntries = true),
+			@CacheEvict(cacheNames = CacheConstants.TOPIC_ITEMS, allEntries = true),
 			@CacheEvict(cacheNames = CacheConstants.TOPIC_SCHEMA, allEntries = true)})
 	public TopicDTO restoreSystemTopic(Long topicId, String rawReason) {
 		String reason = AuditReason.check(rawReason, false, AuditReason.DELETE, null);
@@ -1402,7 +1402,7 @@ public class TopicService {
 		Map<String, Object> responseGroups = new LinkedHashMap<>();
 		for (SchemaAttributeGroup groupDef : schemaGroups) {
 			String groupName = groupDef.getName();
-			Object rawGroupData = inputGroups.get(groupName);
+			Object rawGroupData = groupInput(groupDef, inputGroups);
 			if (groupDef.isMultiple()) {
 				replaceMultipleGroup(topicItem, groupDef, rawGroupData, responseGroups);
 			} else {
@@ -1425,6 +1425,34 @@ public class TopicService {
 		if (!savedAttrs.isEmpty()) {
 			responseGroups.put(groupDef.getName(), savedAttrs);
 		}
+	}
+
+	/** Accept both the old single slot and the repeated group during the app rollout. */
+	private Object groupInput(SchemaAttributeGroup group, Map<String, Object> input) {
+		Object raw = input.get(group.getName());
+		if (!group.isMultiple() || !"translations".equals(group.getName())
+				|| !(input.get("main") instanceof Map<?, ?> main)
+				|| group.getAttributes().size() != 1 || !"translation".equals(group.getAttributes().get(0).getName())) {
+			return raw;
+		}
+		if (raw == null && main.get("translation") instanceof String old && !old.isBlank()) {
+			raw = List.of(Map.of("translation", old));
+		}
+		if (raw instanceof List<?> rows && rows.size() == 1 && rows.get(0) instanceof Map<?, ?> row
+				&& row.get("translation") instanceof String text && text.contains("; ")
+				&& main.get("word") instanceof String word) {
+			List<String> parts = List.of(text.split("; ", -1));
+			Map<Object, Set<String>> byWord = new LinkedHashMap<>();
+			for (Object[] candidate : topicItemAttributeValueRepository.findTranslationCandidates(word.trim())) {
+				String value = candidate[1].toString().trim();
+				if (!value.isEmpty()) byWord.computeIfAbsent(candidate[0], id -> new java.util.HashSet<>()).add(value);
+			}
+			if (byWord.values().stream().anyMatch(values -> values.size() == parts.size()
+					&& values.equals(new java.util.HashSet<>(parts)))) {
+				return parts.stream().map(value -> Map.of("translation", value)).toList();
+			}
+		}
+		return raw;
 	}
 
 	private void replaceMultipleGroup(TopicItem topicItem, SchemaAttributeGroup groupDef,

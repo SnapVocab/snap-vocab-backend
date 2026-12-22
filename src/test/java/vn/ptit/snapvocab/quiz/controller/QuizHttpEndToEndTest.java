@@ -296,7 +296,9 @@ public class QuizHttpEndToEndTest {
 			main.getValues().add(TopicItemAttributeValue.builder().groupInstance(main).attribute(attrs.get("main.word")).value(word).build());
 		}
 		if (translation != null) {
-			main.getValues().add(TopicItemAttributeValue.builder().groupInstance(main).attribute(attrs.get("main.translation")).value(translation).build());
+			var tr = TopicItemAttributeGroup.builder().item(item).groupDefinition(groups.get("translations")).position((short) 1).build();
+			tr.getValues().add(TopicItemAttributeValue.builder().groupInstance(tr).attribute(attrs.get("translations.translation")).value(translation).build());
+			item.getGroupInstances().add(tr);
 		}
 		main.getValues().add(TopicItemAttributeValue.builder().groupInstance(main).attribute(attrs.get("main.definition_translation")).value("định nghĩa " + word).build());
 		item.getGroupInstances().add(main);
@@ -322,6 +324,37 @@ public class QuizHttpEndToEndTest {
 	}
 
 	@Test
+	void repeatedTranslationsRoundTripAndRemainQuizEligible() {
+		var caches = new org.springframework.cache.concurrent.ConcurrentMapCacheManager();
+		org.mockito.Mockito.when(cacheManager.getCache(org.mockito.ArgumentMatchers.anyString()))
+				.thenAnswer(call -> caches.getCache(call.getArgument(0)));
+		var schema = defaultSchema();
+		var collection = collectionRepository.save(vn.ptit.snapvocab.vocab.domain.Collection.builder()
+				.name("Translation flow").type(CollectionType.USER).owner(learnerUser).build());
+		var topic = topicRepository.save(Topic.builder().collection(collection).schema(schema).name("My cards")
+				.activeTemplate(templateRepository.findBySchemaIdAndCode(schema.getId(), "STANDARD").orElseThrow()).build());
+		String path = "/api/topics/" + topic.getId() + "/items";
+		var rows = List.of(Map.of("translation", "ngân hàng"), Map.of("translation", "bờ sông"));
+		var saved = exchangeData(path, HttpMethod.POST, Map.of("main", Map.of("word", "bank"), "translations", rows,
+				"examples", List.of(Map.of("content", "The river bank.", "translation", "Bờ sông."))));
+		String itemPath = path + "/" + saved.path("topicItemId").asLong();
+		var card = exchangeData(itemPath, HttpMethod.GET, null);
+		assertThat(card.path("translations").size()).isEqualTo(2);
+		assertThat(card.path("translations").get(1).path("translation").asText()).isEqualTo("bờ sông");
+		assertThat(card.path("examples").get(0).path("translation").asText()).isEqualTo("Bờ sông.");
+		for (int i = 1; i <= 4; i++) {
+			var legacy = exchangeData(path, HttpMethod.POST, Map.of("main",
+					Map.of("word", "word" + i, "translation", "nghĩa " + i + "; ghi chú riêng")));
+			assertThat(legacy.path("translations").size()).isOne();
+		}
+		var quiz = postForData("/api/me/quizzes", new CreateQuizRequest(topic.getId(), QuizMode.MCQ, QuizDirection.EN_VI, 5),
+				learnerToken, "multi-meaning-mcq", QuizPlayDTO.class);
+		assertThat(quiz.questions()).hasSize(5);
+		exchangeData(itemPath, HttpMethod.PUT, Map.of("main", Map.of("word", "bank"), "translations", List.of(rows.get(1))));
+		assertThat(exchangeData(itemPath, HttpMethod.GET, null).path("translations").size()).isOne();
+	}
+
+	@Test
 	void savedNonDefaultLayoutIsUsedForStudyAndFillBlank() {
 		var caches = new org.springframework.cache.concurrent.ConcurrentMapCacheManager();
 		org.mockito.Mockito.when(cacheManager.getCache(org.mockito.ArgumentMatchers.anyString()))
@@ -330,7 +363,7 @@ public class QuizHttpEndToEndTest {
 		Schema base = defaultSchema();
 		var attrs = attributes(base.getId());
 		var source = Template.builder().code("TB_" + System.nanoTime()).name("System layout").schema(base).build();
-		for (var entry : Map.of("main.translation", SemanticRole.NATIVE_TRANSLATION, "examples.content", SemanticRole.EXAMPLE_SENTENCE).entrySet()) {
+		for (var entry : Map.of("translations.translation", SemanticRole.NATIVE_TRANSLATION, "examples.content", SemanticRole.EXAMPLE_SENTENCE).entrySet()) {
 			var element = TemplateElement.builder().side(CardSide.BACK).type(TemplateElementType.FIELD)
 					.position(source.getElements().size()).build();
 			element.setField(TemplateField.builder().element(element).semanticRole(entry.getValue())

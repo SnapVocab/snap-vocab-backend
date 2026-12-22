@@ -395,6 +395,7 @@ public class StoryService {
 
 		Map<Long, String> primaryWordByItem = new LinkedHashMap<>();
 		Map<Long, String> fallbackWordByItem = new LinkedHashMap<>();
+		Map<Long, Set<String>> translations = new LinkedHashMap<>();
 		Map<Long, String> translationByItem = new LinkedHashMap<>();
 		Map<Long, String> phoneticByItem = new HashMap<>();
 		Map<Long, String> fallbackPhoneticByItem = new HashMap<>();
@@ -411,7 +412,7 @@ public class StoryService {
 			if (targetAttrIds.contains(attrId)) {
 				primaryWordByItem.putIfAbsent(itemId, val);
 			} else if (translationAttrIds.contains(attrId)) {
-				translationByItem.putIfAbsent(itemId, val);
+				translations.computeIfAbsent(itemId, id -> new java.util.LinkedHashSet<>()).add(val);
 			} else if (phoneticAttrIds.contains(attrId)) {
 				phoneticByItem.putIfAbsent(itemId, val);
 				continue;
@@ -450,7 +451,8 @@ public class StoryService {
 			items.add(StoryTopicWordsResponse.TopicWordItem.builder()
 					.itemId(itemId)
 					.word(cleaned)
-					.translation(translationByItem.getOrDefault(itemId, ""))
+					.translation(translations.containsKey(itemId) ? String.join("; ", translations.get(itemId))
+						: translationByItem.getOrDefault(itemId, ""))
 					.phonetic(phoneticByItem.getOrDefault(itemId, fallbackPhoneticByItem.getOrDefault(itemId, "")))
 					.build());
 		}

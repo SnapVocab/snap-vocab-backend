@@ -94,7 +94,7 @@ class SemanticBindingMigrationIntegrationTest extends QuizIntegrationTestBase {
 	@Test
 	void defaultTemplatesBindQuizRolesOnVisibleFieldsSoStartupAddsNoHiddenBinding() {
 		// Seed binds the Quiz roles on visible fields; the migration only backfills older data.
-		List<String> expected = List.of("EXAMPLE_SENTENCE=examples.content", "NATIVE_TRANSLATION=main.translation");
+		List<String> expected = List.of("EXAMPLE_SENTENCE=examples.content", "NATIVE_TRANSLATION=translations.translation");
 		assertThat(bindings(defaultSchema().getId(), f -> f.getSemanticRole() == SemanticRole.NATIVE_TRANSLATION
 				|| f.getSemanticRole() == SemanticRole.EXAMPLE_SENTENCE))
 				.containsOnlyKeys("STANDARD", "LISTENING", "REVERSE")
@@ -169,7 +169,7 @@ class SemanticBindingMigrationIntegrationTest extends QuizIntegrationTestBase {
 		Entry applied = entryFor(migration.migrate(ForkMode.APPLY), forkId);
 		assertThat(applied.bindingsAdded()).isEqualTo(2);
 		assertThat(hiddenBindings(forkId).get("STANDARD"))
-				.containsExactly("EXAMPLE_SENTENCE=examples.content", "NATIVE_TRANSLATION=main.translation");
+				.containsExactly("EXAMPLE_SENTENCE=examples.content", "NATIVE_TRANSLATION=translations.translation");
 
 		Entry again = entryFor(migration.migrate(ForkMode.APPLY), forkId);
 		assertThat(again.bindingsAdded()).isZero();
