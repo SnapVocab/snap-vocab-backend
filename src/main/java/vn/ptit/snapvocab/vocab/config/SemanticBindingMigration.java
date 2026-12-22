@@ -31,7 +31,7 @@ import vn.ptit.snapvocab.vocab.repository.TemplateRepository;
  * Chạy lúc backend khởi động để bổ sung semanticRole còn thiếu trên template DEFAULT_ENGLISH cũ.
  * Có thể chạy lại vì mỗi role đã gắn đúng attribute sẽ được bỏ qua. Seed hiện tại đã gắn sẵn các role này:
  * <ul>
- * <li>{@code main.translation} → {@code NATIVE_TRANSLATION}</li>
+ * <li>{@code translations.translation} (legacy main.translation) → {@code NATIVE_TRANSLATION}</li>
  * <li>{@code examples.content} → {@code EXAMPLE_SENTENCE}</li>
  * <li>Gắn {@code PHONETIC} trực tiếp lên field {@code main.phonetic} đang hiển thị.</li>
  * </ul>
@@ -123,7 +123,9 @@ public class SemanticBindingMigration {
 			boolean apply) {
 		Map<Binding, SchemaAttribute> targets = new LinkedHashMap<>();
 		for (Binding b : BINDINGS) {
-			SchemaAttribute attr = uniqueAttribute(groups, b.groupName(), b.attributeName());
+			SchemaAttribute attr = b.role() == SemanticRole.NATIVE_TRANSLATION
+					? uniqueAttribute(groups, "translations", b.attributeName()) : null;
+			if (attr == null) attr = uniqueAttribute(groups, b.groupName(), b.attributeName());
 			if (attr == null) {
 				return new Entry(schema.getId(), isDefault, false,
 						"attribute " + b.groupName() + "." + b.attributeName() + " missing or ambiguous", 0, 0);

@@ -10,6 +10,8 @@ import org.springframework.core.env.Environment;
 import org.springframework.core.env.Profiles;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Component;
+import org.springframework.jdbc.core.JdbcTemplate;
+import vn.ptit.snapvocab.vocab.config.TranslationGroupMigration;
 import org.springframework.transaction.annotation.Transactional;
 import vn.ptit.snapvocab.security.AuthoritiesConstants;
 import vn.ptit.snapvocab.user.domain.Authority;
@@ -40,13 +42,15 @@ public class DataInitializer implements CommandLineRunner {
 	private final SchemaRepository schemaRepository;
 	private final SemanticBindingMigration semanticBindingMigration;
 	private final Environment environment;
+	private final JdbcTemplate jdbc;
 
 	public DataInitializer(AuthorityRepository authorityRepository,
 			UserRepository userRepository,
 			PasswordEncoder passwordEncoder,
 			SchemaRepository schemaRepository,
 			SemanticBindingMigration semanticBindingMigration,
-			Environment environment) {
+			Environment environment, JdbcTemplate jdbc) {
+		this.jdbc = jdbc;
 		this.authorityRepository = authorityRepository;
 		this.userRepository = userRepository;
 		this.passwordEncoder = passwordEncoder;
@@ -69,6 +73,8 @@ public class DataInitializer implements CommandLineRunner {
 		}
 		createOrUpdateDefaultEnglishSchema();
 		semanticBindingMigration.migrate();
+		schemaRepository.flush();
+		TranslationGroupMigration.migrate(jdbc);
 	}
 
 	private void createAuthorityIfNotFound(String name) {
@@ -118,7 +124,9 @@ public class DataInitializer implements CommandLineRunner {
 		SchemaAttributeGroup mainGroup = findOrCreateGroup(schema, "main", "Thông tin chính", (short) 0, false);
 		SchemaAttribute wordAttr = findOrCreateAttribute(mainGroup, "word", "Từ vựng", DataType.TEXT, true, (short) 0);
 		SchemaAttribute phoneticAttr = findOrCreateAttribute(mainGroup, "phonetic", "Phiên âm", DataType.TEXT, false, (short) 1);
-		SchemaAttribute translationAttr = findOrCreateAttribute(mainGroup, "translation", "Bản dịch tiếng Việt", DataType.TEXT, false, (short) 2);
+		SchemaAttributeGroup translations = schema.getAttributeGroups().stream()
+				.filter(g -> "translations".equals(g.getName()) && g.isMultiple()).findFirst().orElse(mainGroup);
+		SchemaAttribute translationAttr = findOrCreateAttribute(translations, "translation", "Bản dịch tiếng Việt", DataType.TEXT, false, (short) 2);
 		SchemaAttribute levelAttr = findOrCreateAttribute(mainGroup, "level", "Cấp độ", DataType.TEXT, false, (short) 3);
 		SchemaAttribute defTranslationAttr = findOrCreateAttribute(mainGroup, "definition_translation", "Dịch định nghĩa", DataType.TEXT, false, (short) 4);
 		SchemaAttribute definitionAttr = findOrCreateAttribute(mainGroup, "definition", "Định nghĩa tiếng Anh", DataType.TEXT, false, (short) 5);

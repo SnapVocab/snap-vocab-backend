@@ -76,12 +76,13 @@ class QuizContentResolverTest {
 					.containsExactlyInAnyOrder(WORD, MAIN_TRANSLATION);
 			return List.of(
 					new TopicItemValueRow(100L, WORD, "abandon"),
-					new TopicItemValueRow(100L, MAIN_TRANSLATION, " từ bỏ "));
+					new TopicItemValueRow(100L, MAIN_TRANSLATION, " từ bỏ "),
+					new TopicItemValueRow(100L, MAIN_TRANSLATION, "bỏ rơi"));
 		});
 
 		List<ItemContent> items = resolver.resolve(topic, QuizMode.MCQ);
 
-		assertThat(items).containsExactly(new ItemContent(100L, "abandon", "từ bỏ", List.of()));
+		assertThat(items).containsExactly(new ItemContent(100L, "abandon", List.of("từ bỏ", "bỏ rơi"), List.of()));
 	}
 
 	@Test
@@ -97,7 +98,7 @@ class QuizContentResolverTest {
 		ItemContent item = resolver.resolve(topic, QuizMode.FILL_BLANK).get(0);
 
 		assertThat(item.exampleSentences()).containsExactly("They abandon ship.", "Never abandon hope.");
-		assertThat(item.nativeTranslation()).isEqualTo("từ bỏ");
+		assertThat(item.nativeTranslations()).containsExactly("từ bỏ");
 	}
 
 	@Test
@@ -155,7 +156,7 @@ class QuizContentResolverTest {
 				new TopicItemValueRow(200L, WORD, "he"),
 				new TopicItemValueRow(200L, MAIN_TRANSLATION, "anh ấy")));
 
-		assertThat(resolver.resolve(topic, QuizMode.MCQ)).containsExactly(new ItemContent(200L, "he", "anh ấy", List.of()));
+		assertThat(resolver.resolve(topic, QuizMode.MCQ)).containsExactly(new ItemContent(200L, "he", List.of("anh ấy"), List.of()));
 	}
 
 	@Test

@@ -164,7 +164,9 @@ public abstract class QuizIntegrationTestBase {
 			main.getValues().add(value(main, attrs.get("main.word"), word));
 		}
 		if (translation != null) {
-			main.getValues().add(value(main, attrs.get("main.translation"), translation));
+			var tr = TopicItemAttributeGroup.builder().item(item).groupDefinition(groups.get("translations")).position((short) 1).build();
+			tr.getValues().add(value(tr, attrs.get("translations.translation"), translation));
+			item.getGroupInstances().add(tr);
 		}
 		main.getValues().add(value(main, attrs.get("main.definition_translation"), "định nghĩa của " + word));
 		item.getGroupInstances().add(main);

@@ -145,7 +145,7 @@ class DataInitializerProfileTest {
 		MockEnvironment environment = new MockEnvironment();
 		environment.setActiveProfiles(profile);
 		DataInitializer initializer = new DataInitializer(authorityRepository, userRepository, passwordEncoder,
-				schemaRepository, semanticBindingMigration, environment);
+				schemaRepository, semanticBindingMigration, environment, jdbcTemplate);
 		new TransactionTemplate(transactionManager).executeWithoutResult(status -> initializer.run());
 	}
 }

@@ -13,6 +13,17 @@ import vn.ptit.snapvocab.vocab.domain.dto.topic.TopicItemValueRow;
 @Repository
 public interface TopicItemAttributeValueRepository extends JpaRepository<TopicItemAttributeValue, Long> {
 
+	/** Verify old clients' joined text against a single dictionary entry before splitting it. */
+	@Query(value = """
+			SELECT w.id, COALESCE(tr.translation,d.definition)
+			FROM words w
+			LEFT JOIN translations tr ON tr.word_id=w.id AND tr.lang_code='vi' AND TRIM(tr.translation)<>''
+			LEFT JOIN word_definitions wd ON wd.word_id=w.id AND tr.id IS NULL
+			LEFT JOIN definitions d ON d.id=wd.definition_id AND d.definition_lang='vi'
+			WHERE w.word=:word AND w.lang_code='en' AND w.deleted_at IS NULL AND (tr.id IS NOT NULL OR d.id IS NOT NULL)
+			""", nativeQuery = true)
+	List<Object[]> findTranslationCandidates(@Param("word") String word);
+
 	long countByAttributeId(Long attributeId);
 
 	/**

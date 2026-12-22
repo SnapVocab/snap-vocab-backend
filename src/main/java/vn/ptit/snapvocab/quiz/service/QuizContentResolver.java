@@ -29,8 +29,16 @@ public class QuizContentResolver {
 	static final Set<SemanticRole> SINGLETON_ROLES = EnumSet.of(SemanticRole.TARGET_WORD,
 			SemanticRole.NATIVE_TRANSLATION, SemanticRole.DEFINITION);
 
-	public record ItemContent(Long topicItemId, String targetWord, String nativeTranslation,
+	public record ItemContent(Long topicItemId, String targetWord, List<String> nativeTranslations,
 			List<String> exampleSentences) {
+		public ItemContent {
+			Map<String, String> unique = new LinkedHashMap<>();
+			for (String translation : nativeTranslations) {
+				String key = QuizGenerator.normalize(translation);
+				if (!key.isEmpty()) unique.putIfAbsent(key, translation.trim());
+			}
+			nativeTranslations = List.copyOf(unique.values());
+		}
 	}
 
 	private final TemplateFieldRepository templateFieldRepository;
@@ -95,7 +103,7 @@ public class QuizContentResolver {
 		List<TopicItemValueRow> rows = valueRepository.findValuesOfItem(topicItemId, roleByAttributeId.keySet());
 		return groupItemContents(rows, roleByAttributeId)
 				.stream()
-				.filter(c -> c.targetWord() != null && c.nativeTranslation() != null)
+				.filter(c -> c.targetWord() != null && !c.nativeTranslations().isEmpty())
 				.findFirst();
 	}
 
@@ -142,7 +150,7 @@ public class QuizContentResolver {
 		valuesByItem.forEach((itemId, values) -> items.add(new ItemContent(
 				itemId,
 				single(values.get(SemanticRole.TARGET_WORD)),
-				single(values.get(SemanticRole.NATIVE_TRANSLATION)),
+				List.copyOf(values.getOrDefault(SemanticRole.NATIVE_TRANSLATION, Set.of())),
 				List.copyOf(values.getOrDefault(SemanticRole.EXAMPLE_SENTENCE, Set.of())))));
 		return items;
 	}

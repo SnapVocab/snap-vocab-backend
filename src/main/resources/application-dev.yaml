@@ -46,9 +46,7 @@ spring:
       max-request-size: 15MB
 
 logging:
-  level:
-    org.hibernate.SQL: OFF
-    org.hibernate.orm.jdbc.bind: OFF
+  config: classpath:logback-dev.xml
 
 jwt:
   secret: ${DEV_JWT_SECRET}

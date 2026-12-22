@@ -4,6 +4,7 @@ import com.nimbusds.jose.jwk.source.ImmutableSecret;
 import com.nimbusds.jose.util.Base64;
 import javax.crypto.SecretKey;
 import javax.crypto.spec.SecretKeySpec;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
@@ -26,6 +27,7 @@ import org.springframework.security.web.SecurityFilterChain;
 import vn.ptit.snapvocab.security.AuthoritiesConstants;
 import vn.ptit.snapvocab.security.SecurityUtils;
 
+@Slf4j
 @Configuration
 public class SecurityConfiguration {
 
@@ -96,7 +98,7 @@ public class SecurityConfiguration {
 			try {
 				return jwtDecoder.decode(token);
 			} catch (Exception e) {
-				System.out.println("JWT error: " + e.getMessage());
+				log.warn("JWT decoding failed: {}", e.getClass().getSimpleName());
 				throw e;
 			}
 		};
