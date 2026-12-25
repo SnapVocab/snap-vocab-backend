@@ -26,6 +26,15 @@ public interface TopicItemAttributeValueRepository extends JpaRepository<TopicIt
 
 	long countByAttributeId(Long attributeId);
 
+	@Query("""
+			SELECT CASE WHEN COUNT(v) > 0 THEN true ELSE false END
+			FROM TopicItemAttributeValue v
+			JOIN v.groupInstance gi JOIN gi.item i JOIN i.topic t JOIN t.collection c
+			WHERE t.hiddenAt IS NULL AND (c.type = SYSTEM OR c.owner.id = :userId)
+			  AND v.attribute.dataType IN (IMAGE, AUDIO) AND v.value = :key
+			""")
+	boolean canReadCardMedia(@Param("userId") Long userId, @Param("key") String key);
+
 	/**
 	 * Tra các topic cá nhân có trường TARGET_WORD khớp một từ trong danh sách.
 	 * Trả chữ thường của từ cùng ID và tên topic, collection để app gắn vào danh sách từ đã lưu.

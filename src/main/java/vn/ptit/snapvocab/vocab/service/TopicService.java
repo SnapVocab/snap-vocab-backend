@@ -111,6 +111,7 @@ import vn.ptit.snapvocab.vocab.repository.TopicRepository;
 public class TopicService {
 
 	private final TopicItemRepository topicItemRepository;
+	private final CardMediaService cardMediaService;
 	private final StudyQueueRepository studyQueueRepository;
 	private final StudyDailyCardRepository studyDailyCardRepository;
 	private final TopicRepository topicRepository;
@@ -1539,6 +1540,9 @@ public class TopicService {
 				if (!strVal.isEmpty()) {
 					// Kiểm tra chuỗi nhập có đúng kiểu cấu hình của trường.
 					validateDataType(attr, strVal);
+					if (strVal.startsWith("cards/")) {
+						cardMediaService.validate(attr.getDataType(), strVal);
+					}
 
 					TopicItemAttributeValue valEntity = TopicItemAttributeValue.builder()
 							.groupInstance(groupInstance)
