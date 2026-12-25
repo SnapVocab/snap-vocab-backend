@@ -1431,6 +1431,25 @@ public class TopicService {
 	/** Accept both the old single slot and the repeated group during the app rollout. */
 	private Object groupInput(SchemaAttributeGroup group, Map<String, Object> input) {
 		Object raw = input.get(group.getName());
+		if (group.isMultiple() && "examples".equals(group.getName())
+				&& group.getAttributes().stream().anyMatch(a -> "native_translation".equals(a.getName()))) {
+			if (raw != null && !(raw instanceof List<?>)) {
+				throw new BadRequestAlertException("Group 'examples' must be a JSON array");
+			}
+			List<Object> rows = new ArrayList<>();
+			if (raw instanceof List<?> examples) rows.addAll(examples);
+			if (input.get("translations") instanceof List<?> oldRows) {
+				for (Object oldRow : oldRows) {
+					if (oldRow instanceof Map<?, ?> row && row.get("translation") instanceof String text && !text.isBlank()) {
+						rows.add(Map.of("native_translation", text));
+					}
+				}
+			} else if (input.get("main") instanceof Map<?, ?> main
+					&& main.get("translation") instanceof String text && !text.isBlank()) {
+				rows.add(Map.of("native_translation", text));
+			}
+			return rows;
+		}
 		if (!group.isMultiple() || !"translations".equals(group.getName())
 				|| !(input.get("main") instanceof Map<?, ?> main)
 				|| group.getAttributes().size() != 1 || !"translation".equals(group.getAttributes().get(0).getName())) {

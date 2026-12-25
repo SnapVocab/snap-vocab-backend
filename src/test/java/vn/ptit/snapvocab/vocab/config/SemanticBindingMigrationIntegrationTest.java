@@ -94,7 +94,7 @@ class SemanticBindingMigrationIntegrationTest extends QuizIntegrationTestBase {
 	@Test
 	void defaultTemplatesBindQuizRolesOnVisibleFieldsSoStartupAddsNoHiddenBinding() {
 		// Seed binds the Quiz roles on visible fields; the migration only backfills older data.
-		List<String> expected = List.of("EXAMPLE_SENTENCE=examples.content", "NATIVE_TRANSLATION=translations.translation");
+		List<String> expected = List.of("EXAMPLE_SENTENCE=examples.content", "NATIVE_TRANSLATION=examples.native_translation");
 		assertThat(bindings(defaultSchema().getId(), f -> f.getSemanticRole() == SemanticRole.NATIVE_TRANSLATION
 				|| f.getSemanticRole() == SemanticRole.EXAMPLE_SENTENCE))
 				.containsOnlyKeys("STANDARD", "LISTENING", "REVERSE")
@@ -169,7 +169,7 @@ class SemanticBindingMigrationIntegrationTest extends QuizIntegrationTestBase {
 		Entry applied = entryFor(migration.migrate(ForkMode.APPLY), forkId);
 		assertThat(applied.bindingsAdded()).isEqualTo(2);
 		assertThat(hiddenBindings(forkId).get("STANDARD"))
-				.containsExactly("EXAMPLE_SENTENCE=examples.content", "NATIVE_TRANSLATION=translations.translation");
+				.containsExactly("EXAMPLE_SENTENCE=examples.content", "NATIVE_TRANSLATION=examples.native_translation");
 
 		Entry again = entryFor(migration.migrate(ForkMode.APPLY), forkId);
 		assertThat(again.bindingsAdded()).isZero();
@@ -232,5 +232,37 @@ class SemanticBindingMigrationIntegrationTest extends QuizIntegrationTestBase {
 		createdSchemas.add(id);
 		return id;
 	}
-}
 
+	@Test
+	void migratesLegacyTranslationsWithoutPairingUnrelatedExampleRows() {
+		var topic = newTopic("STANDARD");
+		addItem(topic, "bank", "ngân hàng", "The river bank.");
+		tx().executeWithoutResult(status -> {
+			var db = jdbc();
+			long schema = topic.getSchema().getId();
+			db.update("""
+					INSERT INTO schema_attribute_groups(schema_id,name,label,multiple,position,created_at,updated_at)
+					VALUES (?,'translations','Nghĩa tiếng Việt',1,1,NOW(6),NOW(6))
+					""", schema);
+			long group = db.queryForObject("SELECT LAST_INSERT_ID()", Long.class);
+			long senses = db.queryForObject("SELECT id FROM schema_attribute_groups WHERE schema_id=? AND name='examples'", Long.class, schema);
+			long attr = db.queryForObject("SELECT id FROM schema_attributes WHERE group_id=? AND name='native_translation'", Long.class, senses);
+			db.update("UPDATE schema_attributes SET group_id=?,name='translation' WHERE id=?", group, attr);
+			db.update("UPDATE topic_item_attribute_groups SET group_definition_id=? WHERE group_definition_id=? AND position=1", group, senses);
+			db.update("UPDATE topic_item_attribute_groups SET position=1 WHERE group_definition_id=?", senses);
+			long template = topic.getActiveTemplate().getId();
+			db.update("UPDATE template_elements SET position=position+2 WHERE template_id=? AND position>=4 ORDER BY position DESC", template);
+			db.update("INSERT INTO template_elements(template_id,position,side,type,repeatable,section_label) VALUES (?,4,'BACK','SECTION_BREAK',1,'Nghĩa tiếng Việt')", template);
+			db.update("UPDATE template_elements SET position=5 WHERE template_id=? AND id IN (SELECT element_id FROM template_fields WHERE schema_attribute_id=?)", template, attr);
+			var ids = db.queryForList("SELECT id FROM topic_item_attribute_values ORDER BY id", Long.class);
+			SenseGroupMigration.migrate(db);
+			SenseGroupMigration.migrate(db);
+			assertThat(db.queryForList("SELECT id FROM topic_item_attribute_values ORDER BY id", Long.class)).isEqualTo(ids);
+			assertThat(db.queryForObject("SELECT COUNT(*) FROM schema_attribute_groups WHERE id=?", Integer.class, group)).isZero();
+			assertThat(db.queryForObject("SELECT COUNT(*) FROM template_elements WHERE template_id=? AND section_label='Nghĩa tiếng Việt'", Integer.class, template)).isZero();
+			assertThat(db.queryForList("SELECT position FROM topic_item_attribute_groups WHERE group_definition_id=? ORDER BY position", Integer.class, senses)).containsExactly(1, 2);
+			assertThat(db.queryForObject("SELECT name FROM schema_attributes WHERE id=? AND group_id=?", String.class, attr, senses)).isEqualTo("native_translation");
+			status.setRollbackOnly();
+		});
+	}
+}

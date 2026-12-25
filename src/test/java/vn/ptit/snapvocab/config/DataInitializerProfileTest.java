@@ -57,6 +57,7 @@ class DataInitializerProfileTest {
 	@BeforeEach
 	void removeSharedAdmin() {
 		jdbcTemplate.update("DELETE FROM user_authorities WHERE user_id IN (SELECT id FROM users WHERE email = ?)", ADMIN_EMAIL);
+		jdbcTemplate.update("DELETE FROM collections WHERE owner_id IN (SELECT id FROM users WHERE email = ?)", ADMIN_EMAIL);
 		jdbcTemplate.update("DELETE FROM users WHERE email = ?", ADMIN_EMAIL);
 	}
 
@@ -105,7 +106,7 @@ class DataInitializerProfileTest {
 				for (var element : template.getElements()) {
 					var field = element.getField();
 					if (field == null) continue;
-					if (field.getSchemaAttribute().getGroup() == group) {
+					if (field.getSchemaAttribute().getGroup() == group && field.getSemanticRole() != SemanticRole.NATIVE_TRANSLATION) {
 						element.setPosition(element.getPosition() - 2);
 					} else if (field.getSchemaAttribute().getName().equals("definition")) {
 						if ("STANDARD".equals(template.getCode())) {
@@ -130,7 +131,7 @@ class DataInitializerProfileTest {
 				var fields = template.getElements().stream().map(TemplateElement::getField)
 						.filter(f -> f != null && f.getSemanticRole() != null).toList();
 				assertThat(fields).filteredOn(f -> f.getSemanticRole() == SemanticRole.DEFINITION).hasSize(1);
-				assertThat(fields).filteredOn(f -> f.getSchemaAttribute().getGroup().getName().equals("examples"))
+				assertThat(fields).filteredOn(f -> f.getSemanticRole() != SemanticRole.NATIVE_TRANSLATION && f.getSchemaAttribute().getGroup().getName().equals("examples"))
 						.extracting(f -> f.getSemanticRole()).containsExactly(SemanticRole.PART_OF_SPEECH,
 								SemanticRole.DEFINITION, SemanticRole.EXAMPLE_SENTENCE);
 				var example = fields.stream().filter(f -> f.getSemanticRole() == SemanticRole.EXAMPLE_SENTENCE)

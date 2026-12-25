@@ -11,6 +11,7 @@ import org.springframework.core.env.Profiles;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Component;
 import org.springframework.jdbc.core.JdbcTemplate;
+import vn.ptit.snapvocab.vocab.config.SenseGroupMigration;
 import vn.ptit.snapvocab.vocab.config.TranslationGroupMigration;
 import org.springframework.transaction.annotation.Transactional;
 import vn.ptit.snapvocab.security.AuthoritiesConstants;
@@ -31,6 +32,7 @@ import vn.ptit.snapvocab.vocab.domain.enumeration.DataType;
 import vn.ptit.snapvocab.vocab.domain.enumeration.SemanticRole;
 import vn.ptit.snapvocab.vocab.domain.enumeration.TemplateElementType;
 import vn.ptit.snapvocab.vocab.repository.SchemaRepository;
+import vn.ptit.snapvocab.vocab.service.CollectionService;
 
 @Component
 @Slf4j
@@ -75,6 +77,13 @@ public class DataInitializer implements CommandLineRunner {
 		semanticBindingMigration.migrate();
 		schemaRepository.flush();
 		TranslationGroupMigration.migrate(jdbc);
+		SenseGroupMigration.migrate(jdbc);
+		// Backfill accounts that predate collection creation at registration. Never reset existing data here.
+		jdbc.update("""
+				INSERT INTO collections(name,translation,type,owner_id,created_at,updated_at)
+				SELECT ?,?,'USER',u.id,NOW(6),NOW(6) FROM users u
+				WHERE NOT EXISTS (SELECT 1 FROM collections c WHERE c.owner_id=u.id AND c.type='USER')
+				""", CollectionService.DEFAULT_USER_COLLECTION_NAME, CollectionService.DEFAULT_USER_COLLECTION_TRANSLATION);
 	}
 
 	private void createAuthorityIfNotFound(String name) {
@@ -124,9 +133,12 @@ public class DataInitializer implements CommandLineRunner {
 		SchemaAttributeGroup mainGroup = findOrCreateGroup(schema, "main", "Thông tin chính", (short) 0, false);
 		SchemaAttribute wordAttr = findOrCreateAttribute(mainGroup, "word", "Từ vựng", DataType.TEXT, true, (short) 0);
 		SchemaAttribute phoneticAttr = findOrCreateAttribute(mainGroup, "phonetic", "Phiên âm", DataType.TEXT, false, (short) 1);
-		SchemaAttributeGroup translations = schema.getAttributeGroups().stream()
-				.filter(g -> "translations".equals(g.getName()) && g.isMultiple()).findFirst().orElse(mainGroup);
-		SchemaAttribute translationAttr = findOrCreateAttribute(translations, "translation", "Bản dịch tiếng Việt", DataType.TEXT, false, (short) 2);
+		// Only older installations have a standalone translation field. The migrations below
+		// retain its ID and move its rows into examples after the JPA changes are flushed.
+		SchemaAttribute translationAttr = schema.getAttributeGroups().stream()
+				.filter(g -> "translations".equals(g.getName()) || "main".equals(g.getName()))
+				.flatMap(g -> g.getAttributes().stream()).filter(a -> "translation".equals(a.getName()))
+				.findFirst().orElse(null);
 		SchemaAttribute levelAttr = findOrCreateAttribute(mainGroup, "level", "Cấp độ", DataType.TEXT, false, (short) 3);
 		SchemaAttribute defTranslationAttr = findOrCreateAttribute(mainGroup, "definition_translation", "Dịch định nghĩa", DataType.TEXT, false, (short) 4);
 		SchemaAttribute definitionAttr = findOrCreateAttribute(mainGroup, "definition", "Định nghĩa tiếng Anh", DataType.TEXT, false, (short) 5);
@@ -147,8 +159,16 @@ public class DataInitializer implements CommandLineRunner {
 		SchemaAttribute contentAttr = findOrCreateAttribute(examplesGroup, "content", "Nội dung ví dụ", DataType.TEXT, false, (short) 2);
 		SchemaAttribute exTranslationAttr = findOrCreateAttribute(examplesGroup, "translation", "Dịch câu ví dụ", DataType.TEXT, false, (short) 3);
 		contentAttr.setRequired(false);
-		contentAttr.setPosition((short) 2);
-		exTranslationAttr.setPosition((short) 3);
+		boolean unified = translationAttr == null;
+		if (unified) {
+			translationAttr = findOrCreateAttribute(examplesGroup, "native_translation", "Nghĩa tiếng Việt",
+					DataType.TEXT, false, (short) 0);
+		}
+		int offset = unified ? 1 : 0;
+		pos.setPosition((short) offset);
+		sense.setPosition((short) (offset + 1));
+		contentAttr.setPosition((short) (offset + 2));
+		exTranslationAttr.setPosition((short) (offset + 3));
 
 		// =========================================================================
 		// Template 1: STANDARD (Thẻ Chuẩn: Chữ -> Nghĩa)
@@ -315,10 +335,34 @@ public class DataInitializer implements CommandLineRunner {
 		for (Template template : schema.getTemplates()) {
 			if (template.getCode() != null && Set.of("STANDARD", "LISTENING", "REVERSE").contains(template.getCode())) {
 				upgradeExampleSection(template, Set.of(definitionAttr, meaningAttr), pos, sense, contentAttr, exTranslationAttr);
+				if (unified && template.getId() == null) {
+					placeTranslation(template, translationAttr);
+				}
 			}
 		}
 		schemaRepository.save(schema);
 		log.info("{} DEFAULT_ENGLISH system schema.", isNew ? "Created" : "Synchronized");
+	}
+
+	/** New templates have a single repeating section. Reverse cards still ask for the word on the front. */
+	private void placeTranslation(Template template, SchemaAttribute translation) {
+		var elements = template.getElements();
+		var nativeField = elements.stream().filter(e -> e.getField() != null
+				&& e.getField().getSchemaAttribute() == translation).findFirst().orElseThrow();
+		nativeField.getField().setHideIfEmpty(true);
+		nativeField.getField().setFieldLabel("Nghĩa tiếng Việt");
+		if (nativeField.getSide() == CardSide.FRONT) {
+			elements.get(0).setRepeatable(true);
+			elements.get(0).setSectionLabel(null);
+			elements.add(2, TemplateElement.builder().template(template).side(CardSide.FRONT)
+					.type(TemplateElementType.SECTION_BREAK).repeatable(false).build());
+		} else {
+			elements.remove(nativeField);
+			var section = elements.stream().filter(e -> e.getType() == TemplateElementType.SECTION_BREAK
+					&& Boolean.TRUE.equals(e.getRepeatable())).findFirst().orElseThrow();
+			elements.add(elements.indexOf(section) + 1, nativeField);
+		}
+		for (int i = 0; i < elements.size(); i++) elements.get(i).setPosition(i);
 	}
 
 	/** Only upgrade the original final repeating section. Leave redesigned layouts untouched. */
@@ -332,6 +376,10 @@ public class DataInitializer implements CommandLineRunner {
 			return;
 		}
 		TemplateElement section = elements.get(n - 3);
+		if (n >= 4 && section.getField() != null
+				&& section.getField().getSemanticRole() == SemanticRole.NATIVE_TRANSLATION) {
+			section = elements.get(n - 4);
+		}
 		TemplateElement sentence = elements.get(n - 2);
 		TemplateElement translated = elements.get(n - 1);
 		if (section.getType() != TemplateElementType.SECTION_BREAK || !Boolean.TRUE.equals(section.getRepeatable())

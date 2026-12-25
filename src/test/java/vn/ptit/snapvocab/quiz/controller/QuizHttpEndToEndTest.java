@@ -296,8 +296,8 @@ public class QuizHttpEndToEndTest {
 			main.getValues().add(TopicItemAttributeValue.builder().groupInstance(main).attribute(attrs.get("main.word")).value(word).build());
 		}
 		if (translation != null) {
-			var tr = TopicItemAttributeGroup.builder().item(item).groupDefinition(groups.get("translations")).position((short) 1).build();
-			tr.getValues().add(TopicItemAttributeValue.builder().groupInstance(tr).attribute(attrs.get("translations.translation")).value(translation).build());
+			var tr = TopicItemAttributeGroup.builder().item(item).groupDefinition(groups.get("examples")).position((short) 1).build();
+			tr.getValues().add(TopicItemAttributeValue.builder().groupInstance(tr).attribute(attrs.get("examples.native_translation")).value(translation).build());
 			item.getGroupInstances().add(tr);
 		}
 		main.getValues().add(TopicItemAttributeValue.builder().groupInstance(main).attribute(attrs.get("main.definition_translation")).value("định nghĩa " + word).build());
@@ -310,7 +310,7 @@ public class QuizHttpEndToEndTest {
 
 		if (example != null) {
 			TopicItemAttributeGroup ex = TopicItemAttributeGroup.builder().item(item)
-					.groupDefinition(groups.get("examples")).position((short) 1).build();
+					.groupDefinition(groups.get("examples")).position((short) (translation == null ? 1 : 2)).build();
 			ex.getValues().add(TopicItemAttributeValue.builder().groupInstance(ex).attribute(attrs.get("examples.content")).value(example).build());
 			item.getGroupInstances().add(ex);
 		}
@@ -339,19 +339,20 @@ public class QuizHttpEndToEndTest {
 				"examples", List.of(Map.of("content", "The river bank.", "translation", "Bờ sông."))));
 		String itemPath = path + "/" + saved.path("topicItemId").asLong();
 		var card = exchangeData(itemPath, HttpMethod.GET, null);
-		assertThat(card.path("translations").size()).isEqualTo(2);
-		assertThat(card.path("translations").get(1).path("translation").asText()).isEqualTo("bờ sông");
+		assertThat(card.has("translations")).isFalse();
+		assertThat(card.path("examples").size()).isEqualTo(3);
+		assertThat(card.path("examples").get(2).path("native_translation").asText()).isEqualTo("bờ sông");
 		assertThat(card.path("examples").get(0).path("translation").asText()).isEqualTo("Bờ sông.");
 		for (int i = 1; i <= 4; i++) {
 			var legacy = exchangeData(path, HttpMethod.POST, Map.of("main",
 					Map.of("word", "word" + i, "translation", "nghĩa " + i + "; ghi chú riêng")));
-			assertThat(legacy.path("translations").size()).isOne();
+			assertThat(legacy.path("examples").size()).isOne();
 		}
 		var quiz = postForData("/api/me/quizzes", new CreateQuizRequest(topic.getId(), QuizMode.MCQ, QuizDirection.EN_VI, 5),
 				learnerToken, "multi-meaning-mcq", QuizPlayDTO.class);
 		assertThat(quiz.questions()).hasSize(5);
-		exchangeData(itemPath, HttpMethod.PUT, Map.of("main", Map.of("word", "bank"), "translations", List.of(rows.get(1))));
-		assertThat(exchangeData(itemPath, HttpMethod.GET, null).path("translations").size()).isOne();
+		exchangeData(itemPath, HttpMethod.PUT, Map.of("main", Map.of("word", "bank"), "examples", List.of(Map.of("native_translation", "bờ sông"))));
+		assertThat(exchangeData(itemPath, HttpMethod.GET, null).path("examples").size()).isOne();
 	}
 
 	@Test
@@ -363,7 +364,7 @@ public class QuizHttpEndToEndTest {
 		Schema base = defaultSchema();
 		var attrs = attributes(base.getId());
 		var source = Template.builder().code("TB_" + System.nanoTime()).name("System layout").schema(base).build();
-		for (var entry : Map.of("translations.translation", SemanticRole.NATIVE_TRANSLATION, "examples.content", SemanticRole.EXAMPLE_SENTENCE).entrySet()) {
+		for (var entry : Map.of("examples.native_translation", SemanticRole.NATIVE_TRANSLATION, "examples.content", SemanticRole.EXAMPLE_SENTENCE).entrySet()) {
 			var element = TemplateElement.builder().side(CardSide.BACK).type(TemplateElementType.FIELD)
 					.position(source.getElements().size()).build();
 			element.setField(TemplateField.builder().element(element).semanticRole(entry.getValue())
