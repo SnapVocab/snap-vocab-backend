@@ -164,8 +164,8 @@ public abstract class QuizIntegrationTestBase {
 			main.getValues().add(value(main, attrs.get("main.word"), word));
 		}
 		if (translation != null) {
-			var tr = TopicItemAttributeGroup.builder().item(item).groupDefinition(groups.get("translations")).position((short) 1).build();
-			tr.getValues().add(value(tr, attrs.get("translations.translation"), translation));
+			var tr = TopicItemAttributeGroup.builder().item(item).groupDefinition(groups.get("examples")).position((short) 1).build();
+			tr.getValues().add(value(tr, attrs.get("examples.native_translation"), translation));
 			item.getGroupInstances().add(tr);
 		}
 		main.getValues().add(value(main, attrs.get("main.definition_translation"), "định nghĩa của " + word));
@@ -176,7 +176,7 @@ public abstract class QuizIntegrationTestBase {
 		meaning.getValues().add(value(meaning, attrs.get("meaning.meaning"), "English definition of " + word));
 		item.getGroupInstances().add(meaning);
 
-		short position = 1;
+		short position = (short) (translation == null ? 1 : 2);
 		for (String example : examples) {
 			TopicItemAttributeGroup ex = TopicItemAttributeGroup.builder().item(item)
 					.groupDefinition(groups.get("examples")).position(position++).build();
